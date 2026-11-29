@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.15">
+<link rel="stylesheet" href="style.css?v=1.16">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.15"></script>
-<script src="common.js?v=1.15"></script>
+<script src="config.js?v=1.16"></script>
+<script src="common.js?v=1.16"></script>
 <script>
 (function () {
   "use strict";
@@ -98,7 +98,7 @@
         <select id="f-sort" class="grow filt" aria-label="Sort"><option value="rating">Top rated</option><option value="price" ${f.sort === "price" ? "selected" : ""}>Lowest price</option></select>
       </div>
       <div id="list"><div class="spinner"></div></div>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     $("#type-chips").onclick = (e) => { const b = e.target.closest("[data-type]"); if (!b) return; f.type = b.dataset.type ? Number(b.dataset.type) : null; pageHome(); };
     $("#f-area").onchange = (e) => { f.area = e.target.value; loadList(); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; loadList(); };
@@ -425,7 +425,7 @@
     if (!MB.session) {
       view.innerHTML = `${MB.setupBanner()}<div class="card" id="auth"></div>
         <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Mira Wellness</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
-        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
+        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist");
       if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Mira Wellness", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
       return;
@@ -446,7 +446,7 @@
       ${me.is_admin ? `<div class="card center small"><a href="admin.html">Open Admin</a></div>` : ""}
       ${S.settings.support_phone || S.settings.support_email ? `<div class="card small"><b>Need help?</b><br>${S.settings.support_phone ? `📞 <a href="tel:${esc(S.settings.support_phone)}">${esc(S.settings.support_phone)}</a><br>` : ""}${S.settings.support_email ? `✉️ <a href="mailto:${esc(S.settings.support_email)}">${esc(S.settings.support_email)}</a>` : ""}</div>` : ""}
       <button class="btn block ghost" id="p-out">Log out</button>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
     $("#p-save").onclick = (e) => MB.busy(e.target, async () => {
       S.me = await MB.rpc("mb_save_profile", { p_name: $("#p-name").value, p_phone: $("#p-phone").value, p_address: $("#p-addr").value, p_area: $("#p-area").value });
       MB.toast("Saved ✅");
@@ -467,7 +467,7 @@
       <div style="height:12px"></div>
       <button class="btn block" id="m-ther" style="min-height:64px;font-size:17px">🧑‍⚕️ I'm a massage therapist</button>
       <p class="small muted" style="margin-top:16px">You can switch anytime in Account. Same login for both.</p>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div>
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>
     </div>`;
     $("#m-cust").onclick = () => { MB.setMode("customer"); $(".nav").classList.remove("hide"); init2(); };
     $("#m-ther").onclick = () => MB.switchTo("therapist");
