@@ -108,3 +108,8 @@ Online payment (GCash / card) can be added in version 2.
 5. Admin → Settings → **Therapist wallet**: minimum to accept cash bookings (₱200), welcome credit (₱200, 30 days,
    monthly budget), smallest withdrawal (₱500), top-up limits (₱100–₱10,000).
 6. Admin → Money: withdrawal requests (send by GCash → **Mark sent** with the reference), wallets, history, Add / take.
+
+## Top-up GCash fee – v1.13
+1. SQL Editor → run `massage/sql/massagebuddy_topup_fee_update_v1.15_20261129.sql` → `ok = 1`.
+2. Edge Functions → **mb-pay** → Code → paste the new `index.ts` → **Deploy updates** (check "deployed … ago" changes).
+3. Merge the PR. Admin → Settings → Therapist wallet → "GCash fee on top-ups (%)" (default 2.5, 0 = you pay).
