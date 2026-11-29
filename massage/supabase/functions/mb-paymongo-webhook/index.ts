@@ -73,7 +73,9 @@ Deno.serve(async (req) => {
     const bookingId = Number((csa.metadata && csa.metadata.booking_id) || String(csa.reference_number || "").replace(/^MB-/, ""));
     const payment = (csa.payments || [])[0] || {};
     const amount = Number(payment.attributes && payment.attributes.amount);
-    if (!bookingId || !payment.id || !Number.isFinite(amount)) return json({ error: "missing booking or payment" }, 400);
+    // not a Massage Buddy payment (e.g. another app on the same PayMongo account): say OK so PayMongo stops retrying
+    if (!bookingId) { console.log("ignored payment, reference:", csa.reference_number || "-"); return json({ ok: true, ignored: "not a Massage Buddy payment" }); }
+    if (!payment.id || !Number.isFinite(amount)) return json({ error: "missing booking or payment" }, 400);
 
     const r = await fetch(`${SB_URL}/rest/v1/rpc/mb_mark_paid`, {
       method: "POST", headers: sb,
