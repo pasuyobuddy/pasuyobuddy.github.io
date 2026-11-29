@@ -191,6 +191,11 @@ select.filt { min-width: 0; font-size: 13.5px; min-height: 46px; padding: 10px 2
 .banner { background: var(--warn-soft); color: #6b4a12; border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 14px; }
 .banner.info { background: var(--brand-soft); color: var(--brand-dark); }
 .banner.bad { background: var(--danger-soft); color: var(--danger); }
+.banner.ok { background: var(--ok-soft); color: var(--ok); }
+/* Therapist wallet */
+.card.wallet { border: 2px solid var(--field-border, #F2994A); }
+.wallet-total { font-size: 34px; font-weight: 800; color: var(--brand-dark); margin: 6px 0 10px; }
+.card.wallet .row { margin: 4px 0; }
 .hero { background: linear-gradient(135deg, var(--brand) 0%, #13968F 100%); color: #fff; border-radius: 20px; padding: 20px; margin: 16px 0; }
 .hero h1 { margin: 0 0 4px; }
 .hero p { margin: 0; opacity: .9; }

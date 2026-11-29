@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.11">
+<link rel="stylesheet" href="style.css?v=1.12">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.11"></script>
-<script src="common.js?v=1.11"></script>
+<script src="config.js?v=1.12"></script>
+<script src="common.js?v=1.12"></script>
 <script>
 (function () {
   "use strict";
@@ -108,7 +108,7 @@
   async function loadBookings() { if (!S.bookings) S.bookings = await MB.rpc("mb_my_bookings", { p_as: "therapist" }); return S.bookings; }
   async function pageHome() {
     view.innerHTML = `${statusBanner()}<h1>Hi, ${esc((S.t.display_name || "").split(" ")[0])} 👋</h1><div id="h"><div class="spinner"></div></div>`;
-    const [list, earn, unread] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread()]);
+    const [list, earn, unread] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet()]);
     S.unread = unread;
     const now = Date.now(), today = MB.manilaDate(0);
     const req = list.filter((b) => b.status === "pending");
@@ -121,7 +121,7 @@
     ];
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
-    $("#h").innerHTML = `
+    $("#h").innerHTML = `${walletBanner()}
       ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
       <div class="stats">
         <div class="stat"><div class="n">${earn ? peso(earn.today.net) : "–"}</div><div class="l">Earned today</div></div>
@@ -144,7 +144,7 @@
       pending: `<button class="btn sm" data-a="confirmed">✅ Accept</button><button class="btn sm danger" data-a="declined">Decline</button>`,
       confirmed: `<button class="btn sm" data-a="on_the_way">🚗 On the way</button><button class="btn sm light" data-a="in_progress">Start</button><button class="btn sm danger" data-a="cancel">Cancel</button>`,
       on_the_way: `<button class="btn sm" data-a="in_progress">▶ Start massage</button><button class="btn sm danger" data-a="cancel">Cancel</button>`,
-      in_progress: `<button class="btn sm gold" data-a="completed">✔ Complete · cash received</button>`
+      in_progress: `<button class="btn sm gold" data-a="completed">✔ Complete${b.payment_method === "gcash" ? "" : " · cash received"}</button>`
     }[b.status] || "";
     const noShow = ["confirmed", "on_the_way"].includes(b.status) && Date.now() >= new Date(b.start_at).getTime() + 15 * 60e3
       ? `<button class="btn sm ghost" data-a="noshow">🚫 Customer no-show</button>` : "";
@@ -155,10 +155,11 @@
       <div class="small">📍 ${esc(b.address)}${b.area ? ", " + esc(b.area) : ""} · <a href="${mapLink(b.address + ", " + b.area)}" target="_blank" rel="noopener">Map</a></div>
       ${b.notes ? `<div class="small">📝 ${esc(b.notes)}</div>` : ""}
       <div class="small">${b.payment_method === "gcash"
-        ? (b.payment_status === "paid" ? `💙 <b>Paid by GCash ✅</b> no cash to collect · you get <b>${peso(b.therapist_earning)}</b> (weekly payout)` : `💙 GCash · ${b.payment_status === "refunded" ? "refunded to customer" : "not paid"}`)
+        ? (b.payment_status === "paid" ? `💙 <b>Paid by GCash ✅</b> no cash to collect · you get <b>${peso(b.therapist_earning)}</b> (added to your wallet)` : `💙 GCash · ${b.payment_status === "refunded" ? "refunded to customer" : "not paid"}`)
         : b.paid_at && Number(b.deposit_amount) > 0
           ? `💵 Deposit ${peso(b.deposit_amount)} paid ✅ · Collect <b>${peso(b.price - b.deposit_amount)}</b> cash · you keep <b>${peso(b.therapist_earning)}</b>`
           : `💵 Collect <b>${peso(b.price)}</b> cash · you keep <b>${peso(b.therapist_earning)}</b>`}</div>
+      ${b.status === "pending" && b.payment_method === "cash" && S.wallet && Number(S.wallet.available) < needFor(b) ? `<div class="small" style="color:var(--danger)">👛 Top up your wallet to accept: you need ${peso(needFor(b))} available, you have ${peso(Math.max(0, S.wallet.available))}. <a href="#earnings">Top up →</a></div>` : ""}
       ${Number(b.therapist_fee_share) > 0 ? `<div class="small">💸 Cancellation fee for you: <b>${peso(b.therapist_fee_share)}</b></div>` : ""}
       ${b.cancel_reason ? `<div class="small muted">Reason: ${esc(b.cancel_reason)}</div>` : ""}
       <div class="btn-row" style="margin-top:10px">${c.phone ? `<a class="btn sm light" href="tel:${esc(c.phone)}">📞</a><a class="btn sm light" href="sms:${esc(c.phone)}">✉️</a>` : ""}${MB.chatButton(b, S.unread)}${act}${noShow}</div>
@@ -182,7 +183,7 @@
       MB.toast("Booking cancelled.");
     } else {
       if (a === "declined" && !(await MB.confirm("Decline this request?", "The customer will be asked to choose another time.", "Decline", true))) return;
-      if (a === "completed" && !(await MB.confirm("Complete booking?", "Confirm the massage is done and you received the cash.", "Yes, complete"))) return;
+      if (a === "completed" && !(await MB.confirm("Complete booking?", (S.bookings || []).some((x) => x.id === id && x.payment_method === "gcash") ? "Confirm the massage is done. Your earning goes to your wallet." : "Confirm the massage is done and you received the cash. The commission is taken from your wallet.", "Yes, complete"))) return;
       await MB.busy(btn, () => MB.rpc("mb_set_booking_status", { p_booking: id, p_status: a }));
       MB.toast({ confirmed: "Accepted ✅ The customer was notified.", declined: "Declined.", on_the_way: "Customer notified: you're on the way.", in_progress: "Massage started.", completed: "Completed 🎉" }[a]);
     }
@@ -195,7 +196,7 @@
       <div class="tabs"><button data-tab="req" class="${bTab === "req" ? "on" : ""}">Requests</button><button data-tab="up" class="${bTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="hist" class="${bTab === "hist" ? "on" : ""}">History</button></div>
       <div id="bl"><div class="spinner"></div></div>`;
     $(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bTab = b.dataset.tab; pageBookings(); } };
-    const [list, unread] = await Promise.all([loadBookings(), MB.loadUnread()]);
+    const [list, unread] = await Promise.all([loadBookings(), MB.loadUnread(), loadWallet()]);
     S.unread = unread;
     const sorted = (arr) => arr.sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
     const items = bTab === "req" ? sorted(list.filter((b) => b.status === "pending"))
@@ -261,9 +262,111 @@
   }
 
   // ---------- Earnings ----------
+  // ---------- Wallet ----------
+  const TX = { opening: "Balance before the wallet", welcome: "🎁 Welcome gift (free credit)", topup: "💙 GCash top-up", commission: "Commission",
+    earning: "💰 Earning", fee_share: "💸 Cancellation fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
+    free_expired: "Free credit expired", adjust: "Adjustment by Massage Buddy" };
+  const netComm = (b) => b.payment_method === "cash" ? Number(b.commission) - (b.paid_at ? Number(b.deposit_amount || 0) : 0) : 0;
+  const needFor = (b) => Math.max(Number(S.wallet ? S.wallet.min_balance : 0), Math.max(0, netComm(b)));
+  async function loadWallet() { try { S.wallet = await MB.rpc("mb_my_wallet", {}, { quiet: true }); } catch (e) { S.wallet = null; } return S.wallet; }
+  const walletBanner = () => {
+    const w = S.wallet; if (!w || S.t.status !== "approved") return "";
+    if (Number(w.available) < Number(w.min_balance)) return `<div class="banner bad">👛 <b>Your wallet has ${peso(Math.max(0, w.available))} available.</b> You need at least ${peso(w.min_balance)} to accept cash bookings. <a href="#earnings">Top up now →</a></div>`;
+    return "";
+  };
+
+  async function startTopup(amount) {
+    MB.toast("Opening GCash…");
+    const { data, error } = await MB.sb.functions.invoke("mb-pay", { body: { action: "topup", amount } });
+    let msg = data && data.error;
+    if (error) { try { msg = (await error.context.json()).error; } catch (e) { msg = MB.errMsg(error); } }
+    if (msg || !data || !data.checkout_url) { MB.toast(msg || "Could not open GCash. Please try again.", true); return; }
+    location.href = data.checkout_url;
+  }
+  function openTopup(w) {
+    const body = MB.modal("💙 Top up your wallet", `
+      <p class="small muted">Pay by GCash. The money is added to your wallet right after payment. Commission on cash bookings is taken from it automatically.</p>
+      <div class="chips" id="tu-q">${[200, 500, 1000, 2000].filter((a) => a >= w.topup_min && a <= w.topup_max).map((a) => `<button class="chip" data-v="${a}">${peso(a)}</button>`).join("")}</div>
+      <label>Amount (₱${w.topup_min} – ₱${Number(w.topup_max).toLocaleString()})</label>
+      <input id="tu-amt" type="number" inputmode="numeric" value="500" min="${w.topup_min}" max="${w.topup_max}">
+      <button class="btn block" id="tu-go" style="margin-top:14px">Pay with GCash</button>`);
+    $("#tu-q", body).onclick = (e) => { const v = e.target.dataset.v; if (v) $("#tu-amt", body).value = v; };
+    $("#tu-go", body).onclick = (e) => {
+      const a = Math.round(Number($("#tu-amt", body).value));
+      if (!(a >= w.topup_min && a <= w.topup_max)) return MB.toast(`Enter ₱${w.topup_min} to ₱${Number(w.topup_max).toLocaleString()}.`, true);
+      MB.busy(e.target, () => startTopup(a));
+    };
+  }
+  function openWithdraw(w) {
+    const max = Math.max(0, Math.min(Number(w.main), Number(w.available)));
+    const body = MB.modal("💸 Withdraw to GCash", `
+      <p class="small muted">You can withdraw up to <b>${peso(max)}</b> (smallest ${peso(w.withdraw_min)}). Free credit can't be withdrawn. Massage Buddy sends it to your GCash, usually within 7 days.</p>
+      <label>Amount (₱)</label><input id="wd-amt" type="number" inputmode="decimal" value="${Math.floor(max)}">
+      <label>GCash number</label><input id="wd-num" inputmode="tel" value="${esc(S.t.phone || S.me.phone || "")}">
+      <label>Name on GCash</label><input id="wd-name" value="${esc(S.me.full_name || S.t.display_name || "")}">
+      <button class="btn block gold" id="wd-go" style="margin-top:14px">Request withdrawal</button>`);
+    $("#wd-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      await MB.rpc("mb_wallet_withdraw", { p_amount: Number($("#wd-amt", body).value), p_gcash_number: $("#wd-num", body).value, p_gcash_name: $("#wd-name", body).value });
+      MB.closeModal(); MB.toast("Withdrawal requested ✅"); pageEarnings();
+    });
+  }
+
   async function pageEarnings() {
     view.innerHTML = `<h1>Earnings</h1><div class="spinner"></div>`;
-    const e = await MB.rpc("mb_my_earnings");
+    const [e, w] = await Promise.all([MB.rpc("mb_my_earnings"), loadWallet()]);
+    if (!w) return pageEarningsOld(e);
+    const [, sub, tid] = location.hash.replace(/^#/, "").split("/");
+    let note = "";
+    if (sub === "topup" && tid) {
+      let t = w.topups.find((x) => String(x.id) === tid), ww = w;
+      for (let i = 0; i < 12 && !(t && t.status === "paid") && location.hash.startsWith("#earnings/topup/"); i++) {   // PayMongo tells us in the background
+        view.innerHTML = `<div class="card center" style="margin-top:24px"><div class="spinner"></div><h2>Checking your top-up…</h2><p class="muted small">This takes a few seconds.</p></div>`;
+        await new Promise((r) => setTimeout(r, 2000));
+        ww = await loadWallet(); t = ww && ww.topups.find((x) => String(x.id) === tid);
+      }
+      if (!location.hash.startsWith("#earnings")) return;
+      history.replaceState(null, "", "#earnings");
+      return pageEarnings().then(() => {
+        const box = $("#w-note"); if (!box) return;
+        box.innerHTML = t && t.status === "paid" ? `<div class="banner ok">✅ <b>Top-up received!</b> ${peso(t.amount)} was added to your wallet.</div>`
+          : `<div class="banner">⏳ We haven't received the payment yet. If you paid, it will show here in a minute (pull down to refresh).</div>`;
+      });
+    }
+    if (sub === "topupfail") { history.replaceState(null, "", "#earnings"); note = `<div class="banner bad">Top-up not completed. No money was taken. You can try again.</div>`; }
+    const low = Number(w.available) < Number(w.min_balance);
+    const pend = w.withdrawals.filter((x) => x.status === "requested");
+    view.innerHTML = `<h1>Earnings</h1><div id="w-note">${note}</div>
+      <div class="card wallet">
+        <div class="row"><h3 class="grow" style="margin:0">👛 My wallet</h3>${w.online ? "" : `<span class="badge warn">GCash off</span>`}</div>
+        <div class="wallet-total">${peso(w.total)}</div>
+        <div class="row"><span class="grow small">💰 Money (can withdraw)</span><b>${peso(w.main)}</b></div>
+        <div class="row"><span class="grow small">🎁 Free credit${w.free_expires_at ? ` <span class="muted">· until ${MB.fmtDate(w.free_expires_at)}</span>` : ""}</span><b>${peso(w.free)}</b></div>
+        ${Number(w.reserved) > 0 ? `<div class="row"><span class="grow small muted">🔒 Kept for commission of your accepted cash bookings</span><span>− ${peso(w.reserved)}</span></div>` : ""}
+        ${low ? `<div class="banner bad small" style="margin:10px 0 0">You need at least <b>${peso(w.min_balance)}</b> available to accept cash bookings. Please top up.</div>`
+              : `<div class="small muted" style="margin-top:8px">Commission (${e.commission_pct}%) on cash bookings is taken from your wallet when you complete the massage (free credit first). GCash earnings and cancellation fees are added here.</div>`}
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn grow" id="w-top" ${w.online ? "" : "disabled"}>💙 Top up</button>
+          <button class="btn gold grow" id="w-wd">💸 Withdraw</button></div>
+      </div>
+      ${pend.length ? `<div class="banner info">⏳ Withdrawal${pend.length > 1 ? "s" : ""} on the way: ${pend.map((x) => `<b>${peso(x.amount)}</b> to ${esc(x.gcash_number)}`).join(", ")}</div>` : ""}
+      <div class="stats">
+        <div class="stat"><div class="n">${peso(e.today.net)}</div><div class="l">Today · ${e.today.count} done</div></div>
+        <div class="stat"><div class="n">${peso(e.week.net)}</div><div class="l">Last 7 days · ${e.week.count}</div></div>
+        <div class="stat"><div class="n">${peso(e.month.net)}</div><div class="l">Last 30 days · ${e.month.count}</div></div>
+        <div class="stat"><div class="n">${peso(e.month.gross)}</div><div class="l">Customers paid (30 days)</div></div>
+      </div>
+      <h2>Wallet history</h2>
+      <div class="card">${w.tx.length ? w.tx.map((t) => { const amt = Number(t.main) + Number(t.free); return `<div class="list-item row">
+          <span class="grow">${esc(TX[t.kind] || t.kind)}<div class="small muted">${t.note && t.note !== TX[t.kind] ? esc(t.note) + " · " : ""}${MB.fmtDate(t.created_at)}${Number(t.free) !== 0 && Number(t.main) !== 0 ? ` · free ${peso(Math.abs(t.free))}` : Number(t.free) !== 0 && t.kind !== "welcome" ? " · free credit" : ""}</div></span>
+          <b style="color:${amt >= 0 ? "var(--ok)" : "var(--danger)"}">${amt >= 0 ? "+" : "−"} ${peso(Math.abs(amt))}</b></div>`; }).join("") : `<p class="muted small">No wallet activity yet.</p>`}</div>
+      ${w.withdrawals.length ? `<h2>Withdrawals</h2><div class="card">${w.withdrawals.map((x) => `<div class="list-item row"><span class="grow">${peso(x.amount)} → ${esc(x.gcash_number)}<div class="small muted">${MB.fmtDate(x.created_at)}${x.reference ? " · ref " + esc(x.reference) : ""}${x.note ? " · " + esc(x.note) : ""}</div></span>
+          <span class="badge ${x.status === "paid" ? "ok" : x.status === "rejected" ? "bad" : "warn"}">${x.status === "requested" ? "on the way" : x.status === "paid" ? "sent" : "returned"}</span></div>`).join("")}</div>` : ""}`;
+    $("#w-top").onclick = () => openTopup(w);
+    $("#w-wd").onclick = () => openWithdraw(w);
+  }
+
+  // older database (before the wallet update)
+  async function pageEarningsOld(e) {
     view.innerHTML = `<h1>Earnings</h1>
       <div class="stats">
         <div class="stat"><div class="n">${peso(e.today.net)}</div><div class="l">Today · ${e.today.count} done</div></div>
