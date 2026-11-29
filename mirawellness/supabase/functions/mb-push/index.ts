@@ -5,7 +5,7 @@
 //
 // Secrets it needs (Supabase > Edge Functions > Secrets):
 //   FIREBASE_SERVICE_ACCOUNT  = the whole JSON file from Firebase > Project settings > Service accounts > Generate new private key
-//   MB_SITE_URL               = https://pasuyobuddy.com/massage/   (optional, this is the default)
+//   MB_SITE_URL               = https://pasuyobuddy.com/mirawellness/   (optional, this is the default)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 //
 // Safety: the function ignores everything in the request except the notification id,
@@ -13,7 +13,7 @@
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/massage/").replace(/\/?$/, "/");
+const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/mirawellness/").replace(/\/?$/, "/");
 
 const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

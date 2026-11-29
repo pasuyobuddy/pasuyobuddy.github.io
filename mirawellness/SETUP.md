@@ -1,9 +1,9 @@
 # Massage Buddy – setup steps (v1.00)
 
 Web addresses once uploaded:
-- Customers: `https://pasuyobuddy.com/massage/`
-- Therapists: `https://pasuyobuddy.com/massage/therapist.html`
-- Admin (you): `https://pasuyobuddy.com/massage/admin.html`
+- Customers: `https://pasuyobuddy.com/mirawellness/`
+- Therapists: `https://pasuyobuddy.com/mirawellness/therapist.html`
+- Admin (you): `https://pasuyobuddy.com/mirawellness/admin.html`
 
 ---
 
@@ -14,24 +14,24 @@ Web addresses once uploaded:
    - Use a NEW project (not the PasuyoBuddy one), so login emails say Massage Buddy, not PasuyoBuddy.
 2. Wait until the project is ready (about 2 minutes).
 3. Left menu → **SQL Editor** → **New query**.
-4. Open `massage/sql/massagebuddy_setup_v1.00_20261122.sql`, copy **everything**, paste, press **Run**.
+4. Open `mirawellness/sql/massagebuddy_setup_v1.00_20261122.sql`, copy **everything**, paste, press **Run**.
    - At the bottom you should see **ok = 1**.
 5. Left menu → **Project Settings** (gear) → **API**. Copy:
    - **Project URL**
    - **anon public** key (NOT the service_role key)
-6. Open `massage/config.js` and paste them into `supabaseUrl` and `supabaseAnonKey`.
+6. Open `mirawellness/config.js` and paste them into `supabaseUrl` and `supabaseAnonKey`.
 7. Left menu → **Authentication** → **URL Configuration**:
-   - Site URL: `https://pasuyobuddy.com/massage/`
-   - Redirect URLs → Add: `https://pasuyobuddy.com/massage/**`
+   - Site URL: `https://pasuyobuddy.com/mirawellness/`
+   - Redirect URLs → Add: `https://pasuyobuddy.com/mirawellness/**`
 
 ## Part B – Upload to the website
 
 Upload the whole `massage` folder into the `pasuyobuddy.github.io` repo (keep the folder name `massage`).
-Commit changes → wait 1–10 minutes → open `pasuyobuddy.com/massage/`.
+Commit changes → wait 1–10 minutes → open `pasuyobuddy.com/mirawellness/`.
 
 ## Part C – Make yourself admin
 
-1. Open `pasuyobuddy.com/massage/admin.html` → **Create an account** with your email.
+1. Open `pasuyobuddy.com/mirawellness/admin.html` → **Create an account** with your email.
 2. The page shows a small SQL with your email. Copy it → Supabase → **SQL Editor** → **Run**.
 3. Refresh the admin page. Done.
 
@@ -60,7 +60,7 @@ The app already shows notifications inside the app (bell icon). Phone pop-up ale
 2. Project settings (gear) → General → **Your apps** → Web `</>` → register → copy the config values into `config.js` → `firebase: { ... }`.
 3. Project settings → **Cloud Messaging** → Web Push certificates → **Generate key pair** → copy into `vapidKey`.
 4. Project settings → **Service accounts** → **Generate new private key** → downloads a JSON file. **Keep it secret, never upload it to GitHub.**
-5. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor** → name `mb-push` → paste `massage/supabase/functions/mb-push/index.ts` → Deploy.
+5. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor** → name `mb-push` → paste `mirawellness/supabase/functions/mb-push/index.ts` → Deploy.
 6. Supabase → **Edge Functions** → **Secrets** → add `FIREBASE_SERVICE_ACCOUNT` = paste the whole JSON file content yourself.
 7. Supabase → **Database** → **Webhooks** → **Create** → table `mb_notifications`, event **Insert**, type **Supabase Edge Functions**, function `mb-push` → turn on "Add auth header with service key" → Create.
 8. Upload the new `config.js`. Users tap **Turn on notifications** in the app.
@@ -82,14 +82,14 @@ Online payment (GCash / card) can be added in version 2.
 
 ## GCash payments (PayMongo) – v1.11
 
-1. Supabase → SQL Editor → run `massage/sql/massagebuddy_payments_update_v1.13_20261127.sql` → `ok = 1`.
+1. Supabase → SQL Editor → run `mirawellness/sql/massagebuddy_payments_update_v1.13_20261127.sql` → `ok = 1`.
 2. PayMongo dashboard → Developers → API keys → copy the **test secret key** (`sk_test_...`).
    Supabase → Edge Functions → Secrets → add `PAYMONGO_SECRET_KEY` = that key. (Never paste it in chat or GitHub.)
 3. Supabase → Edge Functions → Deploy a new function → Via Editor, three times:
-   - `mb-pay` ← `massage/supabase/functions/mb-pay/index.ts`
-   - `mb-paymongo-webhook` ← `massage/supabase/functions/mb-paymongo-webhook/index.ts`
+   - `mb-pay` ← `mirawellness/supabase/functions/mb-pay/index.ts`
+   - `mb-paymongo-webhook` ← `mirawellness/supabase/functions/mb-paymongo-webhook/index.ts`
      → then open its settings and turn **OFF "Verify JWT"** (PayMongo can't send a Supabase login; the function checks PayMongo's signature instead).
-   - `mb-refund` ← `massage/supabase/functions/mb-refund/index.ts`
+   - `mb-refund` ← `mirawellness/supabase/functions/mb-refund/index.ts`
 4. Supabase → Database Webhooks → Create: name `mb_refund`, table `mb_refunds`, event **Insert**, type Supabase Edge Functions → `mb-refund`.
 5. Merge the GitHub PR → open Admin → Settings → **Connect PayMongo** (registers the payment webhook; the secret is stored automatically).
 6. Test: book with GCash → PayMongo test page → authorize → app shows "Payment received".
@@ -100,9 +100,9 @@ Online payment (GCash / card) can be added in version 2.
 
 ## Therapist wallet – v1.12
 
-1. Supabase → SQL Editor → run `massage/sql/massagebuddy_wallet_update_v1.14_20261129.sql` → `ok = 1`.
+1. Supabase → SQL Editor → run `mirawellness/sql/massagebuddy_wallet_update_v1.14_20261129.sql` → `ok = 1`.
    Approved therapists get the welcome free credit (default ₱200); old balances move into the wallets once.
-2. Supabase → Edge Functions → **mb-pay** → Code → replace with the new `massage/supabase/functions/mb-pay/index.ts` → Deploy.
+2. Supabase → Edge Functions → **mb-pay** → Code → replace with the new `mirawellness/supabase/functions/mb-pay/index.ts` → Deploy.
 3. Same for **mb-paymongo-webhook** (new `index.ts`) → Deploy → check Settings: **Verify JWT** still **OFF**.
 4. Merge the GitHub PR (app v1.12).
 5. Admin → Settings → **Therapist wallet**: minimum to accept cash bookings (₱200), welcome credit (₱200, 30 days,
@@ -110,6 +110,6 @@ Online payment (GCash / card) can be added in version 2.
 6. Admin → Money: withdrawal requests (send by GCash → **Mark sent** with the reference), wallets, history, Add / take.
 
 ## Top-up GCash fee – v1.13
-1. SQL Editor → run `massage/sql/massagebuddy_topup_fee_update_v1.15_20261129.sql` → `ok = 1`.
+1. SQL Editor → run `mirawellness/sql/massagebuddy_topup_fee_update_v1.15_20261129.sql` → `ok = 1`.
 2. Edge Functions → **mb-pay** → Code → paste the new `index.ts` → **Deploy updates** (check "deployed … ago" changes).
 3. Merge the PR. Admin → Settings → Therapist wallet → "GCash fee on top-ups (%)" (default 2.5, 0 = you pay).
