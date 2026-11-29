@@ -1,14 +1,14 @@
 {
   "id": "/massage/",
-  "name": "Massage Buddy",
-  "short_name": "Massage Buddy",
+  "name": "Mira Wellness",
+  "short_name": "Mira Wellness",
   "description": "Book a home-service massage, or earn as a massage therapist, in Metro Manila.",
   "start_url": "/massage/",
   "scope": "/massage/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F6F2EC",
-  "theme_color": "#0E7C7B",
+  "theme_color": "#0F5A45",
   "lang": "en-PH",
   "icons": [
     {

@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Massage Buddy – Home Service Massage</title>
+<title>Mira Wellness – Home Service Massage</title>
 <meta name="description" content="Book a trusted massage therapist to your home in Metro Manila.">
-<meta name="theme-color" content="#0E7C7B">
+<meta name="theme-color" content="#0F5A45">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.13">
+<link rel="stylesheet" href="style.css?v=1.14">
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="logo" href="#"><span class="mark"></span><span>Massage Buddy<small>Home service massage</small></span></a>
+  <a class="logo" href="#"><span class="mark"></span><span>Mira Wellness<small>Home service massage</small></span></a>
   <span class="sp"></span>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
 </div></header>
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.13"></script>
-<script src="common.js?v=1.13"></script>
+<script src="config.js?v=1.14"></script>
+<script src="common.js?v=1.14"></script>
 <script>
 (function () {
   "use strict";
@@ -38,7 +38,7 @@
   const view = $("#view");
 
   // header + nav
-  $(".logo .mark").innerHTML = MB.icons.leaf;
+  $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
   $("#n-home").innerHTML = MB.icons.home + "Home";
   $("#n-bookings").innerHTML = MB.icons.cal + "Bookings";
   $("#n-account").innerHTML = MB.icons.user + "Account";
@@ -424,10 +424,10 @@
   async function pageAccount() {
     if (!MB.session) {
       view.innerHTML = `${MB.setupBanner()}<div class="card" id="auth"></div>
-        <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Massage Buddy</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
-        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Massage Buddy v${MB.version}</div>`;
+        <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Mira Wellness</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
+        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist");
-      if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Massage Buddy", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
+      if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Mira Wellness", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
       return;
     }
     const me = S.me || (await refreshMe()) || {};
@@ -442,11 +442,11 @@
       </div>
       ${MB.pushSupported() ? `<div class="card row"><div class="grow"><b>Phone notifications</b><div class="small muted">Booking updates and reminders</div></div><button class="btn sm light" id="p-push">${Notification.permission === "granted" ? "On ✅" : "Turn on"}</button></div>` : ""}
       ${me.blocked ? `<div class="banner bad">Your account cannot make bookings right now. Please contact support.</div>` : ""}
-      <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Massage Buddy</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
+      <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Mira Wellness</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
       ${me.is_admin ? `<div class="card center small"><a href="admin.html">Open Admin</a></div>` : ""}
       ${S.settings.support_phone || S.settings.support_email ? `<div class="card small"><b>Need help?</b><br>${S.settings.support_phone ? `📞 <a href="tel:${esc(S.settings.support_phone)}">${esc(S.settings.support_phone)}</a><br>` : ""}${S.settings.support_email ? `✉️ <a href="mailto:${esc(S.settings.support_email)}">${esc(S.settings.support_email)}</a>` : ""}</div>` : ""}
       <button class="btn block ghost" id="p-out">Log out</button>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Massage Buddy v${MB.version}</div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
     $("#p-save").onclick = (e) => MB.busy(e.target, async () => {
       S.me = await MB.rpc("mb_save_profile", { p_name: $("#p-name").value, p_phone: $("#p-phone").value, p_address: $("#p-addr").value, p_area: $("#p-area").value });
       MB.toast("Saved ✅");
@@ -460,8 +460,8 @@
   function chooseMode() {
     $(".nav").classList.add("hide");
     view.innerHTML = `<div style="padding-top:24px" class="center">
-      <div style="font-size:52px">🌿</div>
-      <h1>Welcome to Massage Buddy</h1>
+      <img src="icon-512.png" alt="Mira Wellness" style="width:120px;height:120px;border-radius:50%;display:block;margin:0 auto 6px;box-shadow:0 6px 18px rgba(1,50,36,.25)">
+      <h1>Welcome to Mira Wellness</h1>
       <p class="muted">Home-service massage in Metro Manila.<br>How will you use the app?</p>
       <button class="btn block gold" id="m-cust" style="min-height:64px;font-size:17px;margin-top:16px">💆 I want a massage</button>
       <div style="height:12px"></div>

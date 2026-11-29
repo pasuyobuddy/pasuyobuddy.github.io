@@ -1,9 +1,9 @@
-// Massage Buddy shared code (customer, therapist and admin apps)
+// Mira Wellness shared code (customer, therapist and admin apps)
 (function () {
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.13";
+  MB.version = C.appVersion || "1.14";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -18,7 +18,7 @@
   };
   MB.ACTIVE = ["awaiting_payment", "pending", "confirmed", "on_the_way", "in_progress"];
   MB.PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#E3F2F1"/><circle cx="50" cy="38" r="18" fill="#9CCFCB"/><path d="M18 92c4-20 18-30 32-30s28 10 32 30" fill="#9CCFCB"/></svg>');
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#E7F0EC"/><circle cx="50" cy="38" r="18" fill="#A9C9BC"/><path d="M18 92c4-20 18-30 32-30s28 10 32 30" fill="#A9C9BC"/></svg>');
 
   // ---------- app mode: one app, two modes (customer / therapist) ----------
   MB.getMode = () => { try { return localStorage.getItem("mb_mode") || ""; } catch (e) { return ""; } };
@@ -278,7 +278,7 @@
   MB.acceptTerms = () => new Promise((res) => {
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
     const body = MB.modal("Please accept our Terms", `
-      <p>To use Massage Buddy, please read and agree to our rules. They protect you, our therapists and Massage Buddy.</p>
+      <p>To use Mira Wellness, please read and agree to our rules. They protect you, our therapists and Mira Wellness.</p>
       <div class="card small" style="line-height:1.7">
         📄 <a href="terms.html" target="_blank">Terms &amp; Conditions</a><br>
         🔒 <a href="privacy.html" target="_blank">Privacy Policy</a><br>
@@ -374,14 +374,14 @@
   // ---------- therapist Letter of Intent: e-signed in the app (paperless) ----------
   MB.LOI_POINTS = [
     "All information and documents I submit (valid ID, NBI Clearance, selfie with ID, certificates, photos) are true, correct and my own. I understand that false or fake documents will cause my application to be rejected or my account to be closed, and may be reported to the authorities.",
-    "I join as an independent partner, not an employee of Massage Buddy. I choose my schedule and prices in the app, and I am responsible for my own transportation, massage supplies, phone, taxes and government contributions.",
+    "I join as an independent partner, not an employee of Mira Wellness. I choose my schedule and prices in the app, and I am responsible for my own transportation, massage supplies, phone, taxes and government contributions.",
     "I will provide professional, therapeutic massage only. I will never offer, request or accept any sexual service or behavior. I understand this leads to permanent removal and may be reported to the authorities.",
     "I will arrive on time, keep good personal hygiene, use clean towels, linens and oils, and respect the customer's home, privacy and belongings. I will never take anything that is not mine.",
     "I will not do a massage while under the influence of alcohol or illegal drugs, and I will refuse or stop a massage when the customer's health or my safety is at risk.",
-    "I will not let anyone else use my Massage Buddy account or attend bookings for me, and I will not arrange bookings or payments outside the app with Massage Buddy customers.",
-    "I understand that if I accept a booking and do not show up, or cancel too often, or receive serious complaints, my account may be suspended or permanently closed, and my pending earnings may be held while Massage Buddy investigates.",
-    "I have read and agree to the Massage Buddy Terms & Conditions, Privacy Policy and Refund & Cancellation Policy, including the commission and the fee rules.",
-    "I allow Massage Buddy to process my personal information and documents as described in the Privacy Policy (Data Privacy Act of 2012), including sharing my name, photo and needed details with customers for their bookings, and with the authorities when required by law."
+    "I will not let anyone else use my Mira Wellness account or attend bookings for me, and I will not arrange bookings or payments outside the app with Mira Wellness customers.",
+    "I understand that if I accept a booking and do not show up, or cancel too often, or receive serious complaints, my account may be suspended or permanently closed, and my pending earnings may be held while Mira Wellness investigates.",
+    "I have read and agree to the Mira Wellness Terms & Conditions, Privacy Policy and Refund & Cancellation Policy, including the commission and the fee rules.",
+    "I allow Mira Wellness to process my personal information and documents as described in the Privacy Policy (Data Privacy Act of 2012), including sharing my name, photo and needed details with customers for their bookings, and with the authorities when required by law."
   ];
   MB.LOI_FIELDS = [
     ["name", "Full name (as on your valid ID)", "text", true], ["address", "Home address", "text", true], ["dob", "Date of birth", "date", true],
@@ -395,16 +395,16 @@
     const strokes = [];
     const finish = (v) => { if (!done) { done = true; resolve(v); } };
     const body = MB.modal("Sign the Letter of Intent", `
-      <div class="banner info small">No printer needed. Fill in your details, read the letter, then <b>sign with your finger</b>. It is sent to Massage Buddy automatically.</div>
+      <div class="banner info small">No printer needed. Fill in your details, read the letter, then <b>sign with your finger</b>. It is sent to Mira Wellness automatically.</div>
       <div class="card"><h3>1. Your details</h3>
         ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" type="${t}" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
       </div>
       <div class="card"><h3>2. Read the letter</h3>
         <div class="small" style="line-height:1.55">
-          <p style="margin:6px 0 8px"><b>To: The Management, Massage Buddy</b><br>Subject: Intent to join Massage Buddy as an independent home-service massage therapist</p>
-          <p>I, the undersigned, of legal age, respectfully express my intent to join Massage Buddy as an independent home-service massage therapist (partner). In applying, I declare and agree that:</p>
+          <p style="margin:6px 0 8px"><b>To: The Management, Mira Wellness</b><br>Subject: Intent to join Mira Wellness as an independent home-service massage therapist</p>
+          <p>I, the undersigned, of legal age, respectfully express my intent to join Mira Wellness as an independent home-service massage therapist (partner). In applying, I declare and agree that:</p>
           <ol style="padding-left:20px;margin:0">${MB.LOI_POINTS.map((p) => `<li style="margin-bottom:8px">${MB.esc(p)}</li>`).join("")}</ol>
-          <p>Thank you for considering my application. I look forward to working with Massage Buddy.</p>
+          <p>Thank you for considering my application. I look forward to working with Mira Wellness.</p>
         </div>
         <label class="row" style="margin:8px 0 0;align-items:flex-start;gap:10px;cursor:pointer">
           <input type="checkbox" id="loi_agree" style="width:22px;height:22px;min-height:0;flex:none;margin-top:1px;accent-color:var(--brand)">
@@ -442,12 +442,12 @@
       const now = new Date(), ds = now.toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Manila" }),
         ts = now.toLocaleString("en-PH", { timeZone: "Asia/Manila", hour12: true });
       font(40, true); g.textAlign = "center"; g.fillText("LETTER OF INTENT", W / 2, y); y += 54;
-      font(24); g.fillText("Application as an independent massage therapist of Massage Buddy", W / 2, y); y += 56; g.textAlign = "left";
+      font(24); g.fillText("Application as an independent massage therapist of Mira Wellness", W / 2, y); y += 56; g.textAlign = "left";
       g.fillText("Date: " + ds, M, y); y += 40;
-      g.fillText("To: The Management, Massage Buddy (a service of PasuyoLabs)", M, y); y += 34;
-      g.fillText("Subject: Intent to join Massage Buddy as an independent home-service massage therapist", M, y); y += 50;
-      g.fillText("Dear Massage Buddy Management,", M, y); y += 44;
-      wrap("I, the undersigned, of legal age, respectfully express my intent to join Massage Buddy as an independent home-service massage therapist (partner). My details are as follows:", M, W - 2 * M, 34); y += 12;
+      g.fillText("To: The Management, Mira Wellness (a service of PasuyoLabs)", M, y); y += 34;
+      g.fillText("Subject: Intent to join Mira Wellness as an independent home-service massage therapist", M, y); y += 50;
+      g.fillText("Dear Mira Wellness Management,", M, y); y += 44;
+      wrap("I, the undersigned, of legal age, respectfully express my intent to join Mira Wellness as an independent home-service massage therapist (partner). My details are as follows:", M, W - 2 * M, 34); y += 12;
       MB.LOI_FIELDS.forEach(([k, l]) => {
         font(22, true); g.fillText(l.replace(/ \(.*\)$/, "").replace(/, if any$/, "") + ":", M + 20, y); font(22);
         let v = f[k] || "—"; if (k === "dob" && f[k]) { try { v = new Date(f[k] + "T00:00:00").toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }); } catch (e) {} }
@@ -455,13 +455,13 @@
       });
       y += 14; font(24); g.fillText("In applying, I declare and agree that:", M, y); y += 42;
       font(21); MB.LOI_POINTS.forEach((p, i) => { g.fillText(i + 1 + ".", M + 10, y); wrap(p, M + 50, W - 2 * M - 50, 29); y += 10; });
-      y += 10; font(24); wrap("Thank you for considering my application. I look forward to working with Massage Buddy.", M, W - 2 * M, 34); y += 20;
+      y += 10; font(24); wrap("Thank you for considering my application. I look forward to working with Mira Wellness.", M, W - 2 * M, 34); y += 20;
       g.fillText("Respectfully yours,", M, y); y += 20;
       const sw = 520, sh = 180; g.save(); g.translate(M, y); draw(g, sw, sh, 4); g.restore(); y += sh;
       g.fillStyle = "#111"; g.fillRect(M, y, sw, 2); y += 10; font(24, true); g.fillText(String(f.name).toUpperCase(), M, y); y += 34;
       font(20); g.fillStyle = "#444"; g.fillText("Signature over printed full name", M, y); y += 30; g.fillText("Date signed: " + ds, M, y); y += 50;
-      g.fillStyle = "#E3F2F1"; g.fillRect(M - 10, y - 10, W - 2 * M + 20, 112); g.fillStyle = "#0A5E5D"; font(19);
-      wrap("Signed electronically in the Massage Buddy app on " + ts + " (Philippine time). Account: " + (f.email || "") + " · Therapist ID: " + String((MB.session && MB.session.user.id) || "").slice(0, 8) + ". The therapist ticked \"I have read the letter and I agree to everything in it\" before signing.", M, W - 2 * M, 27);
+      g.fillStyle = "#E7F0EC"; g.fillRect(M - 10, y - 10, W - 2 * M + 20, 112); g.fillStyle = "#013224"; font(19);
+      wrap("Signed electronically in the Mira Wellness app on " + ts + " (Philippine time). Account: " + (f.email || "") + " · Therapist ID: " + String((MB.session && MB.session.user.id) || "").slice(0, 8) + ". The therapist ticked \"I have read the letter and I agree to everything in it\" before signing.", M, W - 2 * M, 27);
       y += 30;
       const out = document.createElement("canvas"); out.width = W; out.height = y; const o = out.getContext("2d"); o.fillStyle = "#fff"; o.fillRect(0, 0, W, y); o.drawImage(cv, 0, 0);
       out.toBlob((b) => (b ? res(b) : rej(new Error("Could not create the letter. Please try again."))), "image/jpeg", 0.88);
@@ -503,7 +503,7 @@
     const close = () => { clearInterval(timer); onClose && onClose(); };
     const body = MB.modal("Chat", `<div class="chat-head small muted" id="ch-head">Loading…</div>
       <div class="chat-list" id="ch-list"><div class="spinner"></div></div>
-      <div class="chat-warn small">🔒 Keep chats inside Massage Buddy. Never send money or pay outside the app.</div>
+      <div class="chat-warn small">🔒 Keep chats inside Mira Wellness. Never send money or pay outside the app.</div>
       <form class="chat-form" id="ch-form"><textarea id="ch-in" rows="1" maxlength="1000" placeholder="Type a message…"></textarea><button class="btn" id="ch-send" aria-label="Send">Send</button></form>`, close);
     const list = MB.$("#ch-list", body), form = MB.$("#ch-form", body), input = MB.$("#ch-in", body);
     const bubble = (m) => `<div class="msg ${m.sender_id === data.me ? "me" : "them"}"><div class="b">${MB.esc(m.body)}</div><div class="t">${MB.fmtTime(m.created_at)}${m.sender_id === data.me && m.read ? " · Seen" : ""}</div></div>`;
@@ -590,7 +590,7 @@
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
     peso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V3h6a5 5 0 0 1 0 10H7M4 7h16M4 10h16"/></svg>',
-    leaf: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7C7B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16z"/><path d="M4 20c4-4 7-6 11-8"/></svg>',
+    leaf: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F5A45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16z"/><path d="M4 20c4-4 7-6 11-8"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
 })();
