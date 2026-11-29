@@ -61,7 +61,8 @@
       "namespace": "android_app",
       "package_name": "com.pasuyolabs.massage",
       "sha256_cert_fingerprints": [
-        "21:F6:9D:E9:93:4A:39:F9:18:BE:F2:28:9B:D5:C0:BA:C7:C3:DF:62:91:E5:DA:C6:AB:AD:B2:CD:5E:79:1D:37"
+        "21:F6:9D:E9:93:4A:39:F9:18:BE:F2:28:9B:D5:C0:BA:C7:C3:DF:62:91:E5:DA:C6:AB:AD:B2:CD:5E:79:1D:37",
+        "D3:91:56:0C:C9:8F:6D:90:C9:95:AA:8F:F8:A4:41:F0:B1:93:2E:C3:CC:FF:23:55:36:D2:9C:10:4E:55:A6:73"
       ]
     }
   }
