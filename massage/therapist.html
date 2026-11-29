@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.12">
+<link rel="stylesheet" href="style.css?v=1.13">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.12"></script>
-<script src="common.js?v=1.12"></script>
+<script src="config.js?v=1.13"></script>
+<script src="common.js?v=1.13"></script>
 <script>
 (function () {
   "use strict";
@@ -289,8 +289,19 @@
       <div class="chips" id="tu-q">${[200, 500, 1000, 2000].filter((a) => a >= w.topup_min && a <= w.topup_max).map((a) => `<button class="chip" data-v="${a}">${peso(a)}</button>`).join("")}</div>
       <label>Amount (₱${w.topup_min} – ₱${Number(w.topup_max).toLocaleString()})</label>
       <input id="tu-amt" type="number" inputmode="numeric" value="500" min="${w.topup_min}" max="${w.topup_max}">
+      <div class="banner info small" id="tu-fee" style="margin:10px 0 0"></div>
       <button class="btn block" id="tu-go" style="margin-top:14px">Pay with GCash</button>`);
-    $("#tu-q", body).onclick = (e) => { const v = e.target.dataset.v; if (v) $("#tu-amt", body).value = v; };
+    const pct = Number(w.topup_fee_pct || 0);
+    const showFee = () => {
+      const a = Math.round(Number($("#tu-amt", body).value)) || 0, fee = Math.ceil(a * pct / 100);
+      $("#tu-fee", body).innerHTML = pct > 0
+        ? `You pay <b>${peso(a + fee)}</b> (${peso(a)} + ${peso(fee)} GCash fee ${pct}%). Your wallet gets <b>${peso(a)}</b>.`
+        : `You pay <b>${peso(a)}</b>. Your wallet gets <b>${peso(a)}</b>.`;
+      $("#tu-go", body).textContent = `Pay ${peso(a + fee)} with GCash`;
+    };
+    showFee();
+    $("#tu-amt", body).oninput = showFee;
+    $("#tu-q", body).onclick = (e) => { const v = e.target.dataset.v; if (v) { $("#tu-amt", body).value = v; showFee(); } };
     $("#tu-go", body).onclick = (e) => {
       const a = Math.round(Number($("#tu-amt", body).value));
       if (!(a >= w.topup_min && a <= w.topup_max)) return MB.toast(`Enter ₱${w.topup_min} to ₱${Number(w.topup_max).toLocaleString()}.`, true);

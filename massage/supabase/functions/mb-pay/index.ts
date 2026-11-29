@@ -3,7 +3,8 @@
 // Called by the app with the customer's login. Creates a PayMongo checkout for one
 // "awaiting_payment" GCash booking and returns the PayMongo page to open.
 //
-// Therapist extra: { "action": "topup", "amount": 500 } starts a GCash top-up of the therapist's wallet.
+// Therapist extra: { "action": "topup", "amount": 500 } starts a GCash top-up of the therapist's wallet
+// (the GCash fee from Admin > Settings is added on top; the wallet gets the amount).
 //
 // Admin-only extra: { "action": "setup-webhook" } registers the PayMongo webhook that
 // tells us when a payment is done, and saves its secret in mb_private_settings
@@ -123,7 +124,10 @@ async function startTopup(userId: string, amount: number) {
   const res = await fetch(`${PM_API}/v1/checkout_sessions`, {
     method: "POST", headers: { Authorization: pmAuth(), "Content-Type": "application/json" },
     body: JSON.stringify({ data: { attributes: {
-      line_items: [{ name: "Massage Buddy wallet top-up", amount: Math.round(Number(t.amount) * 100), currency: "PHP", quantity: 1 }],
+      line_items: [
+        { name: "Massage Buddy wallet top-up", amount: Math.round(Number(t.amount) * 100), currency: "PHP", quantity: 1 },
+        ...(Number(t.fee) > 0 ? [{ name: "GCash fee", amount: Math.round(Number(t.fee) * 100), currency: "PHP", quantity: 1 }] : []),
+      ],
       payment_method_types: ["gcash"],
       description: `Massage Buddy wallet top-up #${t.id}`,
       reference_number: `MBT-${t.id}`,
