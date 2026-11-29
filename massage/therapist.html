@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Massage Buddy Therapist</title>
-<meta name="description" content="Massage Buddy app for massage therapists: profile, schedule, bookings and earnings.">
-<meta name="theme-color" content="#0E7C7B">
+<title>Mira Wellness Therapist</title>
+<meta name="description" content="Mira Wellness app for massage therapists: profile, schedule, bookings and earnings.">
+<meta name="theme-color" content="#0F5A45">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.13">
+<link rel="stylesheet" href="style.css?v=1.14">
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="logo" href="#home"><span class="mark"></span><span>Massage Buddy<small>Therapist</small></span></a>
+  <a class="logo" href="#home"><span class="mark"></span><span>Mira Wellness<small>Therapist</small></span></a>
   <span class="sp"></span>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
   <a class="icon-btn hide" id="prof-btn" href="#profile" aria-label="My profile"></a>
@@ -30,17 +30,17 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.13"></script>
-<script src="common.js?v=1.13"></script>
+<script src="config.js?v=1.14"></script>
+<script src="common.js?v=1.14"></script>
 <script>
 (function () {
   "use strict";
   const { $, $$, esc, peso } = MB;
   const S = { me: null, t: null, types: [], bookings: null, settings: {} };
   const view = $("#view");
-  $(".logo .mark").innerHTML = MB.icons.leaf;
+  $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
   $("#prof-btn").innerHTML = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
-  const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.list, "Bookings"], schedule: [MB.icons.cal, "Schedule"], services: [MB.icons.leaf.replace(/#0E7C7B/g, "currentColor").replace(/width="20" height="20"/, ""), "Services"], earnings: [MB.icons.peso, "Earnings"] };
+  const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.list, "Bookings"], schedule: [MB.icons.cal, "Schedule"], services: [MB.icons.leaf.replace(/#0F5A45/g, "currentColor").replace(/width="20" height="20"/, ""), "Services"], earnings: [MB.icons.peso, "Earnings"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
   const bell = $("#bell");
   const setUnread = (n) => { bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
@@ -93,12 +93,12 @@
 
   function pageLogin() {
     $("#nav").classList.add("hide");
-    view.innerHTML = `<div class="hero"><h1>Earn with Massage Buddy 🌿</h1><p>Set your own prices and schedule. Get home-service bookings in Metro Manila.</p></div>
+    view.innerHTML = `<div class="hero"><h1>Earn with Mira Wellness 🌿</h1><p>Set your own prices and schedule. Get home-service bookings in Metro Manila.</p></div>
       <div class="card" id="auth"></div>
       <div class="card small"><b>How it works</b><ol style="padding-left:18px;margin:6px 0 0">
         <li>Create an account and fill in your profile.</li><li>Upload a valid ID (and certificate if you have one).</li>
         <li>We approve you, usually within 1–2 days.</li><li>Customers book you; you accept and go to them.</li>
-        <li>Customer pays you cash. You pay Massage Buddy the small commission.</li></ol></div>
+        <li>Customer pays you cash. You pay Mira Wellness the small commission.</li></ol></div>
       <div class="card row"><div class="grow"><b>💆 Customer mode</b><div class="small muted">Looking for a massage? Book one here</div></div><button class="btn sm light" data-to-cust>Switch</button></div>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">v${MB.version}</div>`;
     MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { S.me = null; await route(); MB.enablePush(false); } });
@@ -241,7 +241,7 @@
   function pageServices() {
     const has = {}; S.t.services.forEach((s) => (has[s.type_id + "_" + s.duration_min] = s));
     view.innerHTML = `${statusBanner()}<h1>My services & prices</h1>
-      <p class="muted small">Turn on the massages you offer and set your price. Customers pay this total; Massage Buddy's commission is taken from it.</p>
+      <p class="muted small">Turn on the massages you offer and set your price. Customers pay this total; Mira Wellness's commission is taken from it.</p>
       <div id="svc">${S.types.map((t) => `<div class="card"><h3>${esc(t.name)}</h3><div class="small muted">${esc(t.description)}</div>
         ${[60, 90, 120].map((d) => { const s = has[t.id + "_" + d]; return `<div class="day-row" data-t="${t.id}" data-d="${d}">
           <label class="switch" style="margin:0"><input type="checkbox" ${s && s.active ? "checked" : ""}><span></span></label>
@@ -265,7 +265,7 @@
   // ---------- Wallet ----------
   const TX = { opening: "Balance before the wallet", welcome: "🎁 Welcome gift (free credit)", topup: "💙 GCash top-up", commission: "Commission",
     earning: "💰 Earning", fee_share: "💸 Cancellation fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
-    free_expired: "Free credit expired", adjust: "Adjustment by Massage Buddy" };
+    free_expired: "Free credit expired", adjust: "Adjustment by Mira Wellness" };
   const netComm = (b) => b.payment_method === "cash" ? Number(b.commission) - (b.paid_at ? Number(b.deposit_amount || 0) : 0) : 0;
   const needFor = (b) => Math.max(Number(S.wallet ? S.wallet.min_balance : 0), Math.max(0, netComm(b)));
   async function loadWallet() { try { S.wallet = await MB.rpc("mb_my_wallet", {}, { quiet: true }); } catch (e) { S.wallet = null; } return S.wallet; }
@@ -311,7 +311,7 @@
   function openWithdraw(w) {
     const max = Math.max(0, Math.min(Number(w.main), Number(w.available)));
     const body = MB.modal("💸 Withdraw to GCash", `
-      <p class="small muted">You can withdraw up to <b>${peso(max)}</b> (smallest ${peso(w.withdraw_min)}). Free credit can't be withdrawn. Massage Buddy sends it to your GCash, usually within 7 days.</p>
+      <p class="small muted">You can withdraw up to <b>${peso(max)}</b> (smallest ${peso(w.withdraw_min)}). Free credit can't be withdrawn. Mira Wellness sends it to your GCash, usually within 7 days.</p>
       <label>Amount (₱)</label><input id="wd-amt" type="number" inputmode="decimal" value="${Math.floor(max)}">
       <label>GCash number</label><input id="wd-num" inputmode="tel" value="${esc(S.t.phone || S.me.phone || "")}">
       <label>Name on GCash</label><input id="wd-name" value="${esc(S.me.full_name || S.t.display_name || "")}">
@@ -386,20 +386,20 @@
         <div class="stat"><div class="n">${peso(e.month.gross)}</div><div class="l">Customers paid (30 days)</div></div>
       </div>
       ${e.money ? (() => { const m = e.money; const bal = Number(m.balance); return `<div class="card">
-        <h3>Your balance with Massage Buddy</h3>
+        <h3>Your balance with Mira Wellness</h3>
         <div class="row"><span class="grow muted small">💵 Commission from cash bookings (${e.commission_pct}%, minus deposits)</span><span>${peso(m.cash_commission_due)}</span></div>
         <div class="row"><span class="grow muted small">💙 Your earnings from GCash bookings</span><span>− ${peso(m.online_earnings_owed)}</span></div>
         <div class="row"><span class="grow muted small">💸 Your share of cancellation fees</span><span>− ${peso(m.fee_share_owed)}</span></div>
-        <div class="row"><span class="grow muted small">You already paid Massage Buddy</span><span>− ${peso(m.paid_to_platform)}</span></div>
-        <div class="row"><span class="grow muted small">Massage Buddy already paid you</span><span>+ ${peso(m.paid_to_therapist)}</span></div>
+        <div class="row"><span class="grow muted small">You already paid Mira Wellness</span><span>− ${peso(m.paid_to_platform)}</span></div>
+        <div class="row"><span class="grow muted small">Mira Wellness already paid you</span><span>+ ${peso(m.paid_to_therapist)}</span></div>
         <div class="sep"></div>
-        ${bal > 0 ? `<div class="row"><b class="grow">You owe Massage Buddy</b><b class="price" style="color:var(--danger)">${peso(bal)}</b></div>
+        ${bal > 0 ? `<div class="row"><b class="grow">You owe Mira Wellness</b><b class="price" style="color:var(--danger)">${peso(bal)}</b></div>
           <div class="banner info small" style="margin-bottom:0">Please send it by GCash${S.settings.support_phone ? ` to <b>${esc(S.settings.support_phone)}</b>` : ""} every week. Admin records it here once received.</div>`
-        : bal < 0 ? `<div class="row"><b class="grow">Massage Buddy owes you</b><b class="price" style="color:var(--ok)">${peso(-bal)}</b></div>
+        : bal < 0 ? `<div class="row"><b class="grow">Mira Wellness owes you</b><b class="price" style="color:var(--ok)">${peso(-bal)}</b></div>
           <div class="banner info small" style="margin-bottom:0">Paid out to you every week. You'll get a notification when it's sent.</div>`
         : `<div class="row"><b class="grow">All settled</b><b class="price" style="color:var(--ok)">${peso(0)}</b></div>`}
       </div>`; })() : `<div class="card">
-        <h3>Commission to pay Massage Buddy</h3>
+        <h3>Commission to pay Mira Wellness</h3>
         <div class="row"><span class="grow muted small">Commission (${e.commission_pct}% of completed bookings)</span><span>${peso(e.commission_due)}</span></div>
         <div class="row"><span class="grow muted small">Already paid</span><span>− ${peso(e.commission_paid)}</span></div>
         <div class="sep"></div>
@@ -417,7 +417,7 @@
       .concat(Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}">${i + 1 === 20 ? "20+ years" : (i + 1) + (i ? " years" : " year")}</option>`)).join("");
     const docBox = (id, has, okText, icon, hint) => `<div class="upload-box" id="u-${id}">${has ? "✅ " + okText : icon}<div class="small">${has ? "Tap to replace" : hint}</div></div><input type="file" accept="image/*" id="f-${id}" class="hide">`;
     if (isNew) $("#nav").classList.add("hide");
-    view.innerHTML = `${isNew ? `<div class="hero"><h1>Become a Massage Buddy therapist</h1><p>Fill in your profile. We'll review it and approve you.</p></div>` : `${statusBanner()}<h1>My profile</h1>`}
+    view.innerHTML = `${isNew ? `<div class="hero"><h1>Become a Mira Wellness therapist</h1><p>Fill in your profile. We'll review it and approve you.</p></div>` : `${statusBanner()}<h1>My profile</h1>`}
       <div class="card">
         <label>Profile photo (clear face photo)</label>
         <div class="upload-box" id="u-photo">${F.photo_url ? `<img src="${esc(F.photo_url)}" alt="">` : "📷"}<div class="small">Tap to ${F.photo_url ? "change" : "add"} photo</div></div>
@@ -462,7 +462,7 @@
       ${MB.pushSupported() ? `<div class="card row" style="margin-top:16px"><div class="grow"><b>Phone notifications</b><div class="small muted">New bookings and reminders</div></div><button class="btn sm light" id="t-push">${Notification.permission === "granted" ? "On ✅" : "Turn on"}</button></div>` : ""}
       <div class="card row" style="margin-top:16px"><div class="grow"><b>💆 Customer mode</b><div class="small muted">Book a massage for yourself. Same login.</div></div><button class="btn sm light" data-to-cust>Switch</button></div>
       <button class="btn block ghost" id="t-out" style="margin-top:12px">Log out</button>
-      <div class="ver">Massage Buddy Therapist v${MB.version}</div>`;
+      <div class="ver">Mira Wellness Therapist v${MB.version}</div>`;
     const drawGal = () => { $("#gal").innerHTML = F.photos.map((p, i) => `<div style="position:relative;flex:none"><img src="${esc(p)}" alt=""><button class="x" style="position:absolute;top:4px;right:4px;width:28px;height:28px;font-size:16px" data-rm="${i}">×</button></div>`).join(""); $("#g-add").classList.toggle("hide", F.photos.length >= 6); };
     drawGal();
     $("#gal").onclick = (e) => { const i = e.target.dataset.rm; if (i != null) { F.photos.splice(Number(i), 1); drawGal(); } };

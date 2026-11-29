@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Massage Buddy Admin</title>
+<title>Mira Wellness Admin</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0E7C7B">
+<meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.13">
+<link rel="stylesheet" href="style.css?v=1.14">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -19,7 +19,7 @@
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="logo" href="#dash"><span class="mark"></span><span>Massage Buddy<small>Admin</small></span></a>
+  <a class="logo" href="#dash"><span class="mark"></span><span>Mira Wellness<small>Admin</small></span></a>
   <span class="sp"></span>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
 </div></header>
@@ -32,14 +32,14 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.13"></script>
-<script src="common.js?v=1.13"></script>
+<script src="config.js?v=1.14"></script>
+<script src="common.js?v=1.14"></script>
 <script>
 (function () {
   "use strict";
   const { $, $$, esc, peso } = MB;
   const view = $("#view");
-  $(".logo .mark").innerHTML = MB.icons.leaf;
+  $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
   const bell = $("#bell");
   const setUnread = (n) => { bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
@@ -168,7 +168,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       if (e.target.dataset.a !== "cancel") return;
       const id = Number(e.target.closest("[data-id]").dataset.id);
       const why = await MB.prompt("Cancel booking #" + id, "Reason (customer and therapist will see it):", "", "Cancel booking"); if (why == null) return;
-      await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: why || "Cancelled by Massage Buddy" }); MB.toast("Cancelled."); route();
+      await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: why || "Cancelled by Mira Wellness" }); MB.toast("Cancelled."); route();
     };
   }
 
@@ -282,8 +282,8 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const v2 = list.length ? list[0].online_owed !== undefined : true;
     const refunds = v2 ? await MB.rpc("mb_admin_refunds", {}, { quiet: true }).catch(() => []) : [];
     view.innerHTML = `<h1>Money</h1>
-      <p class="small muted">💵 Cash bookings: the therapist collects the money and owes Massage Buddy the commission.
-      💙 GCash bookings: Massage Buddy receives the money and owes the therapist their share (paid out weekly).
+      <p class="small muted">💵 Cash bookings: the therapist collects the money and owes Mira Wellness the commission.
+      💙 GCash bookings: Mira Wellness receives the money and owes the therapist their share (paid out weekly).
       <b>Balance</b>: red = therapist owes you, green = you owe the therapist.</p>
       <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Therapist</th><th>Done</th><th>Cash commission</th>${v2 ? "<th>GCash owed to them</th><th>Fee share</th>" : ""}<th>They paid</th>${v2 ? "<th>You paid</th>" : ""}<th>Balance</th><th></th></tr></thead><tbody>
       ${list.map((t) => { const bal = Number(t.balance); return `<tr data-id="${t.id}" data-n="${esc(t.display_name)}" data-bal="${bal}"><td>${esc(t.display_name)}<div class="small muted">${esc(t.phone)}</div></td><td>${t.completed}</td><td>${peso(t.due)}</td>
@@ -338,7 +338,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const d = await MB.rpc("mb_admin_settings");
     const s = d.settings;
     const fields = [
-      ["commission_pct", "Commission %", "Massage Buddy's share of each booking."],
+      ["commission_pct", "Commission %", "Mira Wellness's share of each booking."],
       ["buffer_min", "Travel time between bookings (minutes)", ""],
       ["lead_min", "Book at least … minutes ahead", "e.g. 120 = customers can't book less than 2 hours from now."],
       ["slot_step_min", "Time slots every … minutes", "15, 30 or 60"],
@@ -381,7 +381,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["withdraw_min", "Smallest withdrawal (₱)", ""],
            ["topup_min", "Smallest GCash top-up (₱)", ""],
            ["topup_max", "Biggest GCash top-up (₱)", ""],
-           ...(s.topup_fee_pct !== undefined ? [["topup_fee_pct", "GCash fee on top-ups (%), paid by the therapist", "e.g. 2.5: top up ₱500 → they pay ₱513, wallet gets ₱500. 0 = Massage Buddy pays the fee."]] : [])].map(([k, l, h]) => `<label>${esc(l)}</label>
+           ...(s.topup_fee_pct !== undefined ? [["topup_fee_pct", "GCash fee on top-ups (%), paid by the therapist", "e.g. 2.5: top up ₱500 → they pay ₱513, wallet gets ₱500. 0 = Mira Wellness pays the fee."]] : [])].map(([k, l, h]) => `<label>${esc(l)}</label>
           <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow" inputmode="numeric"><button class="btn sm light" data-save2="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}
       </div>` : ""}</div>`;
     $("#set").onclick = async (e) => {
