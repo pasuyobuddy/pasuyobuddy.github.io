@@ -95,3 +95,16 @@ Online payment (GCash / card) can be added in version 2.
 6. Test: book with GCash → PayMongo test page → authorize → app shows "Payment received".
    Cash bookings pay a GCash **deposit** first (default ₱200; Admin → Settings, 0 = no deposit).
    Switch Admin → Settings → GCash payments to **live** only after PayMongo approves the account and the **live** key replaces the test key.
+
+---
+
+## Therapist wallet – v1.12
+
+1. Supabase → SQL Editor → run `massage/sql/massagebuddy_wallet_update_v1.14_20261129.sql` → `ok = 1`.
+   Approved therapists get the welcome free credit (default ₱200); old balances move into the wallets once.
+2. Supabase → Edge Functions → **mb-pay** → Code → replace with the new `massage/supabase/functions/mb-pay/index.ts` → Deploy.
+3. Same for **mb-paymongo-webhook** (new `index.ts`) → Deploy → check Settings: **Verify JWT** still **OFF**.
+4. Merge the GitHub PR (app v1.12).
+5. Admin → Settings → **Therapist wallet**: minimum to accept cash bookings (₱200), welcome credit (₱200, 30 days,
+   monthly budget), smallest withdrawal (₱500), top-up limits (₱100–₱10,000).
+6. Admin → Money: withdrawal requests (send by GCash → **Mark sent** with the reference), wallets, history, Add / take.

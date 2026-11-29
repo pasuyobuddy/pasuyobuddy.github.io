@@ -3,6 +3,8 @@
 // Called by the app with the customer's login. Creates a PayMongo checkout for one
 // "awaiting_payment" GCash booking and returns the PayMongo page to open.
 //
+// Therapist extra: { "action": "topup", "amount": 500 } starts a GCash top-up of the therapist's wallet.
+//
 // Admin-only extra: { "action": "setup-webhook" } registers the PayMongo webhook that
 // tells us when a payment is done, and saves its secret in mb_private_settings
 // (so no secret ever has to be copied by hand).
@@ -110,6 +112,40 @@ async function startPayment(userId: string, bookingId: number) {
   return json({ ok: true, checkout_url: session.attributes.checkout_url, session_id: session.id });
 }
 
+// Therapist wallet top-up: the database checks the therapist and the amount (mb_topup_start).
+async function startTopup(userId: string, amount: number) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/mb_topup_start`, {
+    method: "POST", headers: sb, body: JSON.stringify({ p_therapist: userId, p_amount: amount }),
+  });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error("mb_topup_start failed", r.status, JSON.stringify(t)); return json({ error: "Top-up is not available yet. Please try again later." }, 503); }
+  if (!t.ok) return json({ error: t.error || "Top-up not allowed." }, 400);
+  const res = await fetch(`${PM_API}/v1/checkout_sessions`, {
+    method: "POST", headers: { Authorization: pmAuth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ data: { attributes: {
+      line_items: [{ name: "Massage Buddy wallet top-up", amount: Math.round(Number(t.amount) * 100), currency: "PHP", quantity: 1 }],
+      payment_method_types: ["gcash"],
+      description: `Massage Buddy wallet top-up #${t.id}`,
+      reference_number: `MBT-${t.id}`,
+      success_url: `${SITE}therapist.html#earnings/topup/${t.id}`,
+      cancel_url: `${SITE}therapist.html#earnings/topupfail/${t.id}`,
+      send_email_receipt: false,
+      show_description: true,
+      show_line_items: true,
+      metadata: { topup_id: String(t.id) },
+    } } }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.data) {
+    console.error("PayMongo top-up checkout error", res.status, JSON.stringify(body));
+    return json({ error: "Could not start GCash payment. Please try again.", detail: body.errors || body }, 502);
+  }
+  await fetch(`${SB_URL}/rest/v1/mb_topups?id=eq.${t.id}`, {
+    method: "PATCH", headers: sb, body: JSON.stringify({ paymongo_session_id: body.data.id }),
+  });
+  return json({ ok: true, checkout_url: body.data.attributes.checkout_url, topup_id: t.id });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -118,6 +154,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "Please log in first." }, 401);
     const body = await req.json().catch(() => ({}));
     if (body.action === "setup-webhook") return await setupWebhook(user.id);
+    if (body.action === "topup") return await startTopup(user.id, Number(body.amount));
     const id = Number(body.booking_id);
     if (!Number.isFinite(id) || id <= 0) return json({ error: "Missing booking." }, 400);
     return await startPayment(user.id, id);

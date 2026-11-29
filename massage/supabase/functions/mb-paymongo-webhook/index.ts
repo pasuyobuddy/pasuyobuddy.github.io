@@ -53,6 +53,23 @@ Deno.serve(async (req) => {
 
     const cs = attrs.data || {};
     const csa = cs.attributes || {};
+
+    // therapist wallet top-up (reference MBT-<id>)
+    const topupId = Number((csa.metadata && csa.metadata.topup_id) || (/^MBT-\d+$/.test(String(csa.reference_number || "")) ? String(csa.reference_number).slice(4) : 0));
+    if (topupId) {
+      const tp = (csa.payments || [])[0] || {};
+      const tAmount = Number(tp.attributes && tp.attributes.amount);
+      if (!tp.id || !Number.isFinite(tAmount)) return json({ error: "missing payment" }, 400);
+      const tr = await fetch(`${SB_URL}/rest/v1/rpc/mb_topup_paid`, {
+        method: "POST", headers: sb,
+        body: JSON.stringify({ p_topup: topupId, p_session: cs.id || "", p_payment_id: tp.id, p_amount_centavos: tAmount }),
+      });
+      const tResult = await tr.json().catch(() => ({}));
+      if (!tr.ok) { console.error("mb_topup_paid failed", tr.status, JSON.stringify(tResult)); return json({ error: "db error" }, 500); }
+      if (tResult && tResult.ok === false) console.error("mb_topup_paid refused", topupId, JSON.stringify(tResult));
+      return json({ ok: true, topup: topupId, result: tResult });
+    }
+
     const bookingId = Number((csa.metadata && csa.metadata.booking_id) || String(csa.reference_number || "").replace(/^MB-/, ""));
     const payment = (csa.payments || [])[0] || {};
     const amount = Number(payment.attributes && payment.attributes.amount);
