@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.15";
+  MB.version = C.appVersion || "1.16";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -229,7 +229,7 @@
   // ---------- Read Terms / Privacy / Refund / Letter INSIDE the app ----------
   // Opening them as a separate page made the app jump out and lose what the person typed.
   // Now they open on top of the current screen; Close or the phone's Back button returns.
-  const DOC_PAGES = { "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent" };
+  const DOC_PAGES = { "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
   MB.showDoc = async (page) => {
     MB.closeDoc(true);
     const wrap = document.createElement("div");

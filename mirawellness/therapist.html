@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.15">
+<link rel="stylesheet" href="style.css?v=1.16">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.15"></script>
-<script src="common.js?v=1.15"></script>
+<script src="config.js?v=1.16"></script>
+<script src="common.js?v=1.16"></script>
 <script>
 (function () {
   "use strict";
@@ -100,7 +100,7 @@
         <li>We approve you, usually within 1–2 days.</li><li>Customers book you; you accept and go to them.</li>
         <li>Customer pays you cash. You pay Mira Wellness the small commission.</li></ol></div>
       <div class="card row"><div class="grow"><b>💆 Customer mode</b><div class="small muted">Looking for a massage? Book one here</div></div><button class="btn sm light" data-to-cust>Switch</button></div>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a></div><div class="ver">v${MB.version}</div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">v${MB.version}</div>`;
     MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { S.me = null; await route(); MB.enablePush(false); } });
   }
 
