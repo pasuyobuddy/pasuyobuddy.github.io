@@ -12,7 +12,7 @@
 //
 // Secrets (Supabase > Edge Functions > Secrets):
 //   PAYMONGO_SECRET_KEY = sk_test_... (test) or sk_live_... (live)   <- typed by the owner, never shared
-//   MB_SITE_URL         = https://pasuyobuddy.com/massage/            (optional, this is the default)
+//   MB_SITE_URL         = https://pasuyobuddy.com/mirawellness/            (optional, this is the default)
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -20,7 +20,7 @@ const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const PM_KEY = Deno.env.get("PAYMONGO_SECRET_KEY") || "";
 const PM_API = Deno.env.get("PAYMONGO_API_URL") || "https://api.paymongo.com";
-const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/massage/").replace(/\/?$/, "/");
+const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/mirawellness/").replace(/\/?$/, "/");
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

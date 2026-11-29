@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira Wellness Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F5A45">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=1.15">
+<style>
+  .wrap, .top-in { max-width: 980px; }
+  .wrap { padding-bottom: 40px; }
+  .tabs { position: sticky; top: 64px; z-index: 10; }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } .stats { grid-template-columns: repeat(4, 1fr); } }
+  .doc-thumb { width: 100%; max-height: 360px; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="#dash"><span class="mark"></span><span>Mira Wellness<small>Admin</small></span></a>
+  <span class="sp"></span>
+  <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
+</div></header>
+<main class="wrap">
+  <div class="tabs hide" id="tabs">
+    <button data-r="dash">Dashboard</button><button data-r="therapists">Therapists</button><button data-r="bookings">Bookings</button>
+    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
+  </div>
+  <div id="view"><div class="spinner"></div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=1.15"></script>
+<script src="common.js?v=1.15"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, $$, esc, peso } = MB;
+  const view = $("#view");
+  $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
+  const bell = $("#bell");
+  const setUnread = (n) => { bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
+  bell.onclick = () => MB.openNotifications(setUnread);
+  $("#tabs").onclick = (e) => { const b = e.target.closest("[data-r]"); if (b) location.hash = b.dataset.r; };
+  let isAdmin = false;
+
+  async function route() {
+    if (!MB.configured) { view.innerHTML = MB.setupBanner(); return; }
+    if (!MB.session) {
+      view.innerHTML = `<div class="card" id="auth" style="max-width:460px;margin:24px auto"></div>`;
+      MB.renderAuth($("#auth"), { title: "Admin login", onDone: () => route() }); return;
+    }
+    if (!isAdmin) {
+      isAdmin = await MB.rpc("mb_admin_check", {}, { quiet: true }).catch(() => false);
+      if (!isAdmin) {
+        view.innerHTML = `<div class="card center" style="max-width:520px;margin:24px auto"><h2>Not an admin yet</h2>
+          <p class="small">You are logged in as <b>${esc(MB.session.user.email || MB.session.user.phone)}</b>. To make this account admin, run this in Supabase &gt; SQL Editor:</p>
+          <pre style="text-align:left;white-space:pre-wrap;background:#fff;padding:10px;border-radius:10px;font-size:12px">insert into public.mb_admins (user_id)
+select id from auth.users where email = '${esc(MB.session.user.email || "")}'
+on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button class="btn ghost" id="lo">Log out</button></div>`;
+        $("#lo").onclick = () => MB.logout(); return;
+      }
+      $("#tabs").classList.remove("hide"); bell.classList.remove("hide");
+      MB.rpc("mb_me", {}, { quiet: true }).then((m) => setUnread(m.unread)).catch(() => {});
+      MB.enablePush(false);
+    }
+    const r = location.hash.replace(/^#/, "").split("/")[0] || "dash";
+    $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.r === r));
+    view.innerHTML = `<div class="spinner"></div>`;
+    try {
+      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, reviews: pReviews, settings: pSettings }[r] || pDash)();
+    } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p></div>`; }
+  }
+  window.addEventListener("hashchange", route);
+
+  // ---------- Dashboard ----------
+  async function pDash() {
+    const d = await MB.rpc("mb_admin_dashboard");
+    view.innerHTML = `<h1>Dashboard</h1>
+      ${d.therapists_pending ? `<div class="banner"><b>${d.therapists_pending} therapist(s) waiting for approval.</b> <a href="#therapists">Review now →</a></div>` : ""}
+      <div class="stats">
+        <div class="stat"><div class="n">${d.bookings_today}</div><div class="l">Bookings today</div></div>
+        <div class="stat"><div class="n">${d.pending}</div><div class="l">Waiting for therapist</div></div>
+        <div class="stat"><div class="n">${d.upcoming}</div><div class="l">Upcoming confirmed</div></div>
+        <div class="stat"><div class="n">${d.completed_30d}</div><div class="l">Completed (30 days)</div></div>
+        <div class="stat"><div class="n">${peso(d.revenue_30d)}</div><div class="l">Customer payments (30 days)</div></div>
+        <div class="stat"><div class="n">${peso(d.commission_30d)}</div><div class="l">Commission earned (30 days)</div></div>
+        <div class="stat"><div class="n" style="color:${d.commission_unpaid > 0 ? "var(--danger)" : "inherit"}">${peso(d.commission_unpaid)}</div><div class="l">Commission not yet paid</div></div>
+        <div class="stat"><div class="n">${d.therapists_approved} / ${d.customers}</div><div class="l">Therapists / customers</div></div>
+      </div>
+      <p class="small muted">Links: <a href="./" target="_blank">Customer app</a> · <a href="therapist.html" target="_blank">Therapist app</a></p>
+      <button class="btn ghost sm" id="lo">Log out</button> <span class="small muted">v${MB.version}</span>`;
+    $("#lo").onclick = () => MB.logout();
+  }
+
+  // ---------- Therapists ----------
+  let tFilter = "pending";
+  async function pTherapists() {
+    const list = await MB.rpc("mb_admin_therapists", { p_status: tFilter || null });
+    view.innerHTML = `<h1>Therapists</h1>
+      <div class="chips">${[["pending", "Waiting"], ["approved", "Approved"], ["suspended", "Suspended"], ["", "All"]].map(([v, l]) => `<button class="chip ${tFilter === v ? "on" : ""}" data-f="${v}">${l}</button>`).join("")}</div>
+      <div class="grid2">${list.map((t) => `
+        <div class="card" data-id="${t.id}">
+          <div class="row"><img class="avatar sm" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
+            <div class="grow"><b>${esc(t.display_name)}</b><div class="small muted">${esc(t.area)} · ${esc(t.gender)} · ${t.experience_years} yrs</div></div>
+            <span class="badge ${t.status}">${t.status}</span></div>
+          <div class="small" style="margin-top:8px">📞 ${esc(t.phone)} · ✉️ ${esc(t.email)}</div>
+          <div class="small">Services: ${t.services} · Schedule: ${t.has_schedule ? "yes" : "<b>not set</b>"} · Completed: ${t.completed} · ${t.rating_count ? Number(t.rating_avg).toFixed(1) + "★ (" + t.rating_count + ")" : "no reviews"}</div>
+          <div class="small muted">Applied ${MB.fmtDate(t.created_at)}${t.admin_note ? " · Note: " + esc(t.admin_note) : ""}</div>
+          ${t.docs_complete === undefined ? "" : t.docs_complete ? `<div style="margin-top:6px"><span class="badge ok">📄 Documents complete</span></div>` : `<div style="margin-top:6px"><span class="badge bad">📄 Documents missing</span></div>`}
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn sm light" data-a="view">View profile & ID</button>
+            ${t.status !== "approved" ? `<button class="btn sm" data-a="approved">Approve</button>` : ""}
+            ${t.status !== "suspended" ? `<button class="btn sm danger" data-a="suspended">${t.status === "pending" ? "Reject" : "Suspend"}</button>` : ""}
+          </div>
+        </div>`).join("") || `<div class="empty">No therapists here.</div>`}</div>`;
+    $(".chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { tFilter = b.dataset.f; route(); } };
+    view.querySelector(".grid2").onclick = async (e) => {
+      const a = e.target.dataset.a; if (!a) return;
+      const t = list.find((x) => x.id === e.target.closest("[data-id]").dataset.id);
+      if (a === "view") return showTherapist(t);
+      let note = "";
+      if (a === "suspended") { note = await MB.prompt(t.status === "pending" ? "Reject application" : "Suspend therapist", "Reason (the therapist will see this):", "e.g. ID photo is not clear, please upload again", "Confirm"); if (note == null) return; }
+      await MB.rpc("mb_admin_set_therapist_status", { p_id: t.id, p_status: a, p_note: note });
+      MB.toast(a === "approved" ? "Approved ✅ The therapist was notified." : "Done."); route();
+    };
+  }
+  async function showTherapist(t) {
+    const body = MB.modal(t.display_name, `
+      <img src="${esc(t.photo_url || MB.PLACEHOLDER)}" class="doc-thumb" alt="">
+      <p style="white-space:pre-line">${esc(t.bio) || '<span class="muted">No bio.</span>'}</p>
+      ${t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="">`).join("")}</div>` : ""}
+      <p class="small">Years in service: <b>${Number(t.experience_years) >= 20 ? "20+" : Number(t.experience_years) || "Less than 1"} ${Number(t.experience_years) === 1 ? "year" : "years"}</b> · Terms accepted: <b>${t.terms_accepted_at ? MB.fmtDate(t.terms_accepted_at) : "not yet"}</b></p>
+      ${[["id", "1. Valid ID", t.id_doc_path], ["nbi", "2. NBI Clearance", t.nbi_doc_path], ["selfie", "3. Selfie holding ID", t.selfie_doc_path],
+         ["loi", "4. Signed Letter of Intent", t.loi_doc_path], ["barangay", "5. Barangay Clearance (optional)", t.barangay_doc_path], ["cert", "6. Certificate (optional)", t.cert_doc_path]]
+        .map(([k, label, path]) => `<h3 style="margin-top:14px">${label}</h3><div id="d-${k}" class="small ${path ? "muted" : ""}">${path ? "Loading…" : '<span class="badge bad">Not uploaded</span>'}</div>`).join("")}`);
+    const show = async (path, el) => {
+      if (!path) return;
+      const { data, error } = await MB.sb.storage.from("mb-docs").createSignedUrl(path, 600);
+      $(el, body).innerHTML = error ? "Could not load: " + esc(error.message) : `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener"><img class="doc-thumb" src="${esc(data.signedUrl)}" alt="document"></a>`;
+    };
+    show(t.id_doc_path, "#d-id"); show(t.cert_doc_path, "#d-cert");
+    show(t.nbi_doc_path, "#d-nbi"); show(t.selfie_doc_path, "#d-selfie"); show(t.loi_doc_path, "#d-loi"); show(t.barangay_doc_path, "#d-barangay");
+  }
+
+  // ---------- Bookings ----------
+  let bFilter = "";
+  async function pBookings() {
+    const list = await MB.rpc("mb_admin_bookings", { p_status: bFilter || null, p_limit: 300 });
+    view.innerHTML = `<h1>Bookings</h1>
+      <div class="chips">${[["", "All"], ["awaiting_payment", "Unpaid GCash"], ["pending", "Waiting"], ["confirmed", "Confirmed"], ["on_the_way", "On the way"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["declined", "Declined"]].map(([v, l]) => `<button class="chip ${bFilter === v ? "on" : ""}" data-f="${v}">${l}</button>`).join("")}</div>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>#</th><th>When</th><th>Customer</th><th>Therapist</th><th>Massage</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map((b) => `<tr data-id="${b.id}"><td>${b.id}</td><td>${MB.fmtWhen(b.start_at)}</td>
+        <td>${esc(b.customer.name)}<div class="small muted">${esc(b.customer.phone || "")}</div><div class="small muted">${esc(b.area)}</div></td>
+        <td>${esc(b.therapist.name)}<div class="small muted">${esc(b.therapist.phone || "")}</div></td>
+        <td>${esc(b.type_name)} ${b.duration_min}m</td><td>${peso(b.price)}<div class="small muted">comm. ${peso(b.commission)}</div>
+          <div class="small">${b.payment_method === "gcash" ? `💙 GCash ${b.payment_status === "paid" ? "paid" : b.payment_status}` : Number(b.deposit_amount) > 0 ? `💵 cash · deposit ${peso(b.deposit_amount)} ${b.paid_at ? "paid" : "unpaid"}` : "💵 cash"}</div>
+          ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ ${peso(b.refund_amount)} ${esc(b.refund_status)}</div>` : ""}
+          ${Number(b.cancel_fee) > 0 ? `<div class="small muted">fee ${peso(b.cancel_fee)} (therapist ${peso(b.therapist_fee_share)})</div>` : ""}</td>
+        <td>${MB.badge(b.status)}${b.cancel_reason ? `<div class="small muted">${esc(b.cancelled_by)}: ${esc(b.cancel_reason)}</div>` : ""}</td>
+        <td><button class="btn sm light" data-a="chat" title="Read chat">💬</button> ${["awaiting_payment", "pending", "confirmed", "on_the_way"].includes(b.status) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="center muted">No bookings.</td></tr>`}
+      </tbody></table></div>`;
+    $(".chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { bFilter = b.dataset.f; route(); } };
+    $("table").onclick = async (e) => {
+      if (e.target.dataset.a === "chat") return MB.openChat(Number(e.target.closest("[data-id]").dataset.id));
+      if (e.target.dataset.a !== "cancel") return;
+      const id = Number(e.target.closest("[data-id]").dataset.id);
+      const why = await MB.prompt("Cancel booking #" + id, "Reason (customer and therapist will see it):", "", "Cancel booking"); if (why == null) return;
+      await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: why || "Cancelled by Mira Wellness" }); MB.toast("Cancelled."); route();
+    };
+  }
+
+  // ---------- Customers ----------
+  let cSearch = "";
+  async function pCustomers() {
+    const list = await MB.rpc("mb_admin_customers", { p_search: cSearch });
+    view.innerHTML = `<h1>Customers</h1>
+      <div class="row"><input id="cs" placeholder="Search name, phone or email" value="${esc(cSearch)}" class="grow"><button class="btn" id="cs-b">Search</button></div>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Name</th><th>Contact</th><th>Bookings</th><th>Joined</th><th>Terms</th><th></th></tr></thead><tbody>
+      ${list.map((c) => `<tr data-id="${c.id}"><td>${esc(c.full_name || "—")}${c.is_therapist ? ' <span class="badge">therapist</span>' : ""}${c.blocked ? ' <span class="badge bad">blocked</span>' : ""}</td>
+        <td class="small">${esc(c.phone)}<br>${esc(c.email)}</td><td>${c.bookings}${c.cancelled ? `<div class="small muted">${c.cancelled} cancelled</div>` : ""}</td>
+        <td class="small">${MB.fmtDate(c.created_at)}</td>
+        <td class="small">${c.terms_accepted_at ? "✅ " + MB.fmtDate(c.terms_accepted_at) : c.terms_accepted_at === null ? '<span class="badge bad">Not yet</span>' : "—"}</td>
+        <td><button class="btn sm ${c.blocked ? "light" : "danger"}" data-b="${c.blocked ? 0 : 1}">${c.blocked ? "Unblock" : "Block"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No customers.</td></tr>`}
+      </tbody></table></div>`;
+    const go = () => { cSearch = $("#cs").value.trim(); route(); };
+    $("#cs-b").onclick = go; $("#cs").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    $("table").onclick = async (e) => {
+      const b = e.target.dataset.b; if (b == null) return;
+      const id = e.target.closest("[data-id]").dataset.id;
+      if (b === "1" && !(await MB.confirm("Block customer?", "They will not be able to make new bookings.", "Block", true))) return;
+      await MB.rpc("mb_admin_set_blocked", { p_user: id, p_blocked: b === "1" }); route();
+    };
+  }
+
+  // ---------- Money ----------
+  const TX = { opening: "Balance before the wallet", welcome: "🎁 Welcome gift", topup: "💙 GCash top-up", commission: "Commission",
+    earning: "💰 Earning", fee_share: "💸 Fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
+    free_expired: "Free credit expired", adjust: "Adjustment" };
+  async function pMoney() {
+    let d;
+    try { d = await MB.rpc("mb_admin_wallets", {}, { quiet: true }); } catch (e) { return pMoneyOld(); }
+    const refunds = await MB.rpc("mb_admin_refunds", {}, { quiet: true }).catch(() => []);
+    const st = await MB.rpc("mb_admin_settings", {}, { quiet: true }).catch(() => ({ settings: {} }));
+    const min = Number(st.settings.wallet_min_balance || 0);
+    const req = d.withdrawals.filter((w) => w.status === "requested");
+    view.innerHTML = `<h1>Money</h1>
+      <p class="small muted">👛 Every therapist has a wallet. Commission on cash bookings is taken from it automatically when the massage is completed (free credit first).
+      GCash earnings and cancellation fee shares are added to it. Therapists top up by GCash and ask for withdrawals here.
+      <b style="color:var(--danger)">Red</b> = below ${peso(min)}, can't accept cash bookings.</p>
+      <h2>Withdrawal requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
+      <div class="card" style="overflow-x:auto"><table class="t" id="wd"><thead><tr><th>Therapist</th><th>Amount</th><th>Send to GCash</th><th>Status</th><th></th></tr></thead><tbody>
+      ${d.withdrawals.slice(0, 40).map((w) => `<tr data-w="${w.id}" data-amt="${w.amount}" data-n="${esc(w.name)}"><td>${esc(w.name)}<div class="small muted">${MB.fmtDate(w.created_at)}</div></td><td><b>${peso(w.amount)}</b></td>
+        <td>${esc(w.gcash_number)}<div class="small muted">${esc(w.gcash_name)}</div></td>
+        <td><span class="badge ${w.status === "paid" ? "ok" : w.status === "rejected" ? "bad" : "warn"}">${w.status === "requested" ? "to send" : esc(w.status)}</span>${w.reference || w.note ? `<div class="small muted">${esc(w.reference)} ${esc(w.note)}</div>` : ""}</td>
+        <td>${w.status === "requested" ? `<button class="btn sm gold" data-wa="paid">Mark sent</button> <button class="btn sm danger" data-wa="rejected">Reject</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No withdrawal requests.</td></tr>`}
+      </tbody></table></div>
+      <h2>Therapist wallets</h2>
+      <div class="card" style="overflow-x:auto"><table class="t" id="wl"><thead><tr><th>Therapist</th><th>Money</th><th>Free credit</th><th>Kept for commission</th><th>Available</th><th></th></tr></thead><tbody>
+      ${d.wallets.map((w) => `<tr data-id="${w.id}" data-n="${esc(w.display_name)}"><td>${esc(w.display_name)}<div class="small muted">${esc(w.phone)} · ${w.completed} done${w.status !== "approved" ? " · " + esc(w.status) : ""}</div></td>
+        <td>${peso(w.main)}</td><td>${peso(w.free)}${w.free_expires_at ? `<div class="small muted">until ${MB.fmtDate(w.free_expires_at)}</div>` : ""}</td><td>${peso(w.reserved)}</td>
+        <td><b style="color:${Number(w.available) < min ? "var(--danger)" : "var(--ok)"}">${peso(w.available)}</b></td>
+        <td><button class="btn sm light" data-a="hist">History</button> <button class="btn sm" data-a="adj">Add / take</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No therapists yet.</td></tr>`}
+      </tbody></table></div>
+      <p class="small muted">🎁 Free welcome credit given this month: <b>${peso(d.free_given_month)}</b>${Number(st.settings.welcome_budget_month || 0) ? ` of ${peso(st.settings.welcome_budget_month)} budget` : ""} (Settings → Therapist wallet).</p>
+      <h2>Recent top-ups</h2>
+      <div class="card">${d.topups.length ? d.topups.slice(0, 15).map((t) => `<div class="list-item row"><span class="grow">${esc(t.name)}<div class="small muted">${MB.fmtDate(t.created_at)}</div></span><b>${peso(t.amount)}</b></div>`).join("") : `<p class="muted small">No top-ups yet.</p>`}</div>
+      <h2>GCash refunds</h2><div class="card" style="overflow-x:auto"><table class="t" id="rf"><thead><tr><th>Booking</th><th>Customer</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+        ${refunds.map((r) => `<tr data-r="${r.id}"><td>#${r.booking_id}<div class="small muted">${MB.fmtDate(r.created_at)}</div></td><td>${esc(r.customer)}</td><td>${peso(r.amount)}<div class="small muted">${esc(r.reason)}</div></td>
+          <td><span class="badge ${r.status === "sent" ? "ok" : r.status === "failed" ? "bad" : "warn"}">${esc(r.status)}</span>${r.error ? `<div class="small muted">${esc(r.error)}</div>` : ""}</td>
+          <td>${r.status === "failed" ? `<button class="btn sm" data-retry="${r.id}">Retry</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No refunds.</td></tr>`}
+      </tbody></table></div>`;
+    $("#wd").onclick = async (e) => {
+      const a = e.target.dataset.wa; if (!a) return;
+      const tr = e.target.closest("[data-w]"), id = Number(tr.dataset.w);
+      if (a === "paid") {
+        const body = MB.modal("Mark withdrawal as sent", `
+          <p class="small">Send <b>${peso(tr.dataset.amt)}</b> to ${esc(tr.dataset.n)} by GCash first, then save the reference number here.</p>
+          <label>GCash reference no.</label><input id="w-ref">
+          <button class="btn block gold" id="w-go" style="margin-top:14px">Mark as sent</button>`);
+        $("#w-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
+          await MB.rpc("mb_admin_withdrawal_set", { p_id: id, p_status: "paid", p_reference: $("#w-ref", body).value, p_note: "" });
+          MB.closeModal(); MB.toast("Saved ✅ The therapist was told."); route();
+        });
+      } else {
+        const why = await MB.prompt("Reject withdrawal", "The money goes back to their wallet. Tell the therapist why.", "e.g. GCash name does not match", "Reject");
+        if (why == null) return;
+        await MB.rpc("mb_admin_withdrawal_set", { p_id: id, p_status: "rejected", p_reference: "", p_note: why }); MB.toast("Rejected. Money returned to the wallet."); route();
+      }
+    };
+    $("#wl").onclick = async (e) => {
+      const a = e.target.dataset.a; if (!a) return;
+      const tr = e.target.closest("[data-id]");
+      if (a === "hist") {
+        const list = await MB.rpc("mb_admin_wallet_tx", { p_therapist: tr.dataset.id });
+        MB.modal("Wallet history: " + tr.dataset.n, list.length ? list.map((t) => { const amt = Number(t.main) + Number(t.free); return `<div class="list-item row"><span class="grow">${esc(TX[t.kind] || t.kind)}<div class="small muted">${esc(t.note)} · ${MB.fmtDate(t.created_at)}${Number(t.free) ? " · free credit" : ""}</div></span>
+          <span style="text-align:right"><b style="color:${amt >= 0 ? "var(--ok)" : "var(--danger)"}">${amt >= 0 ? "+" : "−"} ${peso(Math.abs(amt))}</b><div class="small muted">= ${peso(t.after)}</div></span></div>`; }).join("") : `<p class="muted">No activity yet.</p>`);
+        return;
+      }
+      const body = MB.modal("Add / take money: " + tr.dataset.n, `
+        <p class="small muted">Use a minus amount to take money out (e.g. <b>-200</b>). For example: the therapist paid you cash, a correction, or extra free credit.</p>
+        <label>Amount (₱)</label><input id="a-amt" type="number" inputmode="decimal" placeholder="e.g. 500 or -200">
+        <label>Type</label><select id="a-type"><option value="main">Money (can be withdrawn)</option><option value="free">Free credit (only pays commission)</option></select>
+        <label>Note (the therapist sees it)</label><input id="a-note" placeholder="e.g. Paid cash at the office">
+        <button class="btn block" id="a-go" style="margin-top:14px">Save</button>`);
+      $("#a-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
+        await MB.rpc("mb_admin_wallet_adjust", { p_therapist: tr.dataset.id, p_amount: Number($("#a-amt", body).value), p_free: $("#a-type", body).value === "free", p_note: $("#a-note", body).value });
+        MB.closeModal(); MB.toast("Saved ✅"); route();
+      });
+    };
+    $("#rf").onclick = async (e) => {
+      const id = e.target.dataset.retry; if (!id) return;
+      await MB.busy(e.target, () => MB.rpc("mb_admin_retry_refund", { p_refund: Number(id) })); MB.toast("Refund sent again."); route();
+    };
+  }
+
+  // older database (before the wallet update)
+  async function pMoneyOld() {
+    const list = await MB.rpc("mb_admin_balances");
+    const v2 = list.length ? list[0].online_owed !== undefined : true;
+    const refunds = v2 ? await MB.rpc("mb_admin_refunds", {}, { quiet: true }).catch(() => []) : [];
+    view.innerHTML = `<h1>Money</h1>
+      <p class="small muted">💵 Cash bookings: the therapist collects the money and owes Mira Wellness the commission.
+      💙 GCash bookings: Mira Wellness receives the money and owes the therapist their share (paid out weekly).
+      <b>Balance</b>: red = therapist owes you, green = you owe the therapist.</p>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Therapist</th><th>Done</th><th>Cash commission</th>${v2 ? "<th>GCash owed to them</th><th>Fee share</th>" : ""}<th>They paid</th>${v2 ? "<th>You paid</th>" : ""}<th>Balance</th><th></th></tr></thead><tbody>
+      ${list.map((t) => { const bal = Number(t.balance); return `<tr data-id="${t.id}" data-n="${esc(t.display_name)}" data-bal="${bal}"><td>${esc(t.display_name)}<div class="small muted">${esc(t.phone)}</div></td><td>${t.completed}</td><td>${peso(t.due)}</td>
+        ${v2 ? `<td>${peso(t.online_owed)}</td><td>${peso(t.fee_owed)}</td>` : ""}<td>${peso(t.paid)}</td>${v2 ? `<td>${peso(t.paid_out)}</td>` : ""}
+        <td><b style="color:${bal > 0 ? "var(--danger)" : bal < 0 ? "var(--ok)" : "inherit"}">${bal > 0 ? "owes you " + peso(bal) : bal < 0 ? "you owe " + peso(-bal) : peso(0)}</b></td>
+        <td><button class="btn sm" data-a="in">Payment from therapist</button>${v2 ? ` <button class="btn sm gold" data-a="out">Payout to therapist</button>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="9" class="center muted">No therapists yet.</td></tr>`}
+      </tbody></table></div>
+      ${v2 ? `<h2>GCash refunds</h2><div class="card" style="overflow-x:auto"><table class="t" id="rf"><thead><tr><th>Booking</th><th>Customer</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+        ${refunds.map((r) => `<tr data-r="${r.id}"><td>#${r.booking_id}<div class="small muted">${MB.fmtDate(r.created_at)}</div></td><td>${esc(r.customer)}</td><td>${peso(r.amount)}<div class="small muted">${esc(r.reason)}</div></td>
+          <td><span class="badge ${r.status === "sent" ? "ok" : r.status === "failed" ? "bad" : "warn"}">${esc(r.status)}</span>${r.error ? `<div class="small muted">${esc(r.error)}</div>` : ""}</td>
+          <td>${r.status === "failed" ? `<button class="btn sm" data-retry="${r.id}">Retry</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No refunds.</td></tr>`}
+      </tbody></table></div>` : ""}`;
+    $("table").onclick = (e) => {
+      const a = e.target.dataset.a; if (a !== "in" && a !== "out") return;
+      const tr = e.target.closest("[data-id]"), bal = Number(tr.dataset.bal);
+      const out = a === "out";
+      const body = MB.modal((out ? "Payout to " : "Payment from ") + tr.dataset.n, `
+        <p class="small muted">${out ? "Record money you sent to the therapist (e.g. their GCash earnings)." : "Record commission the therapist sent you."}</p>
+        <label>Amount (₱)</label><input id="m-amt" type="number" inputmode="decimal" value="${out ? Math.max(0, -bal) : Math.max(0, bal)}">
+        <label>Reference (e.g. GCash ref no.)</label><input id="m-ref">
+        <label>Note</label><input id="m-note">
+        <button class="btn block" id="m-go" style="margin-top:14px">Save</button>`);
+      $("#m-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
+        const args = { p_therapist: tr.dataset.id, p_amount: Number($("#m-amt").value), p_reference: $("#m-ref").value, p_note: $("#m-note").value };
+        if (v2) await MB.rpc("mb_admin_record_money", { ...args, p_direction: out ? "to_therapist" : "to_platform" });
+        else await MB.rpc("mb_admin_add_settlement", args);
+        MB.closeModal(); MB.toast("Saved ✅"); route();
+      });
+    };
+    const rf = $("#rf"); if (rf) rf.onclick = async (e) => {
+      const id = e.target.dataset.retry; if (!id) return;
+      await MB.busy(e.target, () => MB.rpc("mb_admin_retry_refund", { p_refund: Number(id) })); MB.toast("Refund sent again."); route();
+    };
+  }
+
+  // ---------- Reviews ----------
+  async function pReviews() {
+    const list = await MB.rpc("mb_admin_reviews");
+    view.innerHTML = `<h1>Reviews</h1><div class="grid2">${list.map((r) => `
+      <div class="card" data-id="${r.id}" style="${r.hidden ? "opacity:.55" : ""}"><div class="row"><b class="grow">${esc(r.therapist)}</b><span class="stars">${MB.stars(r.stars)}</span></div>
+        <div class="small">${esc(r.comment) || '<span class="muted">No comment</span>'}</div>
+        <div class="small muted">by ${esc(r.customer)} · ${MB.fmtDate(r.created_at)}</div>
+        <button class="btn sm ${r.hidden ? "light" : "danger"}" style="margin-top:8px" data-h="${r.hidden ? 0 : 1}">${r.hidden ? "Show again" : "Hide review"}</button></div>`).join("") || `<div class="empty">No reviews yet.</div>`}</div>`;
+    view.querySelector(".grid2").onclick = async (e) => {
+      const h = e.target.dataset.h; if (h == null) return;
+      await MB.rpc("mb_admin_set_review_hidden", { p_id: Number(e.target.closest("[data-id]").dataset.id), p_hidden: h === "1" }); route();
+    };
+  }
+
+  // ---------- Settings ----------
+  async function pSettings() {
+    const d = await MB.rpc("mb_admin_settings");
+    const s = d.settings;
+    const fields = [
+      ["commission_pct", "Commission %", "Mira Wellness's share of each booking."],
+      ["buffer_min", "Travel time between bookings (minutes)", ""],
+      ["lead_min", "Book at least … minutes ahead", "e.g. 120 = customers can't book less than 2 hours from now."],
+      ["slot_step_min", "Time slots every … minutes", "15, 30 or 60"],
+      ["accept_min", "Therapist must accept within … minutes", "Otherwise the request is declined automatically."],
+      ["cancel_hours", "Customer can cancel online until … hours before", ""],
+      ["booking_days", "Customers can book up to … days ahead", ""],
+      ["support_phone", "Support / GCash number", "Shown to customers and therapists."],
+      ["support_email", "Support email", ""]];
+    view.innerHTML = `<h1>Settings</h1>
+      <div class="grid2"><div class="card" id="set">${fields.map(([k, l, h]) => `<label>${esc(l)}</label>
+        <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow"><button class="btn sm light" data-save="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}</div>
+      <div class="card"><h3>Massage types</h3><div id="types">${d.types.map((t) => `
+        <div class="list-item" data-id="${t.id}"><div class="row"><input class="grow tn" value="${esc(t.name)}">
+          <label class="switch" style="margin:0"><input type="checkbox" class="ta" ${t.active ? "checked" : ""}><span></span></label></div>
+          <input class="td" value="${esc(t.description)}" style="margin-top:6px" placeholder="Short description">
+          <button class="btn sm light" data-ts style="margin-top:6px">Save</button></div>`).join("")}</div>
+        <div class="sep"></div><h3>Add a type</h3><input id="nt-name" placeholder="Name e.g. Hot Stone"><input id="nt-desc" placeholder="Short description" style="margin-top:6px">
+        <button class="btn block" id="nt-add" style="margin-top:8px">Add</button></div>
+      <div class="card"><h3>💙 GCash payments (PayMongo)</h3>
+        <p class="small">Status: <b>${s.online_payments === "live" ? "LIVE (real money)" : s.online_payments === "test" ? "TEST mode (no real money)" : "off (cash only)"}</b></p>
+        <label>GCash payments: off / test / live</label>
+        <div class="row"><select data-k="online_payments" class="grow">${["", "test", "live"].map((v) => `<option value="${v}" ${(s.online_payments || "") === v ? "selected" : ""}>${v || "off"}</option>`).join("")}</select>
+          <button class="btn sm light" data-save2="online_payments">Save</button></div>
+        <div class="hint">Use "live" only after PayMongo approves your account and the live secret key is saved in Supabase.</div>
+        <label>Cash bookings: GCash deposit (₱, 0 = no deposit)</label>
+        <div class="row"><input data-k="deposit_amount" value="${esc(s.deposit_amount || "200")}" class="grow"><button class="btn sm light" data-save2="deposit_amount">Save</button></div>
+        <div class="hint">Stops fake cash bookings. Kept as the fee if the customer doesn't show up (therapist 80% / you 20%).</div>
+        <label>Unpaid GCash bookings are released after … minutes</label>
+        <div class="row"><input data-k="pay_minutes" value="${esc(s.pay_minutes || "15")}" class="grow"><button class="btn sm light" data-save2="pay_minutes">Save</button></div>
+        <div class="sep"></div>
+        <p class="small">After saving the PayMongo secret key in Supabase and deploying the payment functions, connect PayMongo once:</p>
+        <button class="btn block gold" id="pm-connect">Connect PayMongo</button>
+        <div class="small muted" id="pm-res" style="margin-top:6px"></div>
+      </div>
+      ${s.wallet_min_balance !== undefined ? `<div class="card"><h3>👛 Therapist wallet</h3>
+        ${[["wallet_min_balance", "Minimum in wallet to accept cash bookings (₱)", "Also must cover that booking's commission."],
+           ["welcome_credit", "Welcome free credit when a therapist is approved (₱, 0 = none)", "Only pays commission. Can't be withdrawn."],
+           ["welcome_credit_days", "Days before unused free credit expires", ""],
+           ["welcome_budget_month", "Most free credit given per month (₱, 0 = no limit)", ""],
+           ["withdraw_min", "Smallest withdrawal (₱)", ""],
+           ["topup_min", "Smallest GCash top-up (₱)", ""],
+           ["topup_max", "Biggest GCash top-up (₱)", ""],
+           ...(s.topup_fee_pct !== undefined ? [["topup_fee_pct", "GCash fee on top-ups (%), paid by the therapist", "e.g. 2.5: top up ₱500 → they pay ₱513, wallet gets ₱500. 0 = Mira Wellness pays the fee."]] : [])].map(([k, l, h]) => `<label>${esc(l)}</label>
+          <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow" inputmode="numeric"><button class="btn sm light" data-save2="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}
+      </div>` : ""}</div>`;
+    $("#set").onclick = async (e) => {
+      const k = e.target.dataset.save; if (!k) return;
+      await MB.busy(e.target, () => MB.rpc("mb_admin_save_setting", { p_key: k, p_value: $(`[data-k="${k}"]`).value.trim() })); MB.toast("Saved ✅");
+    };
+    $("#types").onclick = async (e) => {
+      if (!("ts" in e.target.dataset)) return;
+      const row = e.target.closest("[data-id]");
+      await MB.rpc("mb_admin_save_type", { p_id: Number(row.dataset.id), p_name: $(".tn", row).value, p_description: $(".td", row).value, p_active: $(".ta", row).checked }); MB.toast("Saved ✅");
+    };
+    view.querySelectorAll("[data-save2]").forEach((b) => b.onclick = (e) => MB.busy(e.target, async () => {
+      const k = e.target.dataset.save2;
+      await MB.rpc("mb_admin_save_setting", { p_key: k, p_value: view.querySelector(`[data-k="${k}"]`).value.trim() }); MB.toast("Saved ✅"); route();
+    }));
+    $("#pm-connect").onclick = (e) => MB.busy(e.target, async () => {
+      const { data, error } = await MB.sb.functions.invoke("mb-pay", { body: { action: "setup-webhook" } });
+      let msg = data && data.error; if (error) { try { msg = (await error.context.json()).error; } catch (x) { msg = MB.errMsg(error); } }
+      $("#pm-res").innerHTML = msg ? "❌ " + esc(msg) : `✅ Connected (${esc(data.mode)} mode). PayMongo will now tell the app when GCash payments are done.`;
+    });
+    $("#nt-add").onclick = (e) => MB.busy(e.target, async () => {
+      await MB.rpc("mb_admin_save_type", { p_id: null, p_name: $("#nt-name").value, p_description: $("#nt-desc").value, p_active: true }); MB.toast("Added ✅"); route();
+    });
+  }
+
+  (async function init() {
+    MB.registerSW();
+    if (MB.configured) { await MB.getSession(); MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") isAdmin = false; }); }
+    route();
+  })();
+})();
+</script>
+</body>
+</html>
