@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.23";
+  MB.version = C.appVersion || "1.24";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -28,11 +28,22 @@
     const n = String(name || "").toLowerCase();
     if (MB.typeImages[n.trim()]) return MB.typeImages[n.trim()];   // photo uploaded by admin
     if (n.includes("swed")) return "img/swedish.jpg";
-    if (n.includes("stone")) return "img/hero.jpg";
-    if (n.includes("thai")) return "img/thai.jpg";
+    if (n.includes("stone")) return "img/stones.jpg";
+    if (n.includes("thai")) return "img/woman.jpg";
     if (n.includes("shiatsu") || n.includes("deep")) return "img/shiatsu.jpg";
     if (n.includes("foot") || n.includes("reflex")) return "img/foot.jpg";
     return "img/relax.jpg";
+  };
+  // round icons for massage types (home screen)
+  MB.typeIcon = (name) => {
+    const n = String(name || "").toLowerCase(), w = (d) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    if (n === "*all") return w('<path d="M12 4c2.5 2.8 3 6 0 10-3-4-2.5-7.2 0-10z"/><path d="M12 14c-1-3.5-3.8-6-7.5-6.5 0 4 3 6.5 7.5 6.5z"/><path d="M12 14c1-3.5 3.8-6 7.5-6.5 0 4-3 6.5-7.5 6.5z"/><path d="M6 18h12"/>');
+    if (n === "*more") return w('<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>');
+    if (n.includes("swed") || n.includes("deep")) return w('<circle cx="6.5" cy="9" r="2"/><path d="M3 15h18"/><path d="M5 15c1.5-2 3.5-2.5 6-2.2l4 .5c1.8.2 3 .8 4 1.7"/><path d="M14 4l1.5 4.5M17 4.5l.8 4"/>');
+    if (n.includes("shiatsu") || n.includes("stone")) return w('<ellipse cx="12" cy="18" rx="7" ry="2.5"/><ellipse cx="12" cy="12.5" rx="5" ry="2"/><ellipse cx="12" cy="7.5" rx="3.2" ry="1.6"/>');
+    if (n.includes("foot") || n.includes("reflex")) return w('<path d="M8 21c-2 0-3-2-2.5-5S7 9 7 6s1.5-3.5 3-3 2 2.5 2 5 1 6-.5 9.5S10 21 8 21z"/><circle cx="15" cy="5" r="1.1"/><circle cx="17.5" cy="7" r="1"/><circle cx="19" cy="9.8" r=".9"/>');
+    if (n.includes("hilot")) return w('<path d="M7 20c-2-3-2.5-7 0-11l2-3"/><path d="M9 6v8M12 4.5v9M15 5.5v8"/><path d="M17.5 9c1.5 2 1.5 5-1 8.5-1.2 1.7-3 2.5-5 2.5"/>');
+    return w('<path d="M12 4c2.5 2.8 3 6 0 10-3-4-2.5-7.2 0-10z"/><path d="M12 14c-1-3.5-3.8-6-7.5-6.5 0 4 3 6.5 7.5 6.5z"/><path d="M12 14c1-3.5 3.8-6 7.5-6.5 0 4-3 6.5-7.5 6.5z"/><path d="M6 18h12"/>');
   };
   MB.LOTUS_GREEN = '<svg width="72" height="60" viewBox="0 0 64 54" fill="#E5F3E9" stroke="#2FAE62" stroke-width="2.2" stroke-linejoin="round"><path d="M32 6c7 8 9 18 0 30-9-12-7-22 0-30z"/><path d="M32 36c-3-11-11-19-22-20 0 12 9 20 22 20z"/><path d="M32 36c3-11 11-19 22-20 0 12-9 20-22 20z"/><path d="M14 46h36" stroke-linecap="round" fill="none"/></svg>';
   MB.LOTUS = '<svg width="64" height="54" viewBox="0 0 64 54" fill="none" stroke="#F2C14E" stroke-width="2.4" stroke-linejoin="round"><path d="M32 6c7 8 9 18 0 30-9-12-7-22 0-30z"/><path d="M32 36c-3-11-11-19-22-20 0 12 9 20 22 20z"/><path d="M32 36c3-11 11-19 22-20 0 12-9 20-22 20z"/><path d="M32 36C25 29 14 27 4 30c6 7 17 9 28 6z"/><path d="M32 36c7-7 18-9 28-6-6 7-17 9-28 6z"/><path d="M14 46h36" stroke-linecap="round"/></svg>';
