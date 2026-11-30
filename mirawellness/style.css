@@ -505,3 +505,7 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 .promo-link .ic { font-size: 26px; }
 .camp-card.joined { border: 2px solid var(--ok); }
 .info-calc { background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+/* setting rows with line icons */
+.set-row { display: flex; align-items: center; gap: 14px; }
+.set-ic { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); display: inline-flex; align-items: center; justify-content: center; }
+.card > .row > .set-ic { margin-right: 4px; }

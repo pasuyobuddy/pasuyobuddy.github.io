@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.30";
+  MB.version = C.appVersion || "1.31";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -45,6 +45,20 @@
     else h += MB.AREAS.map(opt).join("");
     return h;
   };
+  // clean line icons for setting rows (no emoji)
+  const ln = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  MB.li = {
+    therapist: ln('<circle cx="12" cy="7" r="3.5"/><path d="M5 21v-1.5A5.5 5.5 0 0 1 10.5 14h3a5.5 5.5 0 0 1 5.5 5.5V21"/><path d="M12 14v4M10 16h4"/>'),
+    spa: ln('<path d="M12 4c2 2.5 2.6 5.5 0 9-2.6-3.5-2-6.5 0-9z"/><path d="M12 13c-1-3.2-3.6-5.3-7-5.6 0 3.8 3 6 7 5.6zM12 13c1-3.2 3.6-5.3 7-5.6 0 3.8-3 6-7 5.6z"/><path d="M4 17c2.5 2 5.2 3 8 3s5.5-1 8-3"/>'),
+    bell: ln('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+    star: ln('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>'),
+    help: ln('<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/>'),
+    phone: ln('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+    mail: ln('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+    trash: ln('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  };
+  // a card row: round green icon, title + subtitle, optional button on the right
+  MB.setRow = (icon, title, sub, right, attrs) => `<div class="card set-row" ${attrs || ""}><span class="set-ic">${MB.li[icon] || ""}</span><div class="grow"><b>${title}</b>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>${right || ""}</div>`;
   MB.DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   MB.STATUS = {
     awaiting_payment: "Waiting for payment", pending: "Waiting for therapist", confirmed: "Confirmed", on_the_way: "Therapist on the way",
