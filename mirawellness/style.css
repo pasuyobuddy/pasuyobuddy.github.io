@@ -427,3 +427,4 @@ h1.ttl svg { color: var(--brand); }
 .tbtns { gap: 6px; }
 .tbtn { width: 64px; }
 .tbtn .ic { width: 58px; height: 58px; }
+select.pill-sel option:disabled { color: #A3B2A8; }
