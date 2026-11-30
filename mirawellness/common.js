@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.20";
+  MB.version = C.appVersion || "1.21";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -22,8 +22,11 @@
     '<rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="39" r="17" fill="#fff" fill-opacity=".92"/><path d="M17 96c4-21 18-31 33-31s29 10 33 31" fill="#fff" fill-opacity=".92"/>' +
     '<path d="M74 14c-10 1-16 8-15 18 9 0 16-7 15-18z" fill="#FCD1D7"/><path d="M59 32c3-6 8-11 14-15" stroke="#0A4A2A" stroke-width="1.6" fill="none"/></svg>');
   // photo for a massage type (photos from the Mira Wellness design)
+  MB.typeImages = {};
+  MB.setTypeImages = (types) => { (types || []).forEach((t) => { if (t && t.image_url) MB.typeImages[String(t.name).toLowerCase().trim()] = t.image_url; }); };
   MB.typeImg = (name) => {
     const n = String(name || "").toLowerCase();
+    if (MB.typeImages[n.trim()]) return MB.typeImages[n.trim()];   // photo uploaded by admin
     if (n.includes("swed")) return "img/swedish.jpg";
     if (n.includes("stone")) return "img/hero.jpg";
     if (n.includes("thai")) return "img/thai.jpg";

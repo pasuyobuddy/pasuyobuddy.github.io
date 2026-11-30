@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.20">
+<link rel="stylesheet" href="style.css?v=1.21">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.20"></script>
-<script src="common.js?v=1.20"></script>
+<script src="config.js?v=1.21"></script>
+<script src="common.js?v=1.21"></script>
 <script>
 (function () {
   "use strict";
@@ -351,11 +351,16 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <div class="grid2"><div class="card" id="set">${fields.map(([k, l, h]) => `<label>${esc(l)}</label>
         <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow"><button class="btn sm light" data-save="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}</div>
       <div class="card"><h3>Massage types</h3><div id="types">${d.types.map((t) => `
-        <div class="list-item" data-id="${t.id}"><div class="row"><input class="grow tn" value="${esc(t.name)}">
+        <div class="list-item" data-id="${t.id}">
+          <div class="row" style="margin-bottom:6px"><img src="${esc(t.image_url || MB.typeImg(t.name))}" alt="" style="width:72px;height:56px;object-fit:cover;border-radius:12px;background:#E5F3E9">
+            <div class="grow small muted">${t.image_url ? "Your photo ✅" : "Default photo"}</div>
+            <label class="btn sm light" style="margin:0;cursor:pointer">📷 ${t.image_url ? "Change" : "Add"} photo<input type="file" accept="image/*" class="tp hide"></label>
+            ${t.image_url ? `<button class="btn sm ghost" data-tpx>Remove</button>` : ""}</div>
+          <div class="row"><input class="grow tn" value="${esc(t.name)}">
           <label class="switch" style="margin:0"><input type="checkbox" class="ta" ${t.active ? "checked" : ""}><span></span></label></div>
           <input class="td" value="${esc(t.description)}" style="margin-top:6px" placeholder="Short description">
           <button class="btn sm light" data-ts style="margin-top:6px">Save</button></div>`).join("")}</div>
-        <div class="sep"></div><h3>Add a type</h3><input id="nt-name" placeholder="Name e.g. Hot Stone"><input id="nt-desc" placeholder="Short description" style="margin-top:6px">
+        <div class="sep"></div><h3>Add a type</h3><input id="nt-name" placeholder="Name e.g. Hot Stone"><input id="nt-desc" placeholder="Short description" style="margin-top:6px"><div class="hint">After adding, tap 📷 Add photo on the new type.</div>
         <button class="btn block" id="nt-add" style="margin-top:8px">Add</button></div>
       <div class="card"><h3>💙 GCash payments (PayMongo)</h3>
         <p class="small">Status: <b>${s.online_payments === "live" ? "LIVE (real money)" : s.online_payments === "test" ? "TEST mode (no real money)" : "off (cash only)"}</b></p>
@@ -388,7 +393,21 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       const k = e.target.dataset.save; if (!k) return;
       await MB.busy(e.target, () => MB.rpc("mb_admin_save_setting", { p_key: k, p_value: $(`[data-k="${k}"]`).value.trim() })); MB.toast("Saved ✅");
     };
+    $("#types").onchange = async (e) => {
+      if (!e.target.classList.contains("tp") || !e.target.files[0]) return;
+      const row = e.target.closest("[data-id]");
+      try {
+        MB.toast("Uploading photo…");
+        const url = await MB.upload("mb-photos", e.target.files[0], "type-" + row.dataset.id);
+        await MB.rpc("mb_admin_set_type_image", { p_id: Number(row.dataset.id), p_url: url });
+        MB.toast("Photo saved ✅ The app shows it now."); route();
+      } catch (err) { MB.toast(MB.errMsg(err), true); }
+    };
     $("#types").onclick = async (e) => {
+      if ("tpx" in e.target.dataset) {
+        const row = e.target.closest("[data-id]");
+        await MB.rpc("mb_admin_set_type_image", { p_id: Number(row.dataset.id), p_url: "" }); MB.toast("Photo removed. The default photo is used."); route(); return;
+      }
       if (!("ts" in e.target.dataset)) return;
       const row = e.target.closest("[data-id]");
       await MB.rpc("mb_admin_save_type", { p_id: Number(row.dataset.id), p_name: $(".tn", row).value, p_description: $(".td", row).value, p_active: $(".ta", row).checked }); MB.toast("Saved ✅");
