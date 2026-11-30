@@ -509,3 +509,12 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 .set-row { display: flex; align-items: center; gap: 14px; }
 .set-ic { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); display: inline-flex; align-items: center; justify-content: center; }
 .card > .row > .set-ic { margin-right: 4px; }
+/* therapist online card (v1.32) */
+.online-card { border: 2px solid var(--line); }
+.online-card.on { border-color: #9ED7B3; background: linear-gradient(180deg, #F0FAF3, #fff); }
+.online-card.off { border-color: #C9CFCC; background: #F4F6F5; }
+.online-card.sus { border-color: #F2B8AE; background: #FDF0EC; }
+.online-card .rel-line { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+.switch.big { transform: scale(1.25); transform-origin: right center; }
+.rules ul { margin: 4px 0 8px 18px; padding: 0; }
+.rules p { margin: 8px 0 4px; }

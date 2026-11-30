@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.31">
+<link rel="stylesheet" href="style.css?v=1.32">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.31"></script>
-<script src="common.js?v=1.31"></script>
+<script src="config.js?v=1.32"></script>
+<script src="common.js?v=1.32"></script>
 <script>
 (function () {
   "use strict";
@@ -107,9 +107,71 @@
 
   // ---------- Home ----------
   async function loadBookings() { if (!S.bookings) S.bookings = await MB.rpc("mb_my_bookings", { p_as: "therapist" }); return S.bookings; }
+  // ---------- online / offline, strikes, rules ----------
+  const RULES_VERSION = "2026-12-01";
+  async function loadRel() { try { S.rel = await MB.rpc("mb_my_reliability", {}, { quiet: true }); } catch (e) { S.rel = null; } return S.rel; }
+  const whenTxt = (x) => new Date(x).toLocaleString("en-PH", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+  function relCard(rel) {
+    if (!rel) return "";
+    const off = rel.offline_until, sus = rel.suspended_until, forever = off && new Date(off).getFullYear() > 9000;
+    const st = sus ? ["sus", "⛔ Suspended", `No new bookings until ${whenTxt(sus)} (too many cancellations).`]
+      : off ? ["off", "⚫ Offline", forever ? "Customers can't book you. Turn on when you're ready." : `Back online automatically ${whenTxt(off)}.`]
+      : ["on", "🟢 Online", "Customers can book you."];
+    return `<div class="card online-card ${st[0]}"><div class="row"><div class="grow"><b style="font-size:18px">${st[1]}</b><div class="small">${st[2]}</div></div>
+        ${sus ? "" : `<label class="switch big" style="margin:0"><input type="checkbox" id="on-sw" ${off ? "" : "checked"}><span></span></label>`}</div>
+      <div class="small rel-line">Reliability <b>${rel.reliability}%</b> · ${rel.points ? `<b style="color:var(--danger)">${rel.points} strike${rel.points > 1 ? "s" : ""}</b> (${rel.s1_points} = ${rel.s1_days} days suspended)` : "no strikes ✅"} · <a href="#" id="rel-more">details</a></div></div>`;
+  }
+  function bindRel() {
+    const sw = $("#on-sw"); if (sw) sw.onchange = async () => {
+      if (sw.checked) { await MB.rpc("mb_set_offline", { p_until: null }).catch(() => {}); MB.toast("You're online 🟢"); return route(); }
+      sw.checked = true;
+      const body = MB.modal("Go offline", `<p class="small muted">Offline = customers can't book you. Your accepted bookings stay, please still do them.<br><b>Going offline is better than cancelling: no strike!</b></p>
+        <button class="btn block light" data-off="today">Offline for today</button>
+        <button class="btn block light" data-off="hours" style="margin-top:8px">Offline for 3 hours</button>
+        <button class="btn block light" data-off="ever" style="margin-top:8px">Until I turn it back on</button>
+        <label style="margin-top:12px">Or until a date</label><div class="row"><input type="date" id="off-d" min="${MB.manilaDate(1)}" class="grow"><button class="btn sm" data-off="date">OK</button></div>`);
+      body.onclick = async (e) => {
+        const k = e.target.dataset.off; if (!k) return;
+        let until = null;
+        if (k === "today") until = MB.manilaDate(1) + "T00:00:00+08:00";
+        if (k === "hours") until = new Date(Date.now() + 3 * 3600e3).toISOString();
+        if (k === "ever") until = "infinity";
+        if (k === "date") { const d = $("#off-d", body).value; if (!d) return MB.toast("Please choose a date.", true); until = d + "T00:00:00+08:00"; }
+        try { await MB.rpc("mb_set_offline", { p_until: until }); MB.closeModal(); MB.toast("You're offline ⚫"); route(); } catch (x) {}
+      };
+    };
+    const more = $("#rel-more"); if (more) more.onclick = (e) => { e.preventDefault(); showRel(S.rel); };
+  }
+  function showRel(rel) {
+    const t = rel.travel || {};
+    MB.modal("My reliability", `<p class="small">Reliability <b>${rel.reliability}%</b> (completed vs. cancelled after accepting, last 90 days).</p>
+      <h3>Strikes (last ${rel.window_days} days): ${rel.points}</h3>
+      ${rel.strikes.length ? rel.strikes.map((x) => `<div class="list-item small"><b>${x.excused ? "<s>" : ""}+${x.points}${x.excused ? "</s> excused" : ""}</b> · ${MB.fmtDate(x.created_at)} · ${esc(x.reason)}${Number(x.penalty) ? ` · ₱${Number(x.penalty)}` : ""}<div class="muted">Expires ${MB.fmtDate(x.expires_at)}</div></div>`).join("") : `<p class="small muted">No strikes. Great job! 🌿</p>`}
+      ${rulesHtml(rel)}`);
+  }
+  function rulesHtml(rel) {
+    const t = (rel && rel.travel) || { same: 60, diff: 90, rush: 120, rush_hours: "7-10,16-20" };
+    return `<div class="rules small">
+      <p><b>1. Cancelling an accepted booking</b></p>
+      <ul><li>More than 24 hours before: warning only</li><li>Within 24 hours: <b>1 strike</b></li><li>Within 3 hours or after "On the way": <b>2 strikes</b></li></ul>
+      <p><b>2. Strikes in ${rel ? rel.window_days : 30} days</b>: ${rel ? rel.s1_points : 3} = suspended ${rel ? rel.s1_days : 3} days · 5 = 14 days · 7 = account on hold (admin review). Strikes expire after ${rel ? rel.window_days : 30} days.</p>
+      <p><b>3. Penalty</b>: if the customer already paid, the payment refund fee is taken from your wallet. With a strike, the customer gets an apology voucher, also paid from your wallet.</p>
+      <p><b>4. Can't work?</b> Go <b>Offline</b> or add <b>Holidays</b> in Schedule. No strike!</p>
+      <p><b>5. Travel time</b> between bookings: ${t.same} min same city, ${t.diff} min other city, ${t.rush} min in rush hour (weekdays ${esc(t.rush_hours || "")}).</p>
+      <p class="muted">Emergency with proof (e.g. hospital)? Contact support; admin can excuse a strike.</p></div>`;
+  }
+  async function checkRules() {
+    const rel = S.rel || await loadRel();
+    if (!rel || rel.rules_version === RULES_VERSION || S.rulesAsked) return;
+    S.rulesAsked = true;
+    const body = MB.modal("New therapist rules", `<p class="small">We updated the rules to protect customers and keep Mira Wellness reliable. Please read and agree.</p>${rulesHtml(rel)}
+      <button class="btn block" id="ru-ok" style="margin-top:10px">I understand and agree</button>`);
+    $("#ru-ok", body).onclick = (e) => MB.busy(e.target, async () => { S.rel = await MB.rpc("mb_accept_therapist_rules", { p_version: RULES_VERSION }); MB.closeModal(); MB.toast("Thank you ✅"); }).catch(() => {});
+  }
+
   async function pageHome() {
     view.innerHTML = `${statusBanner()}<div class="hero2"><div class="txt"><div class="small" style="color:#0F5132;font-weight:600">Welcome back,</div><h1>${esc((S.t.display_name || "").split(" ")[0])}! 👋</h1><div class="line"></div><p>Relax · Heal · Earn</p></div></div><div id="h"><div class="spinner"></div></div>`;
-    const [list, earn, unread] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet()]);
+    const [list, earn, unread, , rel] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet(), loadRel()]);
     S.unread = unread;
     const now = Date.now(), today = MB.manilaDate(0);
     const req = list.filter((b) => b.status === "pending");
@@ -123,7 +185,7 @@
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
     const W = S.wallet, sup = S.settings.support_phone || "";
-    $("#h").innerHTML = `${walletBanner()}
+    $("#h").innerHTML = `${relCard(rel)}${walletBanner()}
       ${W ? `<div class="wallet-card"><div class="row"><div class="grow"><div class="lbl">👛 Available balance</div><div class="amt">${peso(Math.max(0, W.available))}</div></div>
           <a class="pill gold" href="#earnings/withdraw" style="text-decoration:none">Withdraw ›</a></div>
           <div class="row small" style="opacity:.9;margin-top:6px"><span class="grow">🎁 Free credit ${peso(W.free)}${W.free_expires_at ? ` · until ${MB.fmtDate(W.free_expires_at)}` : ""}</span><span>Earned 7 days: <b>${earn ? peso(earn.week.net) : "–"}</b></span></div></div>` : ""}
@@ -143,6 +205,7 @@
       <h2>New requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       ${req.length ? req.map(bookingCard).join("") : `<div class="card muted small">No new requests right now.</div>`}
       ${next ? `<h2>Next booking</h2>${bookingCard(next)}` : ""}`;
+    bindRel(); checkRules();
     const hp = $("#h-push"); if (hp) hp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) pageHome(); });
     $("#h").onclick = onBookingAction;
   }
@@ -188,6 +251,15 @@
       await MB.rpc("mb_report_no_show", { p_booking: id }); MB.toast("Marked as no-show."); S.bookings = null; return route();
     }
     if (a === "cancel") {
+      const pv = await MB.rpc("mb_cancel_preview", { p_booking: id }, { quiet: true }).catch(() => null);
+      if (pv && pv.accepted) {
+        const after = pv.current + pv.points;
+        const lvl = after >= pv.hold_points ? "your account will be put ON HOLD" : after >= pv.s2_points && pv.current < pv.s2_points ? `you will be suspended for ${pv.s2_days} days` : after >= pv.s1_points && pv.current < pv.s1_points ? `you will be suspended for ${pv.s1_days} days` : "";
+        const money = Number(pv.fee) + Number(pv.apology);
+        const msg = pv.points === 0 ? "You already accepted this booking. Cancelling more than 24 hours before gives no strike this time, but the customer is disappointed. Tip: go Offline instead of accepting when you're not sure."
+          : `⚠️ This gives you ${pv.points} strike${pv.points > 1 ? "s" : ""} (you'll have ${after} in ${pv.window_days} days).${lvl ? " At that point " + lvl + "." : ""}${money > 0 ? ` ₱${money} will be taken from your wallet${Number(pv.apology) ? " (apology voucher for the customer" + (Number(pv.fee) ? " + refund fee" : "") + ")" : " (refund fee)"}.` : ""}`;
+        if (!(await MB.confirm("Cancel an accepted booking?", msg, "Yes, cancel anyway", true))) return;
+      }
       const why = await MB.prompt("Cancel booking", "Tell the customer why (they will see this).", "e.g. Sorry, I am sick today", "Cancel booking");
       if (why == null) return;
       await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: why });
@@ -221,7 +293,7 @@
   function pageSchedule() {
     const av = {}; S.t.availability.forEach((a) => { if (!av[a.weekday]) av[a.weekday] = a; });
     view.innerHTML = `${statusBanner()}<h1>My schedule</h1>
-      <p class="muted small">Customers can only book you inside these hours. We automatically leave travel time between bookings.</p>
+      <p class="muted small">Customers can only book you inside these hours. We automatically leave travel time between bookings${S.rel && S.rel.travel ? ` (${S.rel.travel.same} min same city, ${S.rel.travel.diff} min other city, ${S.rel.travel.rush} min in rush hour)` : ""}.</p>
       <div class="card" id="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const a = av[d]; return `
         <div class="day-row" data-d="${d}"><span class="d">${MB.DAYS[d]}</span>
           <label class="switch" style="margin:0"><input type="checkbox" ${a ? "checked" : ""}><span></span></label>
@@ -229,7 +301,13 @@
           <input type="time" class="en" value="${a ? a.end : "21:00"}" step="1800" ${a ? "" : "disabled"}></div>`; }).join("")}
         <button class="btn block" id="s-save" style="margin-top:14px">Save schedule</button>
       </div>
-      <h2>Days off</h2>
+      <h2>🏖️ Holidays &amp; days off</h2>
+      <div class="card">
+        <div class="row"><div class="grow"><label style="margin-top:0">From</label><input type="date" id="hd-a" min="${MB.manilaDate(0)}"></div><div class="grow"><label style="margin-top:0">To</label><input type="date" id="hd-b" min="${MB.manilaDate(0)}"></div></div>
+        <input id="hd-r" placeholder="Reason (optional) e.g. Christmas vacation" style="margin-top:8px">
+        <button class="btn block light" id="hd-add" style="margin-top:10px">Add holiday</button>
+        <div class="hint">One day only? Use the same date in From and To. Your accepted bookings stay, please still do them.</div>
+      </div>
       <div class="card">
         <div class="row"><input type="date" id="bd-day" min="${MB.manilaDate(0)}" class="grow"><input id="bd-reason" placeholder="Reason (optional)" class="grow"></div>
         <button class="btn block light" id="bd-add" style="margin-top:10px">Add day off</button>
@@ -241,6 +319,13 @@
       for (const r of rows) if (!r.start || !r.end || r.end <= r.start) return MB.toast(`${MB.DAYS[r.weekday]}: end time must be after start time.`, true);
       S.t = await MB.rpc("mb_save_availability", { p_rows: rows }); MB.toast("Schedule saved ✅");
     });
+    $("#hd-a").onchange = () => { if (!$("#hd-b").value || $("#hd-b").value < $("#hd-a").value) $("#hd-b").value = $("#hd-a").value; };
+    $("#hd-add").onclick = (e) => MB.busy(e.target, async () => {
+      const a = $("#hd-a").value, b = $("#hd-b").value || a; if (!a) return MB.toast("Please choose the dates.", true);
+      const c = await MB.rpc("mb_add_holiday", { p_from: a, p_to: b, p_reason: $("#hd-r").value, p_check: true });
+      if (c.bookings > 0 && !(await MB.confirm("You have bookings then", `You have ${c.bookings} booking(s) in these dates. They stay booked; please still do them. Cancelling accepted bookings gives strikes.`, "Add holiday anyway"))) return;
+      S.t = await MB.rpc("mb_add_holiday", { p_from: a, p_to: b, p_reason: $("#hd-r").value, p_check: false }); MB.toast("Holiday added 🏖️"); pageSchedule();
+    }).catch(() => {});
     $("#bd-add").onclick = (e) => MB.busy(e.target, async () => {
       const d = $("#bd-day").value; if (!d) return MB.toast("Please choose a date.", true);
       S.t = await MB.rpc("mb_add_blocked_date", { p_day: d, p_reason: $("#bd-reason").value }); MB.toast("Day off added."); pageSchedule();
@@ -355,7 +440,7 @@
 
   // ---------- Earnings ----------
   // ---------- Wallet ----------
-  const TX = { opening: "Balance before the wallet", welcome: "🎁 Welcome gift (free credit)", topup: "💙 GCash top-up", commission: "Commission",
+  const TX = { penalty: "⚠️ Cancellation penalty", opening: "Balance before the wallet", welcome: "🎁 Welcome gift (free credit)", topup: "💙 GCash top-up", commission: "Commission",
     earning: "💰 Earning", fee_share: "💸 Cancellation fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
     free_expired: "Free credit expired", adjust: "Adjustment by Mira Wellness" };
   const netComm = (b) => b.payment_method === "cash" ? Number(b.commission) - (b.paid_at ? Number(b.deposit_amount || 0) : 0) : 0;

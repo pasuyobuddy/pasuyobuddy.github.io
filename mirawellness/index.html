@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.31">
+<link rel="stylesheet" href="style.css?v=1.32">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.31"></script>
-<script src="common.js?v=1.31"></script>
+<script src="config.js?v=1.32"></script>
+<script src="common.js?v=1.32"></script>
 <script>
 (function () {
   "use strict";
@@ -281,6 +281,7 @@
         ${t.bio ? `<p style="white-space:pre-line">${esc(t.bio)}</p>` : ""}
         ${t.photos && t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       </div>
+      <div id="t-avail"></div>
       ${tOff ? `<div class="promo-strip">${offBadge(tOff)} <b>${esc(tOff.label)}</b><span>Discount applied automatically when you book.</span></div>` : ""}
       <div class="svc-banner"><span class="lotus">${MB.LOTUS}</span><div><b>Choose Your Massage Service</b><span>Feel the difference</span></div></div>
       <div id="svcs">${Object.keys(byType).map((name) => { const L = byType[name].list.sort((a, b) => a.duration_min - b.duration_min); return `
@@ -315,6 +316,9 @@
       const btn = pick && $(`#svcs [data-s="${pick.id}"]`);
       if (btn) { btn.click(); btn.closest(".svc-card").scrollIntoView({ block: "center" }); }
     }
+    MB.rpc("mb_therapist_status", { p_id: t.id }, { quiet: true }).then((x) => { const el = $("#t-avail"); if (!el || !x || !x.available_from) return;
+      const far = new Date(x.available_from).getFullYear() > 9000;
+      el.innerHTML = `<div class="banner">⚫ ${esc(t.display_name)} is not taking bookings ${far ? "right now" : "until " + new Date(x.available_from).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}. <a href="${S.wantType ? "#svc/" + S.wantType : "#"}">See other therapists</a></div>`; }).catch(() => {});
     MB.rpc("mb_therapist_service_areas", { p_id: t.id }, { quiet: true }).then((l) => { const el = $("#t-areas"); if (el && l && l.length) el.textContent = "🚗 Also goes to: " + l.join(", "); }).catch(() => {});
   }
 
@@ -389,14 +393,16 @@
     const paint = () => { const k = cur(); $$("#addr-pick .chip").forEach((b) => b.classList.toggle("on", b.dataset.k === k)); favbox.classList.toggle("hide", !MB.session || k !== "other" || !addr.value.trim()); };
     el.innerHTML = `<div class="small muted" style="margin-bottom:6px">Where will the massage be?</div><div class="chips wrapchips">${opts.map((o) => `<button type="button" class="chip" data-k="${o.k}">${o.ic} ${esc(o.label)}</button>`).join("")}</div>`;
     el.onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b) return; const o = opts.find((x) => x.k === b.dataset.k);
+      const before = area.value;
       if (o.k === "other") { addr.value = ""; addr.focus(); } else { addr.value = o.address; if (o.area && MB.AREAS.includes(o.area)) area.value = o.area; }
-      paint(); };
-    addr.oninput = paint; area.onchange = paint;
+      paint(); if (area.value !== before) { S.slot = null; loadSlots(); } };
+    addr.oninput = paint; area.onchange = () => { paint(); S.slot = null; loadSlots(); };
     paint();
   }
   async function loadSlots() {
     const el = $("#slots"); el.innerHTML = `<div class="spinner"></div>`;
-    const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min });
+    const ar = ($("#b-area") && $("#b-area").value) || S.filters.area || null;
+    const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar });
     if (!slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free times on this day. Please pick another date.</div>`; drawSummary(); return; }
     el.innerHTML = `<div class="slots">${slots.map((iso) => `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}</button>`).join("")}</div>`;
     el.onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
