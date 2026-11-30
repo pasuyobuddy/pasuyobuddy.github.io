@@ -428,3 +428,15 @@ h1.ttl svg { color: var(--brand); }
 .tbtn { width: 64px; }
 .tbtn .ic { width: 58px; height: 58px; }
 select.pill-sel option:disabled { color: #A3B2A8; }
+
+/* v1.26 step-by-step booking */
+.step { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; }
+.step h2 { margin: 0; font-size: 20px; }
+.step .no { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; background: linear-gradient(135deg, #2FAE62, #0A4A2A); }
+.city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.city { border: 1.5px solid #CFE5D7; background: #fff; border-radius: 14px; padding: 10px 6px; font: inherit; font-size: 14px; font-weight: 700; color: #0F3D26; cursor: pointer; box-shadow: 0 2px 6px rgba(10,74,42,.06); }
+.city span { font-weight: 600; color: var(--brand); }
+.city.on { background: linear-gradient(135deg, #23934F, #0A4A2A); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(10,74,42,.28); }
+.city.on span { color: #D9F5E2; }
+.city:disabled { background: #F1F4F2; color: #A9B7AE; border-color: #E3E9E5; box-shadow: none; cursor: default; }
+.city:disabled span { color: #B9C5BE; }
