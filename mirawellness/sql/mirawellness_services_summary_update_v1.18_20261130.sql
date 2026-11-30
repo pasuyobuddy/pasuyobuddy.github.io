@@ -9,6 +9,10 @@
 -- How to run: Supabase > SQL Editor > New query > paste ALL > Run. Safe to run again. ok = 1.
 -- =====================================================================
 
+-- needed columns (added by v1.16 / v1.17; safe if they already exist)
+alter table public.mb_massage_types add column if not exists image_url text not null default '';
+alter table public.mb_therapists add column if not exists service_areas text[] not null default '{}';
+
 create or replace function public.mb_type_summary(p_area text default null)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(

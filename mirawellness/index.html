@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.24">
+<link rel="stylesheet" href="style.css?v=1.25">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.24"></script>
-<script src="common.js?v=1.24"></script>
+<script src="config.js?v=1.25"></script>
+<script src="common.js?v=1.25"></script>
 <script>
 (function () {
   "use strict";
@@ -153,11 +153,11 @@
     }).catch(() => { grid.innerHTML = ""; });
     const sel = $("#f-area");
     if (sel && counts) {   // only cities that have therapists, with how many, e.g. "Pasig (3)"
-      const areas = counts.areas.filter((x) => x.n > 0);
-      if (f.area && !areas.some((x) => x.area === f.area)) areas.push({ area: f.area, n: 0 });
-      areas.sort((x, y) => x.area.localeCompare(y.area));
+      // every city: with therapists = normal "Pasig (3)", without = greyed out "Caloocan (0)"
+      const n = {}; counts.areas.forEach((x) => { n[x.area] = x.n; });
+      const all = [...new Set(MB.AREAS.concat(Object.keys(n)))].sort((x, y) => x.localeCompare(y));
       sel.innerHTML = `<option value="">All areas (${counts.total})</option>` +
-        areas.map((x) => `<option value="${esc(x.area)}" ${x.area === f.area ? "selected" : ""}>${esc(x.area)} (${x.n})</option>`).join("");
+        all.map((a) => { const k = n[a] || 0; return `<option value="${esc(a)}" ${a === f.area ? "selected" : ""} ${k === 0 && a !== f.area ? "disabled" : ""}>${esc(a)} (${k})</option>`; }).join("");
     }
     if ($("#list") !== el) return;
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
