@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.28">
+<link rel="stylesheet" href="style.css?v=1.29">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.28"></script>
-<script src="common.js?v=1.28"></script>
+<script src="config.js?v=1.29"></script>
+<script src="common.js?v=1.29"></script>
 <script>
 (function () {
   "use strict";
@@ -152,6 +152,7 @@
     view.innerHTML = `<p><a href="#">‹ Back</a></p>
       <div class="hero2 hero3" style="--hero-img:url(${MB.typeImg(ty.name)});min-height:170px"><div class="txt"><h1>${tName(ty.name)}</h1><p>${esc(ty.description || "")}</p></div></div>
       <div class="step"><span class="no">1</span><h2>Where are you? 📍</h2></div>
+      <div class="chips wrapchips region-pick hide" id="regions"></div>
       <div class="city-grid" id="cities"><div class="spinner"></div></div>
       <div id="step2" class="hide">
         <div class="step"><span class="no">2</span><h2>Choose your therapist</h2></div>
@@ -163,10 +164,27 @@
       </div>`;
     const counts = await MB.rpc("mb_area_counts", { p_type: ty.id, p_gender: null }, { quiet: true }).catch(() => null);
     const n = {}; if (counts) counts.areas.forEach((x) => { n[x.area] = x.n; });
-    const cities = [...new Set(MB.AREAS.concat(Object.keys(n)))].sort((x, y) => x.localeCompare(y));
     if (f.area && counts && !n[f.area]) f.area = "";   // remembered city has none of this massage
     const el = $("#cities"); if (!el) return;
-    el.innerHTML = cities.map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("");
+    // regions (e.g. Metro Manila, Cebu): only shown when there is more than one
+    const groups = MB.cityGroups(), gk = (g) => g.country + "|" + g.region;
+    const total = (g) => g.cities.reduce((t, c) => t + (n[c] || 0), 0);
+    let saved = null; try { saved = localStorage.getItem("mb_region"); } catch (e) {}
+    let cur = groups.find((g) => f.area && g.cities.includes(f.area)) || groups.find((g) => gk(g) === saved)
+      || (counts ? groups.find((g) => total(g) > 0) : null) || groups[0];
+    const rg = $("#regions");
+    const drawCities = () => {
+      const cities = cur ? cur.cities : MB.AREAS;
+      el.innerHTML = cities.map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("");
+    };
+    if (groups.length > 1) {
+      rg.classList.remove("hide");
+      rg.innerHTML = groups.map((g) => `<button type="button" class="chip ${g === cur ? "on" : ""}" data-g="${esc(gk(g))}">${esc(g.label)}${counts ? ` (${total(g)})` : ""}</button>`).join("");
+      rg.onclick = (e) => { const b = e.target.closest("[data-g]"); if (!b) return; cur = groups.find((g) => gk(g) === b.dataset.g);
+        try { localStorage.setItem("mb_region", b.dataset.g); } catch (y) {}
+        $$("#regions .chip").forEach((x) => x.classList.toggle("on", x === b)); drawCities(); };
+    }
+    drawCities();
     el.onclick = (e) => { const x = e.target.closest("[data-c]"); if (!x || x.disabled) return; f.area = x.dataset.c; try { localStorage.setItem("mb_area", f.area); } catch (y) {} $$("#cities .city").forEach((b) => b.classList.toggle("on", b === x)); showTherapists(ty, true); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; showTherapists(ty); };
     $("#f-sort").onchange = (e) => { f.sort = e.target.value; showTherapists(ty); };
@@ -280,7 +298,7 @@
         <label for="b-addr">Booking address</label>
         <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(me.address || "")}</textarea>
         <label for="b-area">City</label>
-        <select id="b-area"><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${(me.area || t.area) === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+        <select id="b-area">${MB.cityOptions(me.area || t.area)}</select>
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav"> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" placeholder="Name it, e.g. Office, Mom's house"></div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
@@ -534,7 +552,7 @@
     save: svg('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/>'),
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>'),
   };
-  const cityOpts = (sel) => `<option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${sel === a ? "selected" : ""}>${esc(a)}</option>`).join("")}`;
+  const cityOpts = (sel) => MB.cityOptions(sel);
   async function loadPlaces() { try { S.places = await MB.rpc("mb_my_places", {}, { quiet: true }); } catch (e) { S.places = []; } return S.places; }
   async function drawPlaces() {
     const el = $("#places"); if (!el) return;
@@ -595,7 +613,7 @@
         ${field("user", "Full Name", `<input id="p-name" value="${esc(me.full_name)}" ${ro} placeholder="Your full name">`)}
         ${field("phone", "Mobile Number", `<input id="p-phone" type="tel" value="${esc(me.phone)}" ${ro} placeholder="0917 123 4567">`)}
         ${field("pin", "Permanent Home Address", `<textarea id="p-addr" ${ro} placeholder="House/Unit no., street, barangay">${esc(me.address)}</textarea>`)}
-        ${field("city", "City", `<select id="p-area" ${lock ? "disabled" : ""}><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${me.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>`)}
+        ${field("city", "City", `<select id="p-area" ${lock ? "disabled" : ""}>${MB.cityOptions(me.area)}</select>`)}
         <div class="af-mail">${AI.mail}<span>Logged in as <b>${esc(me.email || me.phone || "")}</b></span></div>
         ${lock ? `<button class="btn block btn-save" id="p-req">${AI.edit} Request change</button>`
                : `<button class="btn block btn-save" id="p-save">${AI.save} Save</button>
@@ -653,7 +671,7 @@
       await MB.getSession();
       MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") refreshMe(); });
       try {
-        const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true })]);
+        const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true }), MB.loadCities()]);
         S.types = types || []; S.settings = settings || S.settings; MB.setTypeImages(S.types);
       } catch (e) {}
       await refreshMe();

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.28">
+<link rel="stylesheet" href="style.css?v=1.29">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.28"></script>
-<script src="common.js?v=1.28"></script>
+<script src="config.js?v=1.29"></script>
+<script src="common.js?v=1.29"></script>
 <script>
 (function () {
   "use strict";
@@ -446,18 +446,18 @@
           <option value="female" ${t.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${t.gender === "male" ? "selected" : ""}>Male</option><option value="other" ${t.gender === "other" ? "selected" : ""}>Other</option></select></div>
           <div class="grow"><label>Years in service</label><select id="t-exp">${expOpts}</select></div></div>
         <div class="hint">How long you have been working as a massage therapist.</div>
-        <label>Main area (city)</label><select id="t-area"><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${t.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+        <label>Main area (city)</label><select id="t-area">${MB.cityOptions(t.area)}</select><button type="button" class="linkbtn small" id="t-newcity">+ My city is not listed</button>
         <label>Other cities you also go to <span class="muted">(optional)</span></label>
-        <div class="chips wrapchips" id="t-areas2">${MB.AREAS.map((a) => `<button type="button" class="chip" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div>
+        <div id="t-areas2">${(() => { const g = MB.cityGroups(); return g.map((x) => `${g.length > 1 ? `<div class="small muted" style="margin:8px 0 4px;font-weight:700">${esc(x.label)}</div>` : ""}<div class="chips wrapchips">${x.cities.map((a) => `<button type="button" class="chip" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div>`).join(""); })()}</div>
         <div class="hint">Customers in these cities will also see you. Tap to select or unselect.</div>
         <label>About you</label><textarea id="t-bio" placeholder="Your training, specialties, what customers can expect…">${esc(t.bio)}</textarea>
         <label>More photos (optional, up to 6)</label>
         <div class="gallery" id="gal"></div>
         <button class="btn sm light" id="g-add" type="button" style="margin-top:8px">+ Add photo</button><input type="file" accept="image/*" id="f-gal" class="hide">
       </div>
-      <div class="card">
-        <h3>Documents (only admin can see these)</h3>
-        <p class="small muted" style="margin:4px 0 0">We check every therapist to keep customers safe. Clear photos only.</p>
+      <details class="card docs-fold" ${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? "" : "open"}>
+        <summary><h3>📄 Documents <span class="small muted" style="font-weight:600">${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? "✅ all required uploaded" : "⚠️ some missing"}</span></h3><span class="fold-ic">⌄</span></summary>
+        <p class="small muted" style="margin:4px 0 0">Only admin can see these. We check every therapist to keep customers safe. Clear photos only.</p>
         <label>1. Valid government ID (required)</label>
         ${docBox("id", t.has_id_doc, "ID uploaded", "🪪", "Tap to upload a photo of your ID")}
         <label>2. NBI Clearance (required)</label>
@@ -470,7 +470,7 @@
         ${docBox("barangay", t.has_barangay_doc, "Barangay Clearance uploaded", "🏠", "Tap to upload")}
         <label>6. Massage certificate / TESDA (optional)</label>
         ${docBox("cert", t.has_cert_doc, "Certificate uploaded", "📜", "Tap to upload")}
-      </div>
+      </details>
       <div class="card">
         <label class="row" style="margin:0;align-items:flex-start;gap:12px;font-weight:600;cursor:pointer">
           <input type="checkbox" id="t-terms" style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--brand)" ${t.terms_accepted ? "checked disabled" : ""}>
@@ -534,6 +534,18 @@
     $("#t-area").addEventListener("change", drawAreas);
     if (S.t) MB.rpc("mb_my_service_areas", {}, { quiet: true }).then((l) => { (l || []).forEach((x) => A2.add(x)); drawAreas(); }).catch(() => {});
     drawAreas();
+    $("#t-newcity").onclick = () => {
+      const body = MB.modal("Add your city", `<p class="small muted">Type the city or municipality you work in. The admin will check it and add it to the app.</p>
+        <label>City / municipality</label><input id="nc-n" placeholder="e.g. Bacoor, Cebu City">
+        <label>Province / region</label><input id="nc-r" placeholder="e.g. Cavite, Cebu">
+        <button class="btn block" id="nc-go" style="margin-top:14px">Send to admin</button>`);
+      $("#nc-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
+        const x = await MB.rpc("mb_request_city", { p_name: $("#nc-n", body).value, p_region: $("#nc-r", body).value, p_country: "PH" });
+        MB.closeModal();
+        if (x.existing && x.active) { await MB.loadCities(); MB.toast(x.name + " is already in the list ✅"); route(); }
+        else MB.toast(x.name + " sent to admin ✅ You'll get a notification when it's added.");
+      });
+    };
     S.saveAreas = () => MB.rpc("mb_set_service_areas", { p_areas: [...A2].filter((x) => x !== $("#t-area").value) }, { quiet: true }).catch(() => {});
     const tp = $("#t-push"); if (tp) tp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) tp.dataset.t = "On ✅"; });
     $("#t-out").onclick = () => MB.logout();
@@ -548,7 +560,7 @@
     if (MB.configured) {
       await MB.getSession();
       try {
-        const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true })]);
+        const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true }), MB.loadCities()]);
         S.types = types || []; S.settings = settings || {}; MB.setTypeImages(S.types);
       } catch (e) {}
       MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; S.t = null; } });

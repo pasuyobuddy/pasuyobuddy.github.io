@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.28">
+<link rel="stylesheet" href="style.css?v=1.29">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.28"></script>
-<script src="common.js?v=1.28"></script>
+<script src="config.js?v=1.29"></script>
+<script src="common.js?v=1.29"></script>
 <script>
 (function () {
   "use strict";
@@ -213,7 +213,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         const body = MB.modal("Edit customer", `<label>Full name</label><input id="ec-n" value="${esc(c.full_name)}">
           <label>Mobile number</label><input id="ec-p" type="tel" value="${esc(c.phone)}">
           <label>Permanent home address</label><textarea id="ec-a">${esc(c.address || "")}</textarea>
-          <label>City</label><select id="ec-c"><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${c.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+          <label>City</label><select id="ec-c">${MB.cityOptions(c.area)}</select>
           <button class="btn block" id="ec-go" style="margin-top:14px">Save</button>`);
         $("#ec-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
           await MB.rpc("mb_admin_edit_customer", { p_user: c.id, p_name: $("#ec-n", body).value, p_phone: $("#ec-p", body).value, p_address: $("#ec-a", body).value, p_area: $("#ec-c", body).value });
@@ -421,7 +421,9 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["topup_max", "Biggest GCash top-up (₱)", ""],
            ...(s.topup_fee_pct !== undefined ? [["topup_fee_pct", "GCash fee on top-ups (%), paid by the therapist", "e.g. 2.5: top up ₱500 → they pay ₱513, wallet gets ₱500. 0 = Mira Wellness pays the fee."]] : [])].map(([k, l, h]) => `<label>${esc(l)}</label>
           <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow" inputmode="numeric"><button class="btn sm light" data-save2="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}
-      </div>` : ""}</div>`;
+      </div>` : ""}
+      <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
+    drawGeo();
     $("#set").onclick = async (e) => {
       const k = e.target.dataset.save; if (!k) return;
       await MB.busy(e.target, () => MB.rpc("mb_admin_save_setting", { p_key: k, p_value: $(`[data-k="${k}"]`).value.trim() })); MB.toast("Saved ✅");
@@ -459,9 +461,71 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     });
   }
 
+  // ---------- Countries & cities (Settings) ----------
+  async function drawGeo(d) {
+    const box = $("#geo"); if (!box) return;
+    try { d = d || await MB.rpc("mb_admin_cities", {}, { quiet: true }); }
+    catch (e) { box.innerHTML = `<h3>🌏 Countries &amp; cities</h3><div class="banner">Run SQL v1.20 in Supabase to manage cities here.</div>`; return; }
+    const reqs = d.cities.filter((c) => !c.active && c.requested_by);
+    const groups = {}; d.cities.forEach((c) => { const k = c.country + "|" + c.region; (groups[k] = groups[k] || []).push(c); });
+    const regions = [...new Set(d.cities.map((c) => c.region))];
+    box.innerHTML = `<h3>🌏 Countries &amp; cities</h3>
+      <p class="small muted" style="margin-top:0">Customers choose a region, then a city. Switch OFF to hide. Renaming a city also moves its therapists and customers.</p>
+      ${reqs.length ? `<div class="banner"><b>City requests from therapists (${reqs.length})</b>${reqs.map((c) => `<div class="row" style="margin-top:6px" data-cid="${c.id}"><span class="grow">${esc(c.name)} <span class="small muted">(${esc(c.region)}) · by ${esc(c.requested_by)}</span></span>
+        <button class="btn sm danger" data-gdel>Reject</button><button class="btn sm" data-gon>Approve</button></div>`).join("")}</div>` : ""}
+      <h3 style="font-size:16px">Countries</h3>
+      ${d.countries.map((c) => `<div class="row" style="margin:6px 0" data-cc="${esc(c.code)}"><span class="grow">${esc(c.flag)} <b>${esc(c.name)}</b> <span class="small muted">${esc(c.code)}</span>
+          ${c.code !== "PH" ? `<div class="small" style="color:var(--warn)">⚠️ Prices (₱), GCash and Philippine time are used. Keep OFF until this country is set up.</div>` : ""}</span>
+        <label class="switch" style="margin:0"><input type="checkbox" data-cact ${c.active ? "checked" : ""}><span></span></label></div>`).join("")}
+      <details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--brand);font-weight:700">+ Add a country</summary>
+        <div class="row" style="margin-top:6px"><input id="gc-code" placeholder="Code e.g. IN" style="max-width:90px"><input id="gc-flag" placeholder="🇮🇳" style="max-width:70px"><input id="gc-name" placeholder="Name e.g. India" class="grow"></div>
+        <button class="btn sm light" id="gc-add" style="margin-top:6px">Add country (OFF)</button></details>
+      <div class="sep"></div><h3 style="font-size:16px">Cities</h3>
+      ${Object.entries(groups).map(([k, list]) => { const [co, rg] = k.split("|"); const cf = d.countries.find((x) => x.code === co) || {};
+        return `<div style="margin-top:10px"><b>${esc(cf.flag || co)} ${esc(rg)}</b> <span class="small muted">(${list.filter((c) => c.active).length} on)</span>
+        ${list.map((c) => `<div class="row" style="margin:4px 0" data-cid="${c.id}"><span class="grow ${c.active ? "" : "muted"}">${esc(c.name)} <span class="small muted">${c.therapists} therapists · ${c.customers} customers</span></span>
+          <button class="btn sm ghost" data-gedit>Edit</button><label class="switch" style="margin:0"><input type="checkbox" data-gact ${c.active ? "checked" : ""}><span></span></label></div>`).join("")}</div>`; }).join("")}
+      <div class="sep"></div><h3 style="font-size:16px">Add a city</h3>
+      <div class="row"><select id="gn-co" style="max-width:120px">${d.countries.map((c) => `<option value="${esc(c.code)}">${esc(c.flag || c.code)} ${esc(c.code)}</option>`).join("")}</select>
+        <input id="gn-rg" class="grow" list="gn-rgs" placeholder="Region e.g. Cavite"></div><datalist id="gn-rgs">${regions.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+      <input id="gn-name" placeholder="City e.g. Bacoor" style="margin-top:6px">
+      <button class="btn block" id="gn-add" style="margin-top:8px">Add city</button>`;
+    const city = (el) => d.cities.find((c) => String(c.id) === el.closest("[data-cid]").dataset.cid);
+    const save = (c, ch) => MB.rpc("mb_admin_save_city", { p_id: c.id, p_country: ch.country || c.country, p_region: ch.region || c.region, p_name: ch.name || c.name, p_active: ch.active ?? c.active, p_sort: null });
+    box.onchange = async (e) => {
+      try {
+        if ("gact" in e.target.dataset) { const x = await save(city(e.target), { active: e.target.checked }); await MB.loadCities(); drawGeo(x); }
+        if ("cact" in e.target.dataset) { const cc = e.target.closest("[data-cc]").dataset.cc, c = d.countries.find((x) => x.code === cc);
+          if (e.target.checked && cc !== "PH" && !(await MB.confirm("Turn ON " + c.name + "?", "Customers there will see ₱ prices, GCash and Philippine time. Only turn ON when this country is ready.", "Turn ON", true))) { e.target.checked = false; return; }
+          drawGeo(await MB.rpc("mb_admin_save_country", { p_code: cc, p_name: c.name, p_flag: c.flag, p_active: e.target.checked, p_sort: null })); }
+      } catch (err) { drawGeo(); }
+    };
+    box.onclick = (e) => geoClick(e).catch(() => {});
+    const geoClick = async (e) => {
+      const t = e.target;
+      if ("gon" in t.dataset) { await save(city(t), { active: true }); MB.toast("City added ✅ The therapist was told."); await MB.loadCities(); drawGeo(); }
+      if ("gdel" in t.dataset) { await MB.rpc("mb_admin_delete_city", { p_id: city(t).id }); MB.toast("Request removed."); drawGeo(); }
+      if ("gedit" in t.dataset) {
+        const c = city(t);
+        const body = MB.modal("Edit city", `<label>City name</label><input id="ge-n" value="${esc(c.name)}">
+          <label>Region</label><input id="ge-r" value="${esc(c.region)}" list="gn-rgs">
+          <div class="hint">${c.therapists} therapists and ${c.customers} customers use it. Renaming moves them to the new name.</div>
+          <div class="btn-row" style="margin-top:14px"><button class="btn danger" id="ge-del">Delete</button><button class="btn" id="ge-go">Save</button></div>`);
+        $("#ge-go", body).onclick = (ev) => MB.busy(ev.target, async () => { const x = await save(c, { name: $("#ge-n", body).value, region: $("#ge-r", body).value }); MB.closeModal(); MB.toast("Saved ✅"); await MB.loadCities(); drawGeo(x); }).catch(() => {});
+        $("#ge-del", body).onclick = (ev) => MB.busy(ev.target, async () => { const x = await MB.rpc("mb_admin_delete_city", { p_id: c.id }); MB.closeModal(); MB.toast("Deleted."); await MB.loadCities(); drawGeo(x); }).catch(() => {});
+      }
+      if (t.id === "gn-add") await MB.busy(t, async () => {
+        const x = await MB.rpc("mb_admin_save_city", { p_id: null, p_country: $("#gn-co").value, p_region: $("#gn-rg").value, p_name: $("#gn-name").value, p_active: true, p_sort: null });
+        MB.toast("City added ✅"); await MB.loadCities(); drawGeo(x); });
+      if (t.id === "gc-add") await MB.busy(t, async () => {
+        const x = await MB.rpc("mb_admin_save_country", { p_code: $("#gc-code").value, p_name: $("#gc-name").value, p_flag: $("#gc-flag").value, p_active: false, p_sort: null });
+        MB.toast("Country added (OFF) ✅"); drawGeo(x); });
+    };
+  }
+
   (async function init() {
     MB.registerSW();
-    if (MB.configured) { await MB.getSession(); MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") isAdmin = false; }); }
+    if (MB.configured) { await MB.getSession(); MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") isAdmin = false; }); MB.loadCities(); }
     route();
   })();
 })();

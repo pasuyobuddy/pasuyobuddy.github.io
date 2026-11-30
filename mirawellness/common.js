@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.28";
+  MB.version = C.appVersion || "1.29";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -11,6 +11,40 @@
 
   MB.AREAS = ["Caloocan", "Las Piñas", "Makati", "Malabon", "Mandaluyong", "Manila", "Marikina", "Muntinlupa", "Navotas",
     "Parañaque", "Pasay", "Pasig", "Pateros", "Quezon City", "San Juan", "Taguig", "Valenzuela"];
+  // cities come from the database (Admin > Settings > Countries & cities); the list above is only the fallback
+  MB.COUNTRIES = [{ code: "PH", name: "Philippines", flag: "🇵🇭" }];
+  MB.CITY_COUNTRY = {}; MB.CITY_REGION = {};
+  MB.setCities = (d) => {
+    if (!d || !Array.isArray(d.cities) || !d.cities.length) return;
+    MB.COUNTRIES = d.countries && d.countries.length ? d.countries : MB.COUNTRIES;
+    MB.AREAS = d.cities.map((c) => c.name);
+    MB.CITY_COUNTRY = Object.fromEntries(d.cities.map((c) => [c.name, c.country]));
+    MB.CITY_REGION = Object.fromEntries(d.cities.map((c) => [c.name, c.region || ""]));
+    try { localStorage.setItem("mb_cities", JSON.stringify(d)); } catch (e) {}
+  };
+  try { MB.setCities(JSON.parse(localStorage.getItem("mb_cities") || "null")); } catch (e) {}
+  MB.loadCities = () => MB.rpc("mb_cities_list", {}, { quiet: true }).then(MB.setCities).catch(() => {});
+  // groups in display order: [{country, region, label, cities:[...]}]
+  MB.cityGroups = () => {
+    const out = [], idx = {}, many = MB.COUNTRIES.length > 1;
+    MB.AREAS.forEach((a) => {
+      const co = MB.CITY_COUNTRY[a] || "PH", rg = MB.CITY_REGION[a] || "", k = co + "|" + rg;
+      if (!(k in idx)) { const c = MB.COUNTRIES.find((x) => x.code === co) || { code: co, name: co, flag: "" };
+        idx[k] = out.length; out.push({ country: co, region: rg, label: (many ? (c.flag || c.name) + " " : "") + (rg || c.name), cities: [] }); }
+      out[idx[k]].cities.push(a);
+    });
+    return out;
+  };
+  // <option>s for a city <select>; grouped by country/region when there is more than one group; keeps a hidden/old selected city
+  MB.cityOptions = (sel, ph) => {
+    const opt = (a) => `<option ${sel === a ? "selected" : ""}>${MB.esc(a)}</option>`;
+    let h = `<option value="">${MB.esc(ph || "Choose city")}</option>`;
+    if (sel && !MB.AREAS.includes(sel)) h += opt(sel);
+    const g = MB.cityGroups();
+    if (g.length > 1) h += g.map((x) => `<optgroup label="${MB.esc(x.label)}">${x.cities.map(opt).join("")}</optgroup>`).join("");
+    else h += MB.AREAS.map(opt).join("");
+    return h;
+  };
   MB.DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   MB.STATUS = {
     awaiting_payment: "Waiting for payment", pending: "Waiting for therapist", confirmed: "Confirmed", on_the_way: "Therapist on the way",
