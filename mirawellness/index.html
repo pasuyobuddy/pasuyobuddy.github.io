@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.32">
+<link rel="stylesheet" href="style.css?v=1.33">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.32"></script>
-<script src="common.js?v=1.32"></script>
+<script src="config.js?v=1.33"></script>
+<script src="common.js?v=1.33"></script>
 <script>
 (function () {
   "use strict";
@@ -65,11 +65,12 @@
   async function route() {
     const h = location.hash.replace(/^#/, "");
     const [r, arg] = h.split("/");
-    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc" || r === "camp") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
+    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc" || r === "camp" || r === "any") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
     window.scrollTo(0, 0);
     try {
       if (r === "svc" && arg) return await pageService(arg);
       if (r === "camp" && arg) return await pageCampaign(arg);
+      if (r === "any" && arg) return await pageAny(arg);
       if (r === "t" && arg) return await pageTherapist(arg);
       if (r === "book") return await pageBook();
       if (r === "done") return pageDone(arg);
@@ -131,6 +132,94 @@
         <div class="small">Until ${until(c.ends_at)}${c.max_off ? ` · up to ${peso(c.max_off)} off` : ""} · discount applied automatically</div></div>
       <div class="sec-head"><h2>Therapists in this promo</h2></div>
       <div id="list">${list.length ? list.map(tCard).join("") : `<div class="empty">No therapists yet.</div>`}</div>`;
+  }
+
+  // ---------- Any available therapist (open request) ----------
+  async function pageAny(typeId) {
+    const ty = S.types.find((x) => String(x.id) === String(typeId)); if (!ty) { location.hash = ""; return; }
+    const f = S.filters, me = S.me || {}, A = S.any = S.any && S.any.type === ty.id ? S.any : { type: ty.id, dur: null, date: MB.manilaDate(0), slot: null, gender: "", budget: null, pay: online() ? "gcash" : "cash" };
+    S.onAreaChange = () => { A.slot = null; anyDurations().then(anySlots); };
+    const nDays = Number(S.settings.booking_days || 14);
+    view.innerHTML = `<p><a href="#svc/${ty.id}">‹ Back</a></p>
+      <div class="card any-hero"><span class="set-ic">⚡</span><div><h1 style="margin:0;font-size:22px">Any available therapist</h1><div class="small muted">${tName(ty.name)} · we send your request to all free therapists. First to accept gets it, and you see their name, rating and price before paying.</div></div></div>
+      <h2>1. Where?</h2>
+      <div class="card">
+        <div class="addr-pick" id="addr-pick"></div>
+        <label for="b-addr">Booking address</label>
+        <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(me.address || "")}</textarea>
+        <label for="b-area">City</label>
+        <select id="b-area">${MB.cityOptions(f.area || me.area)}</select>
+        <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav"> ⭐ Save this as a favorite place</label><input id="b-fav-l" placeholder="Name it, e.g. Office"></div>
+      </div>
+      <h2>2. How long?</h2><div class="chips" id="a-dur"><div class="spinner"></div></div>
+      <h2>3. When?</h2>
+      <div class="chips" id="a-dates">${Array.from({ length: nDays + 1 }, (_, i) => { const d = MB.manilaDate(i), p = MB.dateParts(d);
+        return `<button class="chip date-chip ${A.date === d ? "on" : ""}" data-d="${d}">${i === 0 ? "Today" : i === 1 ? "Tmrw" : p.dow}<b>${p.day}</b>${p.mon}</button>`; }).join("")}</div>
+      <div id="a-slots" style="margin-top:10px"></div>
+      <h2>4. Preferences</h2>
+      <div class="card">
+        <div class="row"><div class="grow"><label style="margin-top:0">Therapist</label><select id="a-gender"><option value="">Any gender</option><option value="female" ${A.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${A.gender === "male" ? "selected" : ""}>Male</option></select></div>
+          <div class="grow"><label style="margin-top:0">Budget</label><select id="a-budget"></select></div></div>
+        <div class="small muted" id="a-range"></div>
+        <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
+        <input id="b-phone" type="tel" value="${esc(me.phone || "")}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
+        <label for="b-notes">Notes (optional)</label><textarea id="b-notes" placeholder="e.g. gate code, pressure preference"></textarea>
+        <label for="b-code">🎟️ Voucher code (optional)</label><input id="b-code" placeholder="e.g. WELCOME100" autocapitalize="characters">
+      </div>
+      ${online() ? `<h2>5. How will you pay?</h2><div class="card" id="a-pay">
+        <button class="svc ${A.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash<div class="small muted" style="font-weight:400">Pay after a therapist accepts.</div></span></button>
+        <button class="svc ${A.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400">${Number(S.settings.deposit_amount || 0) > 0 ? `Small GCash deposit after a therapist accepts, rest cash.` : "Pay the therapist after the massage."}</div></span></button></div>` : ""}
+      <button class="btn block gold" id="a-go" style="margin-top:12px">⚡ Find a therapist</button>
+      <p class="small muted center"><b>No payment now.</b> Free therapists get your request for ${S.settings.open_request_min || 30} minutes. You see who accepted and their price, then pay within ${S.settings.pay_minutes || 15} minutes.</p>`;
+    drawAddrPick();
+    const area = () => $("#b-area").value;
+    async function anyDurations() {
+      const el = $("#a-dur"); const ds = [60, 90, 120];
+      const rs = await Promise.all(ds.map((d) => MB.rpc("mb_price_range", { p_type: ty.id, p_duration: d, p_area: area() }, { quiet: true }).catch(() => null)));
+      const ok = ds.map((d, i) => ({ d, r: rs[i] })).filter((x) => x.r && x.r.n > 0);
+      if (!ok.length) { el.innerHTML = `<div class="small muted">No ${esc(ty.name)} therapists in ${esc(area())} yet. Try another city.</div>`; A.dur = null; $("#a-slots").innerHTML = ""; return; }
+      if (!ok.some((x) => x.d === A.dur)) A.dur = ok[0].d;
+      el.innerHTML = ok.map((x) => `<button class="chip ${x.d === A.dur ? "on" : ""}" data-dur="${x.d}">${x.d} min<br><span class="small">${peso(x.r.min)}${Number(x.r.max) > Number(x.r.min) ? "–" + peso(x.r.max) : ""}</span></button>`).join("");
+      const cur = ok.find((x) => x.d === A.dur).r;
+      $("#a-range").textContent = `Prices in ${area()}: ${peso(cur.min)} – ${peso(cur.max)} (${cur.n} therapist${cur.n > 1 ? "s" : ""}). You'll see the exact price before paying.`;
+      const vals = [...new Set([Number(cur.min), Math.round((Number(cur.min) + Number(cur.max)) / 2 / 50) * 50, Number(cur.max)])].filter((v) => v >= Number(cur.min)).sort((x, y) => x - y);
+      $("#a-budget").innerHTML = `<option value="">Any price</option>` + vals.map((v) => `<option value="${v}" ${A.budget === v ? "selected" : ""}>Up to ${peso(v)}</option>`).join("");
+    }
+    async function anySlots() {
+      const el = $("#a-slots"); if (!A.dur) return;
+      el.innerHTML = `<div class="spinner"></div>`;
+      const x = await MB.rpc("mb_any_slots", { p_type: ty.id, p_duration: A.dur, p_date: A.date, p_area: area(), p_gender: A.gender, p_budget: A.budget }, { quiet: true }).catch(() => null);
+      if ($("#a-slots") !== el) return;
+      if (!x || !x.slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free therapists on this day. Please pick another date.</div>`; A.slot = null; return; }
+      if (!x.slots.includes(A.slot)) A.slot = null;
+      el.innerHTML = `<div class="slots">${x.slots.map((iso) => `<button class="chip ${A.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}<br><span class="small">${x.counts[iso]} free</span></button>`).join("")}</div>`;
+    }
+    $("#a-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; A.dur = Number(b.dataset.dur); A.slot = null; $$("#a-dur .chip").forEach((c) => c.classList.toggle("on", c === b)); anyDurations().then(anySlots); };
+    $("#a-dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; A.date = b.dataset.d; A.slot = null; $$("#a-dates .chip").forEach((c) => c.classList.toggle("on", c === b)); anySlots(); };
+    $("#a-slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; A.slot = b.dataset.t; $$("#a-slots .chip").forEach((c) => c.classList.toggle("on", c === b)); };
+    $("#a-gender").onchange = (e) => { A.gender = e.target.value; anySlots(); };
+    $("#a-budget").onchange = (e) => { A.budget = e.target.value ? Number(e.target.value) : null; anySlots(); };
+    const pb = $("#a-pay"); if (pb) pb.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; A.pay = b.dataset.pay; $$("#a-pay .svc").forEach((x) => x.classList.toggle("on", x === b)); };
+    $("#a-go").onclick = (e) => MB.busy(e.target, async () => {
+      if (!A.dur) return MB.toast("Please choose how long.", true);
+      if (!A.slot) return MB.toast("Please choose a time.", true);
+      const addr = $("#b-addr").value.trim(), ar = area(), phone = $("#b-phone").value.trim();
+      if (addr.length < 8) return MB.toast("Please enter your full address.", true);
+      if (!ar) return MB.toast("Please choose your city.", true);
+      if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
+      if (!MB.session) { const ok = await MB.loginModal("Log in to book", "Your details stay saved."); if (!ok) return; await refreshMe(); }
+      if (S.me && S.me.terms_accepted === false) { if (!(await MB.acceptTerms())) return MB.toast("Please accept the Terms to book a massage.", true); S.me.terms_accepted = true; }
+      try {
+        const r = await MB.rpc("mb_request_any", { p_type: ty.id, p_duration: A.dur, p_start: A.slot, p_area: ar, p_address: addr, p_phone: phone, p_notes: $("#b-notes").value.trim(),
+          p_payment: online() ? A.pay : "cash", p_budget: A.budget, p_gender: A.gender, p_code: $("#b-code").value.trim() });
+        const fv = $("#b-fav"); if (fv && fv.checked) await MB.rpc("mb_save_place", { p_label: $("#b-fav-l").value, p_address: addr, p_area: ar }, { quiet: true }).catch(() => {});
+        try { localStorage.setItem("mb_area", ar); S.filters.area = ar; } catch (x) {}
+        S.any = null;
+        MB.toast(`Sent to ${r.therapists} free therapist${r.therapists > 1 ? "s" : ""} 🔎 We'll notify you when one accepts.`);
+        bookTab = "up"; location.hash = "bookings";
+      } catch (x) {}
+    });
+    await anyDurations(); await anySlots();
   }
 
   // ---------- Home: massage services ----------
@@ -251,7 +340,8 @@
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No ${esc(ty.name)} therapists in ${esc(f.area)} for this choice.<br>Try another city or "Any Gender".</p></div>`; return; }
     if (!S.offers) await loadOffers();
     const has = (t) => !!offerFor(t.id, null);
-    el.innerHTML = [...list.filter(has), ...list.filter((t) => !has(t))].map(tCard).join("");
+    const anyCard = `<a class="card any-card" href="#any/${ty.id}"><span class="set-ic">⚡</span><div class="grow"><b>Any available therapist</b><div class="small muted">Send your request to all free therapists in ${esc(f.area || "your city")}. First to accept gets it.</div></div><span class="go">›</span></a>`;
+    el.innerHTML = anyCard + [...list.filter(has), ...list.filter((t) => !has(t))].map(tCard).join("");
   }
 
   // ---------- Therapist profile ----------
@@ -325,6 +415,7 @@
   // ---------- Book: date, time, address ----------
   async function pageBook() {
     if (!S.sel || !S.therapist) { location.hash = ""; return; }
+    S.onAreaChange = null;
     const t = S.therapist, s = S.sel, me = S.me || {};
     const nDays = Number(S.settings.booking_days || 14);
     if (!S.date) S.date = MB.manilaDate(0);
@@ -395,8 +486,8 @@
     el.onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b) return; const o = opts.find((x) => x.k === b.dataset.k);
       const before = area.value;
       if (o.k === "other") { addr.value = ""; addr.focus(); } else { addr.value = o.address; if (o.area && MB.AREAS.includes(o.area)) area.value = o.area; }
-      paint(); if (area.value !== before) { S.slot = null; loadSlots(); } };
-    addr.oninput = paint; area.onchange = () => { paint(); S.slot = null; loadSlots(); };
+      paint(); if (area.value !== before) { S.slot = null; (S.onAreaChange || loadSlots)(); } };
+    addr.oninput = paint; area.onchange = () => { paint(); S.slot = null; (S.onAreaChange || loadSlots)(); };
     paint();
   }
   async function loadSlots() {
@@ -405,7 +496,16 @@
     const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar });
     if (!slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free times on this day. Please pick another date.</div>`; drawSummary(); return; }
     el.innerHTML = `<div class="slots">${slots.map((iso) => `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}</button>`).join("")}</div>`;
-    el.onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
+    el.onclick = async (e) => {
+      const w = e.target.closest("[data-w]");
+      if (w) { if (!MB.session) return MB.toast("Please log in first.", true);
+        if (await MB.confirm("Join the waitlist?", "Someone requested this time but it's not accepted yet. If it becomes free, we'll notify you first.", "Join waitlist")) {
+          await MB.rpc("mb_join_waitlist", { p_therapist: S.therapist.id, p_start: w.dataset.w, p_duration: S.sel.duration_min }).catch(() => {}); MB.toast("You're on the waitlist ⏳"); } return; }
+      const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
+    MB.rpc("mb_held_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar }, { quiet: true }).then((h) => {
+      if (!h || !h.length || $("#slots") !== el) return;
+      el.insertAdjacentHTML("beforeend", `<div class="small muted" style="margin:10px 0 6px">Requested by someone (not accepted yet):</div><div class="slots">${h.map((iso) => `<button class="chip held" data-w="${iso}">⏳ ${MB.fmtTime(iso)}</button>`).join("")}</div>`);
+    }).catch(() => {});
     drawSummary();
   }
   function drawSummary() {
@@ -426,11 +526,11 @@
         ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
       <div class="row"><b class="grow">Total</b><b class="price">${peso(fin)}</b></div>
       ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:4px">🎉 You save ${peso(q.discount)}</div>` : ""}`;
-    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = S.pay === "gcash" ? `💙 Pay ${peso(fin)} with GCash` : dep > 0 ? `💙 Pay ${peso(dep)} deposit with GCash` : "Confirm booking";
-    const n = $("#pay-note"); if (n) n.innerHTML = S.pay === "gcash"
-      ? `You'll be taken to GCash (via PayMongo) to pay. Your therapist is told once it's paid. <a href="refund.html">Refund rules</a>`
-      : dep > 0 ? `The deposit holds your booking and protects our therapists from fake bookings. It's refunded if the therapist can't come. <a href="refund.html">Refund rules</a>`
-      : "No payment now. Pay cash to your therapist after the massage.";
+    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = "📩 Send booking request";
+    const n = $("#pay-note"); if (n) n.innerHTML = `<b>No payment now.</b> ${esc(S.therapist.display_name)} has ${S.settings.accept_min || 15} minutes to accept. ` + (S.pay === "gcash"
+      ? `Then you pay ${peso(fin)} by GCash within ${S.settings.pay_minutes || 15} minutes to confirm. <a href="refund.html">Refund rules</a>`
+      : dep > 0 ? `Then you pay the ${peso(dep)} deposit by GCash within ${S.settings.pay_minutes || 15} minutes to confirm, and ${peso(fin - dep)} cash after the massage. <a href="refund.html">Refund rules</a>`
+      : "Pay cash to your therapist after the massage.");
   }
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
@@ -466,7 +566,7 @@
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
       const fv = $("#b-fav"); if (fv && fv.checked) await MB.rpc("mb_save_place", { p_label: $("#b-fav-l").value, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
       if (b.status === "awaiting_payment") { S.sel = null; S.slot = null; await startPay(b.id); return; }
-      S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: Number(b.price) };
+      S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: Number(b.price), pay: S.pay, dep: Number(b.deposit_amount) > 0 };
       S.sel = null; S.slot = null;
       location.hash = "done/" + b.id;
       refreshMe();
@@ -478,10 +578,10 @@
     const b = S.lastBooking;
     if (!b) { location.hash = "bookings"; return; }
     view.innerHTML = `<div class="card center" style="margin-top:24px">
-      <div style="font-size:56px">🎉</div><h1>Booking sent!</h1>
+      <div style="font-size:56px">📩</div><h1>Request sent!</h1>
       <p><b>${esc(b.type)} · ${b.dur} min</b><br>${MB.fmtWhen(b.when)}<br>with ${esc(b.name)}</p>
-      <div class="banner info">${esc(b.name)} will accept your booking within ${S.settings.accept_min || 60} minutes. We'll notify you.</div>
-      <p class="small muted">Please prepare <b>${peso(b.price)}</b> cash for after the massage.</p>
+      <div class="banner info">${esc(b.name)} has <b>${S.settings.accept_min || 15} minutes</b> to accept. This time is reserved for you while you wait. We'll notify you right away.</div>
+      <p class="small muted">${b.pay === "cash" && !b.dep ? `No payment needed now. Prepare <b>${peso(b.price)}</b> cash for after the massage.` : `<b>You pay only after ${esc(b.name)} accepts</b> (within ${S.settings.pay_minutes || 15} minutes).`}<br>If ${esc(b.name)} can't take it, you can send it to other therapists.</p>
       ${MB.pushSupported() && Notification.permission !== "granted" ? `<button class="btn block light" id="d-push">🔔 Turn on notifications</button><div style="height:8px"></div>` : ""}
       <a class="btn block" href="#bookings">See my bookings</a></div>`;
     const p = $("#d-push"); if (p) p.onclick = (e) => MB.busy(e.target, () => MB.enablePush(true));
@@ -549,20 +649,54 @@
   // ---------- My bookings ----------
   let bookTab = "up";
   const takeCare = () => `<div class="take-care"><span class="lt">${MB.LOTUS_GREEN}</span><div class="tc1">Take care of yourself</div><div class="small">We're here for your wellness journey.</div></div>`;
+  // live countdowns: <span data-cd="ISO">
+  setInterval(() => $$("[data-cd]").forEach((x) => { const ms = new Date(x.dataset.cd).getTime() - Date.now();
+    x.textContent = ms <= 0 ? "0 min" : ms < 3600e3 ? Math.ceil(ms / 60e3) + " min" : Math.floor(ms / 3600e3) + " h " + Math.round((ms % 3600e3) / 60e3) + " min"; }), 15000);
+  const tickNow = () => setTimeout(() => $$("[data-cd]").forEach((x) => { const ms = new Date(x.dataset.cd).getTime() - Date.now();
+    x.textContent = ms <= 0 ? "0 min" : ms < 3600e3 ? Math.ceil(ms / 60e3) + " min" : Math.floor(ms / 3600e3) + " h " + Math.round((ms % 3600e3) / 60e3) + " min"; }), 0);
+  async function budgetPick(title, typeId, dur, area, def) {
+    const rg = await MB.rpc("mb_price_range", { p_type: typeId, p_duration: dur, p_area: area }, { quiet: true }).catch(() => null);
+    const opts = [def, rg && rg.max ? Number(rg.max) : null].filter((x, i, a) => x && a.indexOf(x) === i).sort((x, y) => x - y);
+    return new Promise((res) => {
+      const body = MB.modal(title, `<p class="small">${rg && rg.n ? `Prices in ${esc(area)}: <b>${peso(rg.min)} – ${peso(rg.max)}</b> (${rg.n} therapists).` : ""} Each therapist has their own price; you'll see it before paying.</p>
+        <label>Send to therapists with a price up to:</label>
+        ${opts.map((v) => `<button class="btn block light" data-bud="${v}" style="margin-top:8px">${peso(v)} or less</button>`).join("")}
+        <button class="btn block light" data-bud="" style="margin-top:8px">Any price</button>`, () => res(undefined));
+      body.onclick = (e) => { const b = e.target.closest("[data-bud]"); if (!b) return; MB.closeModal(); res(b.dataset.bud === "" ? null : Number(b.dataset.bud)); };
+    });
+  }
+  async function resendFlow(bk) {
+    let budget = null;
+    if (bk.status === "cancelled") budget = Number(bk.price);   // paid: keep within what was paid
+    else { const typeId = (S.types.find((t) => t.name === bk.type_name) || {}).id;
+      budget = await budgetPick("Find another therapist", typeId, bk.duration_min, bk.area, Number(bk.list_price || bk.price)); if (budget === undefined) return; }
+    try { const r = await MB.rpc("mb_resend_booking", { p_booking: bk.id, p_budget: budget });
+      MB.toast(`Sent to ${r.therapists} therapist${r.therapists > 1 ? "s" : ""} 🔎 We'll notify you when one accepts.`); } catch (x) {}
+    pageBookings();
+  }
+
   async function pageBookings() {
     if (!MB.session) { view.innerHTML = `<div class="card" id="auth"></div>`; MB.renderAuth($("#auth"), { title: "Log in to see your bookings", onDone: async () => { await refreshMe(); route(); } }); return; }
     view.innerHTML = `<h1 class="ttl">${MB.icons.cal.replace("<svg", '<svg width="28" height="28"')} My Bookings</h1>
       <div class="tabs"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
       <div id="blist"><div class="spinner"></div></div>`;
     $(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
-    const [all, unread] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread()]);
+    const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
     const now = Date.now();
-    const up = all.filter((b) => MB.ACTIVE.includes(b.status) && new Date(b.end_at).getTime() > now - 3 * 3600e3).reverse();
+    let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
+    const up = all.filter((b) => (MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3).reverse();
     const past = all.filter((b) => !up.includes(b));
     const list = bookTab === "up" ? up : past;
     const el = $("#blist");
-    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
-    el.innerHTML = list.map((b) => `
+    const openReqs = bookTab === "up" ? reqs.filter((q) => q.status === "open") : [];
+    const lostReqs = bookTab === "up" ? reqs.filter((q) => q.status === "expired" && new Date(q.expires_at).getTime() > now - 6 * 3600e3) : [];
+    const reqHtml = openReqs.map((q) => `<div class="card req-card" data-rq="${q.id}"><div class="row"><span class="set-ic">🔎</span><div class="grow"><b>Looking for a therapist…</b>
+        <div class="small">${esc(q.type_name)} · ${q.duration_min} min · ${MB.fmtWhen(q.start_at)} · ${esc(q.area)}${q.budget ? ` · up to ${peso(q.budget)}` : ""}</div>
+        <div class="small muted">Sent to free therapists. <span data-cd="${q.expires_at}"></span> left.${Number(q.carry_amount) ? " Your payment is kept for this." : ""}</div></div></div>
+        <div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" data-rqx>Cancel search</button></div></div>`).join("")
+      + lostReqs.map((q) => `<div class="card small muted">😞 No therapist took your ${esc(q.type_name)} on ${MB.fmtWhen(q.start_at)}.${Number(q.carry_amount) ? " Your payment is being refunded." : ""} <a href="#">Try another time</a></div>`).join("");
+    if (!list.length && !reqHtml) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>` + takeCare(); return; }
+    el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
         <div class="row"><img class="bk-thumb" src="${esc(MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow"><b>${esc(b.type_name)} · ${b.duration_min} min</b><div class="small muted">${esc(b.therapist ? b.therapist.name : "")}</div></div>
@@ -570,6 +704,12 @@
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
         <div class="bk-row"><span class="i">📍</span>${esc(b.address)}</div>
+        ${b.status === "pending" ? `<div class="banner info state">📩 Waiting for ${esc(b.therapist ? b.therapist.name : "your therapist")} to accept · <b><span data-cd="${b.accept_deadline}"></span> left</b>. ${b.payment_method === "gcash" || Number(b.deposit_amount) > 0 ? "You pay only after acceptance." : ""}</div>` : ""}
+        ${b.status === "awaiting_payment" && b.accepted_at ? `<div class="banner ok state">✅ ${esc(b.therapist ? b.therapist.name : "Your therapist")} accepted! Pay within <b><span data-cd="${b.pay_deadline}"></span></b> to confirm.</div>` : ""}
+        ${b.can_resend && b.status !== "cancelled" ? `<div class="banner state">😞 ${esc(b.therapist ? b.therapist.name : "The therapist")} can't take this booking.<br><b>Send it to other free therapists in ${esc(b.area)}?</b>
+            <div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" data-a="noresend">No</button><button class="btn sm" data-a="resend">Yes, find another</button></div></div>` : ""}
+        ${b.can_resend && b.status === "cancelled" ? `<div class="banner state">😞 ${esc(b.therapist ? b.therapist.name : "Your therapist")} cancelled. <b>Your ${peso(b.payment_method === "gcash" ? b.price : b.deposit_amount)} is safe.</b><br>Find another therapist now (no need to pay again), or get a full refund. Auto refund in <span data-cd="${b.refund_hold_until}"></span>.
+            <div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" data-a="refundnow">↩️ Refund my GCash</button><button class="btn sm" data-a="resend">🔍 Find another therapist</button></div></div>` : ""}
         <div class="small">${b.payment_method === "gcash"
           ? `💙 ${peso(b.price)} GCash · ${b.payment_status === "paid" ? "paid ✅" : b.payment_status === "refunded" ? "refunded" : b.status === "awaiting_payment" ? `<b>not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : "not paid"}`
           : Number(b.deposit_amount) > 0
@@ -586,12 +726,19 @@
           ${!MB.ACTIVE.includes(b.status) && b.therapist ? `<a class="btn sm ghost again" href="#t/${b.therapist.id}">${MB.icons.cal.replace("<svg", '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px"')}Book Again</a>` : ""}
         </div>
       </div>`).join("") + takeCare();
+    tickNow();
     el.onclick = async (e) => {
       const cb = e.target.closest("[data-chat]"); if (cb) return MB.openChat(Number(cb.dataset.chat), () => pageBookings());
+      if (e.target.closest("[data-rqx]")) { if (!(await MB.confirm("Cancel the search?", "Therapists won't see your request anymore.", "Cancel search", true))) return;
+        await MB.rpc("mb_cancel_request", { p_id: Number(e.target.closest("[data-rq]").dataset.rq) }).catch(() => {}); return pageBookings(); }
       const a = e.target.dataset.a; if (!a) return;
       const id = Number(e.target.closest("[data-id]").dataset.id);
       const bk = all.find((x) => x.id === id);
       if (a === "pay") return MB.busy(e.target, () => startPay(id));
+      if (a === "noresend") { hid.push(id); try { localStorage.setItem("mb_noresend", JSON.stringify(hid.slice(-50))); } catch (x) {} return pageBookings(); }
+      if (a === "refundnow") { if (!(await MB.confirm("Refund to GCash?", "The full amount goes back to the GCash you paid with (usually within 24 hours).", "Yes, refund"))) return;
+        try { await MB.rpc("mb_refund_now", { p_booking: id }); MB.toast("Refund sent ↩️"); } catch (x) {} return pageBookings(); }
+      if (a === "resend") return resendFlow(bk);
       if (a === "cancel") {
         const pct = refundPct(bk), paid = !!bk.paid_at, base = onlinePart(bk);
         const fee = Math.min(base, bk.price * (100 - pct) / 100);

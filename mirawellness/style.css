@@ -518,3 +518,14 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 .switch.big { transform: scale(1.25); transform-origin: right center; }
 .rules ul { margin: 4px 0 8px 18px; padding: 0; }
 .rules p { margin: 8px 0 4px; }
+/* booking flow (v1.33) */
+.any-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; border: 1.5px dashed #9ED7B3; background: #F4FBF6; }
+.any-card .go { font-size: 24px; color: var(--brand); }
+.any-hero { display: flex; gap: 12px; align-items: flex-start; }
+.set-ic { font-size: 22px; }
+.banner.state { margin: 10px 0 4px; }
+.chip.held { border-style: dashed; opacity: .8; }
+.open-req { border: 2px solid #F2C14E; }
+.open-req .right { text-align: right; }
+.req-card { border: 2px dashed #9ED7B3; }
+#a-dur .chip, #a-slots .chip { line-height: 1.2; }
