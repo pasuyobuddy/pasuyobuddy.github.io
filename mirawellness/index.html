@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.25">
+<link rel="stylesheet" href="style.css?v=1.26">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.25"></script>
-<script src="common.js?v=1.25"></script>
+<script src="config.js?v=1.26"></script>
+<script src="common.js?v=1.26"></script>
 <script>
 (function () {
   "use strict";
@@ -65,9 +65,10 @@
   async function route() {
     const h = location.hash.replace(/^#/, "");
     const [r, arg] = h.split("/");
-    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || (r === "t" && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
+    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
     window.scrollTo(0, 0);
     try {
+      if (r === "svc" && arg) return await pageService(arg);
       if (r === "t" && arg) return await pageTherapist(arg);
       if (r === "book") return await pageBook();
       if (r === "done") return pageDone(arg);
@@ -83,9 +84,11 @@
   }
   window.addEventListener("hashchange", route);
 
-  // ---------- Home: list of therapists ----------
+  // ---------- Home: massage services ----------
+  const tName = (n) => esc(/massage/i.test(n) ? n : n + " Massage");
   async function pageHome() {
     const f = S.filters;
+    S.wantType = null;
     if (!S.areaInit) {   // remember the customer's city: last choice, else the city of their last booking
       S.areaInit = true;
       let saved = null; try { saved = localStorage.getItem("mb_area"); } catch (e) {}
@@ -93,11 +96,11 @@
       else if (S.me && S.me.area && MB.AREAS.includes(S.me.area)) f.area = S.me.area;
     }
     const ty = S.types.find((x) => x.id === f.type);
-    const shown = S.types.slice(0, 3), extra = S.types.length > 3 && !shown.some((x) => x.id === f.type) && f.type != null ? S.types.find((x) => x.id === f.type) : null;
+    const shown = S.types.slice(0, 3), extra = S.types.length > 3 && !shown.some((x) => x.id === f.type) && f.type != null ? ty : null;
     const tb = (id, label, icon) => `<button class="tbtn ${String(f.type ?? "") === String(id) ? "on" : ""}" data-type="${id}"><span class="ic">${icon}</span><span class="lb">${esc(label)}</span></button>`;
     view.innerHTML = `${MB.setupBanner()}
       <div class="hero2 hero3" style="--hero-img:url(${ty ? MB.typeImg(ty.name) : "img/hero.jpg"})"><div class="txt">
-        <h1>${ty ? esc(/massage/i.test(ty.name) ? ty.name : ty.name + " Massage") : "Relax · Refresh · Rejuvenate"}</h1>
+        <h1>${ty ? tName(ty.name) : "Relax · Refresh · Rejuvenate"}</h1>
         <p>${ty ? esc(ty.description || "Trusted therapists come to your home.") : "Your wellness, our priority. Trusted therapists come to your home."}</p>
         <button class="btn hero-btn" id="hero-book">Book Now →</button></div></div>
       <div class="tbtns" id="type-chips">
@@ -106,61 +109,77 @@
         ${extra ? tb(extra.id, extra.name, MB.typeIcon(extra.name)) : ""}
         ${S.types.length > 3 ? `<button class="tbtn" id="t-more"><span class="ic">${MB.typeIcon("*more")}</span><span class="lb">More</span></button>` : ""}
       </div>
-      <div class="pills">
-        <select id="f-area" class="pill-sel" aria-label="Area"><option value="">All areas</option>${MB.AREAS.map((a) => `<option ${f.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
-        <select id="f-gender" class="pill-sel" aria-label="Therapist gender"><option value="">Any Gender</option><option value="female" ${f.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${f.gender === "male" ? "selected" : ""}>Male</option></select>
-        <select id="f-sort" class="pill-sel" aria-label="Sort"><option value="rating">Top Rated</option><option value="price" ${f.sort === "price" ? "selected" : ""}>Lowest Price</option></select>
-      </div>
-      <div class="sec-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
+      <div class="sec-head" id="svc-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
       <div class="svc-grid" id="svc-grid"><div class="spinner"></div></div>
       <div class="feel"><span class="lf">${MB.typeIcon("*all")}</span><div><b>Relax. Rejuvenate. Feel Better.</b><br><span>Your wellness is our priority.</span></div></div>
-      <div class="sec-head" id="ther-head"><h2>${ty ? esc(ty.name) + " Therapists" : "Our Therapists"}</h2></div>
-      <div id="list"><div class="spinner"></div></div>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     const pickType = (id) => { f.type = id === "" || id == null ? null : Number(id); pageHome(); };
     $("#type-chips").onclick = (e) => {
       if (e.target.closest("#t-more")) {
         const body = MB.modal("All massage types", `<div class="tbtns wrap">${tb("", "All", MB.typeIcon("*all"))}${S.types.map((t) => tb(t.id, t.name, MB.typeIcon(t.name))).join("")}</div>`);
-        body.onclick = (ev) => { const b = ev.target.closest("[data-type]"); if (b) { MB.closeModal(); pickType(b.dataset.type); } };
+        body.onclick = (ev) => { const x = ev.target.closest("[data-type]"); if (x) { MB.closeModal(); pickType(x.dataset.type); } };
         return;
       }
-      const b = e.target.closest("[data-type]"); if (b) pickType(b.dataset.type);
+      const x = e.target.closest("[data-type]"); if (x) pickType(x.dataset.type);
     };
-    $("#hero-book").onclick = () => $("#ther-head").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("#hero-book").onclick = () => { if (ty) location.hash = "svc/" + ty.id; else $("#svc-head").scrollIntoView({ behavior: "smooth", block: "start" }); };
     const va = $("#svc-all"); if (va) va.onclick = (e) => { e.preventDefault(); pickType(""); };
-    $("#svc-grid").onclick = (e) => { const b = e.target.closest("[data-st]"); if (!b) return; f.type = Number(b.dataset.st); pageHome().then(() => { const h = $("#ther-head"); if (h) h.scrollIntoView({ block: "start" }); }); };
-    $("#f-area").onchange = (e) => { f.area = e.target.value; try { localStorage.setItem("mb_area", f.area || "all"); } catch (x) {} loadList(); };
-    $("#f-gender").onchange = (e) => { f.gender = e.target.value; loadList(); };
-    $("#f-sort").onchange = (e) => { f.sort = e.target.value; loadList(); };
-    await loadList();
+    $("#svc-grid").onclick = (e) => { const x = e.target.closest("[data-st]"); if (x) location.hash = "svc/" + x.dataset.st; };
+    await loadServices();
   }
-  async function loadList() {
-    const el = $("#list"); if (!el) return;
-    if (!MB.configured) { el.innerHTML = ""; return; }
+  async function loadServices() {
+    const grid = $("#svc-grid"); if (!grid) return;
+    if (!MB.configured) { grid.innerHTML = ""; return; }
     const f = S.filters;
-    const [list, counts] = await Promise.all([
-      MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort }),
-      MB.rpc("mb_area_counts", { p_type: f.type, p_gender: f.gender || null }, { quiet: true }).catch(() => null)]);
-    const grid = $("#svc-grid");
-    if (grid) MB.rpc("mb_type_summary", { p_area: f.area || null }, { quiet: true }).then((ts) => {
-      const items = (ts || []).filter((x) => f.type == null || x.id === f.type);
-      grid.innerHTML = items.length ? items.map((x) => `<div class="svc-tile">
-          <div class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})">${x.rating ? `<span class="rt">★ ${Number(x.rating).toFixed(1)}</span>` : ""}</div>
-          <b>${esc(/massage/i.test(x.name) ? x.name : x.name + " Massage")}</b>
-          <div class="small">${MB.icons.clock.replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px"')} ${x.min_duration} min | <b>from ${peso(x.min_price)}</b></div>
-          <button class="btn sm ghost block" data-st="${x.id}">Book Now</button></div>`).join("")
-        : `<p class="muted small" style="grid-column:1/-1;margin:4px 2px">No services in this area yet.</p>`;
-    }).catch(() => { grid.innerHTML = ""; });
-    const sel = $("#f-area");
-    if (sel && counts) {   // only cities that have therapists, with how many, e.g. "Pasig (3)"
-      // every city: with therapists = normal "Pasig (3)", without = greyed out "Caloocan (0)"
-      const n = {}; counts.areas.forEach((x) => { n[x.area] = x.n; });
-      const all = [...new Set(MB.AREAS.concat(Object.keys(n)))].sort((x, y) => x.localeCompare(y));
-      sel.innerHTML = `<option value="">All areas (${counts.total})</option>` +
-        all.map((a) => { const k = n[a] || 0; return `<option value="${esc(a)}" ${a === f.area ? "selected" : ""} ${k === 0 && a !== f.area ? "disabled" : ""}>${esc(a)} (${k})</option>`; }).join("");
-    }
+    const ts = await MB.rpc("mb_type_summary", { p_area: null }, { quiet: true }).catch(() => null);
+    if ($("#svc-grid") !== grid) return;
+    if (!ts) { grid.innerHTML = S.types.filter((x) => f.type == null || x.id === f.type).map((x) => svcTile({ id: x.id, name: x.name, image_url: x.image_url })).join(""); return; }
+    const items = ts.filter((x) => f.type == null || x.id === f.type);
+    grid.innerHTML = items.length ? items.map(svcTile).join("")
+      : `<div class="empty" style="grid-column:1/-1"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists offer this massage yet.<br>Please choose another one.</p></div>`;
+  }
+  const svcTile = (x) => `<div class="svc-tile">
+      <div class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})">${x.rating ? `<span class="rt">★ ${Number(x.rating).toFixed(1)}</span>` : ""}</div>
+      <b>${tName(x.name)}</b>
+      ${x.min_price != null ? `<div class="small">${MB.icons.clock.replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px"')} ${x.min_duration} min | <b>from ${peso(x.min_price)}</b></div>` : ""}
+      <button class="btn sm ghost block" data-st="${x.id}">Book Now</button></div>`;
+
+  // ---------- Book a service: 1) city  2) therapist ----------
+  async function pageService(id) {
+    const f = S.filters, ty = S.types.find((x) => String(x.id) === String(id));
+    if (!ty) { location.hash = ""; return; }
+    S.wantType = ty.id;
+    view.innerHTML = `<p><a href="#">‹ Back</a></p>
+      <div class="hero2 hero3" style="--hero-img:url(${MB.typeImg(ty.name)});min-height:170px"><div class="txt"><h1>${tName(ty.name)}</h1><p>${esc(ty.description || "")}</p></div></div>
+      <div class="step"><span class="no">1</span><h2>Where are you? 📍</h2></div>
+      <div class="city-grid" id="cities"><div class="spinner"></div></div>
+      <div id="step2" class="hide">
+        <div class="step"><span class="no">2</span><h2>Choose your therapist</h2></div>
+        <div class="pills">
+          <select id="f-gender" class="pill-sel" aria-label="Therapist gender"><option value="">Any Gender</option><option value="female" ${f.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${f.gender === "male" ? "selected" : ""}>Male</option></select>
+          <select id="f-sort" class="pill-sel" aria-label="Sort"><option value="rating">Top Rated</option><option value="price" ${f.sort === "price" ? "selected" : ""}>Lowest Price</option></select>
+        </div>
+        <div id="list"></div>
+      </div>`;
+    const counts = await MB.rpc("mb_area_counts", { p_type: ty.id, p_gender: null }, { quiet: true }).catch(() => null);
+    const n = {}; if (counts) counts.areas.forEach((x) => { n[x.area] = x.n; });
+    const cities = [...new Set(MB.AREAS.concat(Object.keys(n)))].sort((x, y) => x.localeCompare(y));
+    if (f.area && counts && !n[f.area]) f.area = "";   // remembered city has none of this massage
+    const el = $("#cities"); if (!el) return;
+    el.innerHTML = cities.map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("");
+    el.onclick = (e) => { const x = e.target.closest("[data-c]"); if (!x || x.disabled) return; f.area = x.dataset.c; try { localStorage.setItem("mb_area", f.area); } catch (y) {} $$("#cities .city").forEach((b) => b.classList.toggle("on", b === x)); showTherapists(ty, true); };
+    $("#f-gender").onchange = (e) => { f.gender = e.target.value; showTherapists(ty); };
+    $("#f-sort").onchange = (e) => { f.sort = e.target.value; showTherapists(ty); };
+    if (f.area) showTherapists(ty);
+  }
+  async function showTherapists(ty, scroll) {
+    const f = S.filters, box = $("#step2"); if (!box) return;
+    box.classList.remove("hide");
+    const el = $("#list"); el.innerHTML = `<div class="spinner"></div>`;
+    if (scroll) box.scrollIntoView({ behavior: "smooth", block: "start" });
+    const list = await MB.rpc("mb_list_therapists", { p_type: ty.id, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort });
     if ($("#list") !== el) return;
-    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
+    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No ${esc(ty.name)} therapists in ${esc(f.area)} for this choice.<br>Try another city or "Any Gender".</p></div>`; return; }
     el.innerHTML = list.map((t) => `
       <a class="card t-card" href="#t/${t.id}">
         <img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" loading="lazy" onerror="this.src=MB.PLACEHOLDER">
@@ -185,7 +204,7 @@
     t.services.forEach((s) => { (byType[s.type_name] = byType[s.type_name] || { desc: s.type_description, list: [] }).list.push(s); });
     const days = {}; t.availability.forEach((a) => (days[a.weekday] = days[a.weekday] || []).push(MB.time12(a.start) + "–" + MB.time12(a.end)));
     view.innerHTML = `
-      <p><a href="#">‹ Back</a></p>
+      <p><a href="${S.wantType ? "#svc/" + S.wantType : "#"}">‹ Back</a></p>
       <div class="card">
         <div class="row top-al">
           <img class="avatar lg" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
@@ -227,6 +246,11 @@
       const g = $("#go-book"); g.disabled = false; g.textContent = "📅 Choose date & time";
     };
     $("#go-book").onclick = () => { location.hash = "book"; };
+    if (S.wantType && !S.sel) {   // came from "Book <massage>": pick that massage (shortest) for the customer
+      const pick = t.services.filter((x) => x.type_id === S.wantType).sort((x, y) => x.duration_min - y.duration_min)[0];
+      const btn = pick && $(`#svcs [data-s="${pick.id}"]`);
+      if (btn) { btn.click(); btn.closest(".svc-card").scrollIntoView({ block: "center" }); }
+    }
     MB.rpc("mb_therapist_service_areas", { p_id: t.id }, { quiet: true }).then((l) => { const el = $("#t-areas"); if (el && l && l.length) el.textContent = "🚗 Also goes to: " + l.join(", "); }).catch(() => {});
   }
 
