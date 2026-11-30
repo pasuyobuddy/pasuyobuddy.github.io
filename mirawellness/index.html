@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.21">
+<link rel="stylesheet" href="style.css?v=1.23">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.21"></script>
-<script src="common.js?v=1.21"></script>
+<script src="config.js?v=1.23"></script>
+<script src="common.js?v=1.23"></script>
 <script>
 (function () {
   "use strict";
@@ -86,6 +86,12 @@
   // ---------- Home: list of therapists ----------
   async function pageHome() {
     const f = S.filters;
+    if (!S.areaInit) {   // remember the customer's city: last choice, else the city of their last booking
+      S.areaInit = true;
+      let saved = null; try { saved = localStorage.getItem("mb_area"); } catch (e) {}
+      if (saved !== null) f.area = saved === "all" ? "" : saved;
+      else if (S.me && S.me.area && MB.AREAS.includes(S.me.area)) f.area = S.me.area;
+    }
     view.innerHTML = `${MB.setupBanner()}
       ${(() => { const ty = S.types.find((x) => x.id === f.type); return ty
         ? `<div class="hero2" style="--hero-img:url(${MB.typeImg(ty.name)})"><div class="txt"><h1>${esc(ty.name)}</h1><div class="line"></div><p>${esc(ty.description || "Trusted therapists come to your home.")}</p></div></div>`
@@ -102,7 +108,7 @@
       <div id="list"><div class="spinner"></div></div>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     $("#type-chips").onclick = (e) => { const b = e.target.closest("[data-type]"); if (!b) return; f.type = b.dataset.type ? Number(b.dataset.type) : null; pageHome(); };
-    $("#f-area").onchange = (e) => { f.area = e.target.value; loadList(); };
+    $("#f-area").onchange = (e) => { f.area = e.target.value; try { localStorage.setItem("mb_area", f.area || "all"); } catch (x) {} loadList(); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; loadList(); };
     $("#f-sort").onchange = (e) => { f.sort = e.target.value; loadList(); };
     await loadList();
@@ -111,7 +117,18 @@
     const el = $("#list"); if (!el) return;
     if (!MB.configured) { el.innerHTML = ""; return; }
     const f = S.filters;
-    const list = await MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort });
+    const [list, counts] = await Promise.all([
+      MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort }),
+      MB.rpc("mb_area_counts", { p_type: f.type, p_gender: f.gender || null }, { quiet: true }).catch(() => null)]);
+    const sel = $("#f-area");
+    if (sel && counts) {   // only cities that have therapists, with how many, e.g. "Pasig (3)"
+      const areas = counts.areas.filter((x) => x.n > 0);
+      if (f.area && !areas.some((x) => x.area === f.area)) areas.push({ area: f.area, n: 0 });
+      areas.sort((x, y) => x.area.localeCompare(y.area));
+      sel.innerHTML = `<option value="">All areas (${counts.total})</option>` +
+        areas.map((x) => `<option value="${esc(x.area)}" ${x.area === f.area ? "selected" : ""}>${esc(x.area)} (${x.n})</option>`).join("");
+    }
+    if ($("#list") !== el) return;
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
     el.innerHTML = list.map((t) => `
       <a class="card t-card" href="#t/${t.id}">
@@ -119,7 +136,7 @@
         <div class="grow">
           <div class="row"><h3 class="grow ellip">${esc(t.display_name)}</h3><span class="price">from ${peso(t.min_price)}</span></div>
           <div class="small">${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> ${Number(t.rating_avg).toFixed(1)} (${t.rating_count})` : `<span class="badge">New</span>`}
-            <span class="muted"> · ${esc(t.area)}${t.experience_years ? ` · ${t.experience_years} yrs exp.` : ""}</span></div>
+            <span class="muted"> · 📍 ${esc(t.area)}${(t.service_areas || []).length ? ` +${t.service_areas.length} ${t.service_areas.length > 1 ? "cities" : "city"}` : ""}${t.experience_years ? ` · ${t.experience_years} yrs exp.` : ""}</span></div>
           <div class="small muted ellip">${esc(t.bio)}</div>
           <div class="tags">${(t.types || []).slice(0, 4).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>
         </div>
@@ -145,6 +162,7 @@
             <h1 style="margin:0">${esc(t.display_name)}</h1>
             <div>${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> <b>${Number(t.rating_avg).toFixed(1)}</b> <span class="muted">(${t.rating_count} reviews)</span>` : `<span class="badge">New therapist</span>`}</div>
             <div class="small muted">${esc(t.area)} · ${t.gender === "male" ? "Male" : t.gender === "female" ? "Female" : "Therapist"}${t.experience_years ? ` · ${t.experience_years} years experience` : ""}</div>
+            <div class="small" id="t-areas" style="color:var(--brand)"></div>
           </div>
         </div>
         ${t.bio ? `<p style="white-space:pre-line">${esc(t.bio)}</p>` : ""}
@@ -178,6 +196,7 @@
       const g = $("#go-book"); g.disabled = false; g.textContent = "📅 Choose date & time";
     };
     $("#go-book").onclick = () => { location.hash = "book"; };
+    MB.rpc("mb_therapist_service_areas", { p_id: t.id }, { quiet: true }).then((l) => { const el = $("#t-areas"); if (el && l && l.length) el.textContent = "🚗 Also goes to: " + l.join(", "); }).catch(() => {});
   }
 
   // ---------- Book: date, time, address ----------
@@ -273,6 +292,7 @@
     try {
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
       const b = online() ? await MB.rpc("mb_create_booking_v2", { ...args, p_payment: S.pay }) : await MB.rpc("mb_create_booking", args);
+      try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
       if (b.status === "awaiting_payment") { S.sel = null; S.slot = null; await startPay(b.id); return; }
       S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: S.sel.price };
       S.sel = null; S.slot = null;
