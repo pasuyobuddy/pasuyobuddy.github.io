@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.20">
+<link rel="stylesheet" href="style.css?v=1.21">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.20"></script>
-<script src="common.js?v=1.20"></script>
+<script src="config.js?v=1.21"></script>
+<script src="common.js?v=1.21"></script>
 <script>
 (function () {
   "use strict";
@@ -538,7 +538,7 @@
       await MB.getSession();
       try {
         const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true })]);
-        S.types = types || []; S.settings = settings || {};
+        S.types = types || []; S.settings = settings || {}; MB.setTypeImages(S.types);
       } catch (e) {}
       MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; S.t = null; } });
       if (MB.session) MB.enablePush(false);
