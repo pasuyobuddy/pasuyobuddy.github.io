@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.21">
+<link rel="stylesheet" href="style.css?v=1.22">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.21"></script>
-<script src="common.js?v=1.21"></script>
+<script src="config.js?v=1.22"></script>
+<script src="common.js?v=1.22"></script>
 <script>
 (function () {
   "use strict";
@@ -447,6 +447,9 @@
           <div class="grow"><label>Years in service</label><select id="t-exp">${expOpts}</select></div></div>
         <div class="hint">How long you have been working as a massage therapist.</div>
         <label>Main area (city)</label><select id="t-area"><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${t.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+        <label>Other cities you also go to <span class="muted">(optional)</span></label>
+        <div class="chips wrapchips" id="t-areas2">${MB.AREAS.map((a) => `<button type="button" class="chip" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div>
+        <div class="hint">Customers in these cities will also see you. Tap to select or unselect.</div>
         <label>About you</label><textarea id="t-bio" placeholder="Your training, specialties, what customers can expect…">${esc(t.bio)}</textarea>
         <label>More photos (optional, up to 6)</label>
         <div class="gallery" id="gal"></div>
@@ -521,9 +524,17 @@
         if (/mb_save_therapist_docs|schema cache|does not exist/i.test(err.message || "")) MB.toast("Profile saved. Document upload is not active yet: admin needs to run the v1.10 database update.", true);
         else { MB.toast(MB.errMsg(err), true); return; }
       }
+      if (S.saveAreas) await S.saveAreas();
       MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
+    const A2 = new Set();
+    const drawAreas = () => $$("#t-areas2 [data-ar]").forEach((x) => { const off = x.dataset.ar === $("#t-area").value; x.classList.toggle("on", A2.has(x.dataset.ar) && !off); x.disabled = off; });
+    $("#t-areas2").onclick = (e) => { const x = e.target.closest("[data-ar]"); if (!x || x.disabled) return; A2.has(x.dataset.ar) ? A2.delete(x.dataset.ar) : A2.add(x.dataset.ar); drawAreas(); };
+    $("#t-area").addEventListener("change", drawAreas);
+    if (S.t) MB.rpc("mb_my_service_areas", {}, { quiet: true }).then((l) => { (l || []).forEach((x) => A2.add(x)); drawAreas(); }).catch(() => {});
+    drawAreas();
+    S.saveAreas = () => MB.rpc("mb_set_service_areas", { p_areas: [...A2].filter((x) => x !== $("#t-area").value) }, { quiet: true }).catch(() => {});
     const tp = $("#t-push"); if (tp) tp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) tp.dataset.t = "On ✅"; });
     $("#t-out").onclick = () => MB.logout();
   }

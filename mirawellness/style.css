@@ -377,3 +377,6 @@ h1, h2 { color: #0F3D26; }
 
 .empty .big svg { display: block; margin: 0 auto 4px; }
 .empty { background: #fff; border: 1px solid #E3ECE6; border-radius: 20px; margin: 14px 0; box-shadow: 0 2px 6px rgba(10,74,42,.05); }
+
+.chips.wrapchips { flex-wrap: wrap; overflow: visible; }
+.chips.wrapchips .chip { padding: 8px 12px; font-size: 14px; }
