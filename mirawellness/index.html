@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.29">
+<link rel="stylesheet" href="style.css?v=1.30">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.29"></script>
-<script src="common.js?v=1.29"></script>
+<script src="config.js?v=1.30"></script>
+<script src="common.js?v=1.30"></script>
 <script>
 (function () {
   "use strict";
@@ -65,10 +65,11 @@
   async function route() {
     const h = location.hash.replace(/^#/, "");
     const [r, arg] = h.split("/");
-    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
+    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc" || r === "camp") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
     window.scrollTo(0, 0);
     try {
       if (r === "svc" && arg) return await pageService(arg);
+      if (r === "camp" && arg) return await pageCampaign(arg);
       if (r === "t" && arg) return await pageTherapist(arg);
       if (r === "book") return await pageBook();
       if (r === "done") return pageDone(arg);
@@ -83,6 +84,54 @@
     }
   }
   window.addEventListener("hashchange", route);
+
+  // ---------- offers: campaigns & therapist promos ----------
+  async function loadOffers() { try { S.offers = await MB.rpc("mb_offers", {}, { quiet: true }); } catch (e) { S.offers = null; } return S.offers; }
+  function offerFor(tid, sid) {   // best automatic discount for a therapist (and service)
+    const o = S.offers; if (!o) return null; let best = null;
+    (o.campaigns || []).forEach((c) => { if ((c.therapists || []).includes(tid) && (!best || Number(c.pct) > best.pct)) best = { pct: Number(c.pct), max: c.max_off ? Number(c.max_off) : 0, label: c.name, camp: true }; });
+    (o.promos || []).forEach((p) => { if (p.therapist_id === tid && !p.new_only && (sid == null || !(p.service_ids || []).length || p.service_ids.map(Number).includes(Number(sid)))
+      && (!best || Number(p.pct) > best.pct)) best = { pct: Number(p.pct), max: 0, label: "Therapist promo", camp: false }; });
+    return best;
+  }
+  const offPrice = (o, price) => o ? Number(price) - Math.min(Math.round(Number(price) * o.pct / 100), o.max || 1e9) : Number(price);
+  const offBadge = (o) => o ? `<span class="badge promo">${o.camp ? "🔥" : "🏷️"} ${o.pct % 1 ? o.pct : Math.round(o.pct)}% OFF</span>` : "";
+  const priceTag = (o, price) => o ? `<s class="muted small">${peso(price)}</s> ${peso(offPrice(o, price))}` : peso(price);
+  const until = (d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
+  async function drawCampBanners() {
+    const el = $("#camp-banners"); if (!el) return;
+    const o = await loadOffers(); if ($("#camp-banners") !== el || !o) return;
+    el.innerHTML = (o.campaigns || []).filter((c) => (c.therapists || []).length).map((c) => `<a class="camp-banner" href="#camp/${c.id}">
+      <div class="grow"><b>🔥 ${esc(c.name)}</b><span>${Math.round(c.pct)}% OFF${c.max_off ? ` (up to ${peso(c.max_off)})` : ""} · until ${until(c.ends_at)}</span>${c.description ? `<span class="d">${esc(c.description)}</span>` : ""}</div>
+      <span class="go">See therapists →</span></a>`).join("");
+  }
+  function tCard(t) {
+    const o = offerFor(t.id);
+    return `
+      <a class="card t-card" href="#t/${t.id}">
+        <img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" loading="lazy" onerror="this.src=MB.PLACEHOLDER">
+        <div class="grow">
+          <div class="row"><h3 class="grow ellip">${esc(t.display_name)}</h3><span class="price">from ${priceTag(o, t.min_price)}</span></div>
+          ${o ? `<div>${offBadge(o)} <span class="small" style="color:var(--danger);font-weight:700">${esc(o.label)}</span></div>` : ""}
+          <div class="small">${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> ${Number(t.rating_avg).toFixed(1)} (${t.rating_count})` : `<span class="badge">New</span>`}
+            <span class="muted"> · 📍 ${esc(t.area)}${(t.service_areas || []).length ? ` +${t.service_areas.length} ${t.service_areas.length > 1 ? "cities" : "city"}` : ""}${t.experience_years ? ` · ${t.experience_years} yrs exp.` : ""}</span></div>
+          <div class="small muted ellip">${esc(t.bio)}</div>
+          <div class="tags">${(t.types || []).slice(0, 4).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+        </div>
+      </a>`;
+  }
+  async function pageCampaign(id) {
+    view.innerHTML = `<div class="spinner"></div>`;
+    const o = await loadOffers(); const c = o && (o.campaigns || []).find((x) => String(x.id) === String(id));
+    if (!c) { view.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>This promo has ended.</p><a class="btn" href="#">Back</a></div>`; return; }
+    const all = await MB.rpc("mb_list_therapists", { p_type: null, p_gender: null, p_area: null, p_sort: "rating" });
+    const list = all.filter((t) => (c.therapists || []).includes(t.id));
+    view.innerHTML = `<p><a href="#">‹ Back</a></p>
+      <div class="camp-hero"><div class="big">${Math.round(c.pct)}% OFF</div><h1>🔥 ${esc(c.name)}</h1><p>${esc(c.description || "Book these therapists and save!")}</p>
+        <div class="small">Until ${until(c.ends_at)}${c.max_off ? ` · up to ${peso(c.max_off)} off` : ""} · discount applied automatically</div></div>
+      <div class="sec-head"><h2>Therapists in this promo</h2></div>
+      <div id="list">${list.length ? list.map(tCard).join("") : `<div class="empty">No therapists yet.</div>`}</div>`;
+  }
 
   // ---------- Home: massage services ----------
   const tName = (n) => esc(/massage/i.test(n) ? n : n + " Massage");
@@ -103,6 +152,7 @@
         <h1>${ty ? tName(ty.name) : "Relax · Refresh · Rejuvenate"}</h1>
         <p>${ty ? esc(ty.description || "Trusted therapists come to your home.") : "Your wellness, our priority. Trusted therapists come to your home."}</p>
         <button class="btn hero-btn" id="hero-book">Book Now →</button></div></div>
+      <div id="camp-banners"></div>
       <div class="tbtns" id="type-chips">
         ${tb("", "All", MB.typeIcon("*all"))}
         ${shown.map((t) => tb(t.id, t.name, MB.typeIcon(t.name))).join("")}
@@ -125,6 +175,7 @@
     $("#hero-book").onclick = () => { if (ty) location.hash = "svc/" + ty.id; else $("#svc-head").scrollIntoView({ behavior: "smooth", block: "start" }); };
     const va = $("#svc-all"); if (va) va.onclick = (e) => { e.preventDefault(); pickType(""); };
     $("#svc-grid").onclick = (e) => { const x = e.target.closest("[data-st]"); if (x) location.hash = "svc/" + x.dataset.st; };
+    drawCampBanners();
     await loadServices();
   }
   async function loadServices() {
@@ -198,17 +249,9 @@
     const list = await MB.rpc("mb_list_therapists", { p_type: ty.id, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort });
     if ($("#list") !== el) return;
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No ${esc(ty.name)} therapists in ${esc(f.area)} for this choice.<br>Try another city or "Any Gender".</p></div>`; return; }
-    el.innerHTML = list.map((t) => `
-      <a class="card t-card" href="#t/${t.id}">
-        <img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" loading="lazy" onerror="this.src=MB.PLACEHOLDER">
-        <div class="grow">
-          <div class="row"><h3 class="grow ellip">${esc(t.display_name)}</h3><span class="price">from ${peso(t.min_price)}</span></div>
-          <div class="small">${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> ${Number(t.rating_avg).toFixed(1)} (${t.rating_count})` : `<span class="badge">New</span>`}
-            <span class="muted"> · 📍 ${esc(t.area)}${(t.service_areas || []).length ? ` +${t.service_areas.length} ${t.service_areas.length > 1 ? "cities" : "city"}` : ""}${t.experience_years ? ` · ${t.experience_years} yrs exp.` : ""}</span></div>
-          <div class="small muted ellip">${esc(t.bio)}</div>
-          <div class="tags">${(t.types || []).slice(0, 4).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>
-        </div>
-      </a>`).join("");
+    if (!S.offers) await loadOffers();
+    const has = (t) => !!offerFor(t.id, null);
+    el.innerHTML = [...list.filter(has), ...list.filter((t) => !has(t))].map(tCard).join("");
   }
 
   // ---------- Therapist profile ----------
@@ -217,6 +260,8 @@
     const t = await MB.rpc("mb_get_therapist", { p_id: id });
     if (!t) { view.innerHTML = `<div class="empty"><p>This therapist is not available.</p><a class="btn" href="#">Back</a></div>`; return; }
     S.therapist = t;
+    if (!S.offers) await loadOffers();
+    const tOff = offerFor(t.id, null);
     if (!S.sel || S.sel.therapist_id !== t.id) S.sel = null;
     const byType = {};
     t.services.forEach((s) => { (byType[s.type_name] = byType[s.type_name] || { desc: s.type_description, list: [] }).list.push(s); });
@@ -236,12 +281,13 @@
         ${t.bio ? `<p style="white-space:pre-line">${esc(t.bio)}</p>` : ""}
         ${t.photos && t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       </div>
+      ${tOff ? `<div class="promo-strip">${offBadge(tOff)} <b>${esc(tOff.label)}</b><span>Discount applied automatically when you book.</span></div>` : ""}
       <div class="svc-banner"><span class="lotus">${MB.LOTUS}</span><div><b>Choose Your Massage Service</b><span>Feel the difference</span></div></div>
       <div id="svcs">${Object.keys(byType).map((name) => { const L = byType[name].list.sort((a, b) => a.duration_min - b.duration_min); return `
         <div class="card svc-card"><div class="head"><div class="txt"><h3>${esc(name)}</h3><div class="small muted">${esc(byType[name].desc)}</div>
           <div class="small" style="margin-top:8px">${MB.icons.clock.replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}${L.map((x) => x.duration_min).join(" / ")} min</div></div>
           <div class="ph" style="--img:url(${MB.typeImg(name)})"></div></div>
-          <div class="dur-chips">${L.map((s) => `<button class="svc dur ${S.sel && S.sel.id === s.id ? "on" : ""}" data-s="${s.id}"><span class="m">${s.duration_min} min</span><span class="p">${peso(s.price)}</span></button>`).join("")}</div>
+          <div class="dur-chips">${L.map((s) => `<button class="svc dur ${S.sel && S.sel.id === s.id ? "on" : ""}" data-s="${s.id}"><span class="m">${s.duration_min} min</span><span class="p">${priceTag(offerFor(t.id, s.id), s.price)}</span></button>`).join("")}</div>
         </div>`; }).join("") || `<div class="empty">No services yet.</div>`}</div>
       <div class="card"><h3>Usual working hours</h3>
         ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<div class="row small"><span style="width:44px" class="muted">${MB.DAYS[d]}</span><span>${days[d] ? days[d].join(", ") : '<span class="muted">Day off</span>'}</span></div>`).join("")}
@@ -252,7 +298,7 @@
         : `<p class="muted">No reviews yet.</p>`}
       <div style="height:130px"></div>
       <div style="position:fixed;left:0;right:0;bottom:70px;padding:0 16px;z-index:15"><div style="max-width:528px;margin:0 auto" class="book-bar">
-        <div class="sel-summary ${S.sel ? "" : "hide"}" id="sel-sum"><span class="ck">✓</span><div><div class="small muted">Selected service</div><b id="sel-name">${S.sel ? `${esc(S.sel.type_name)} · ${S.sel.duration_min} min` : ""}</b></div><span class="amt" id="sel-amt">${S.sel ? peso(S.sel.price) : ""}</span></div>
+        <div class="sel-summary ${S.sel ? "" : "hide"}" id="sel-sum"><span class="ck">✓</span><div><div class="small muted">Selected service</div><b id="sel-name">${S.sel ? `${esc(S.sel.type_name)} · ${S.sel.duration_min} min` : ""}</b></div><span class="amt" id="sel-amt">${S.sel ? peso(offPrice(offerFor(t.id, S.sel.id), S.sel.price)) : ""}</span></div>
         <button class="btn block" id="go-book" ${S.sel ? "" : "disabled"}>${S.sel ? "📅 Choose date & time" : "Select a massage above"}</button>
       </div></div>`;
     $("#svcs").onclick = (e) => {
@@ -260,7 +306,7 @@
       const s = t.services.find((x) => String(x.id) === b.dataset.s);
       S.sel = Object.assign({ therapist_id: t.id }, s); S.slot = null;
       $$(".svc").forEach((x) => x.classList.toggle("on", x === b));
-      $("#sel-sum").classList.remove("hide"); $("#sel-name").textContent = `${s.type_name} · ${s.duration_min} min`; $("#sel-amt").textContent = peso(s.price);
+      $("#sel-sum").classList.remove("hide"); $("#sel-name").textContent = `${s.type_name} · ${s.duration_min} min`; $("#sel-amt").textContent = peso(offPrice(offerFor(t.id, s.id), s.price));
       const g = $("#go-book"); g.disabled = false; g.textContent = "📅 Choose date & time";
     };
     $("#go-book").onclick = () => { location.hash = "book"; };
@@ -307,12 +353,13 @@
         <label for="b-notes">Notes for the therapist (optional)</label>
         <textarea id="b-notes" placeholder="e.g. gate code, pressure preference, pain areas"></textarea>
       </div>
+      <div class="card code-box"><label for="b-code">🎟️ Voucher or promo code</label>
+        <div class="row"><input id="b-code" class="grow" placeholder="e.g. WELCOME100" value="${esc(S.code || "")}" autocapitalize="characters"><button class="btn sm" id="b-code-go" type="button">Apply</button></div>
+        <div class="small" id="b-code-msg"></div></div>
       ${online() ? `<h2>4. How will you pay?</h2>
       <div class="card" id="paybox">
         <button class="svc ${S.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash${S.settings.online_payments === "test" ? ' <span class="badge warn">TEST</span>' : ""}<div class="small muted" style="font-weight:400">Pay now. Full refund if the therapist can't come.</div></span></button>
-        <button class="svc ${S.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400">${depositFor(s.price) > 0
-          ? `Pay a ${peso(depositFor(s.price))} deposit by GCash now, then ${peso(s.price - depositFor(s.price))} cash after the massage.`
-          : "Pay your therapist after the massage."}</div></span></button>
+        <button class="svc ${S.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400" id="cash-desc"></div></span></button>
       </div>` : ""}
       <div class="card" id="summary"></div>
       <button class="btn block gold" id="confirm"></button>
@@ -321,6 +368,10 @@
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
     $("#confirm").onclick = (e) => MB.busy(e.target, confirmBooking);
+    $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
+    $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
+    if (S.quoteFor !== S.sel.id) S.quote = null;
+    getQuote(!!S.code);
     drawSummary(); drawAddrPick();
     const on = $("#dates .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
     await loadSlots();
@@ -353,21 +404,39 @@
   }
   function drawSummary() {
     const el = $("#summary"); if (!el) return;
-    const dep = S.pay === "cash" ? depositFor(S.sel.price) : 0;
+    const q = S.quote, fin = q ? Number(q.price) : S.sel.price;
+    const dep = S.pay === "cash" ? depositFor(fin) : 0;
+    const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash now, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Pay your therapist after the massage.";
+    const off = (n, lbl) => Number(n) > 0 ? `<div class="row small" style="color:var(--danger)"><span class="grow">${lbl}</span><span>−${peso(n)}</span></div>` : "";
     el.innerHTML = `<h3>Summary</h3>
       <div class="row small"><span class="grow muted">Massage</span><span>${esc(S.sel.type_name)}, ${S.sel.duration_min} min</span></div>
       <div class="row small"><span class="grow muted">Therapist</span><span>${esc(S.therapist.display_name)}</span></div>
       <div class="row small"><span class="grow muted">When</span><span>${S.slot ? MB.fmtWhen(S.slot) : '<span class="muted">Choose a time</span>'}</span></div>
       <div class="row small"><span class="grow muted">Payment</span><span>${S.pay === "gcash" ? "💙 GCash (pay now)" : dep > 0 ? "💵 Cash + GCash deposit" : "💵 Cash after massage"}</span></div>
       ${S.pay === "cash" && dep > 0 ? `<div class="row small"><span class="grow muted">Deposit now (GCash)</span><span>${peso(dep)}</span></div>
-      <div class="row small"><span class="grow muted">Cash after the massage</span><span>${peso(S.sel.price - dep)}</span></div>` : ""}
+      <div class="row small"><span class="grow muted">Cash after the massage</span><span>${peso(fin - dep)}</span></div>` : ""}
       <div class="sep"></div>
-      <div class="row"><b class="grow">Total</b><b class="price">${peso(S.sel.price)}</b></div>`;
-    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = S.pay === "gcash" ? `💙 Pay ${peso(S.sel.price)} with GCash` : dep > 0 ? `💙 Pay ${peso(dep)} deposit with GCash` : "Confirm booking";
+      ${q && Number(q.discount) > 0 ? `<div class="row small"><span class="grow muted">Price</span><span>${peso(q.list_price)}</span></div>
+        ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
+      <div class="row"><b class="grow">Total</b><b class="price">${peso(fin)}</b></div>
+      ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:4px">🎉 You save ${peso(q.discount)}</div>` : ""}`;
+    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = S.pay === "gcash" ? `💙 Pay ${peso(fin)} with GCash` : dep > 0 ? `💙 Pay ${peso(dep)} deposit with GCash` : "Confirm booking";
     const n = $("#pay-note"); if (n) n.innerHTML = S.pay === "gcash"
       ? `You'll be taken to GCash (via PayMongo) to pay. Your therapist is told once it's paid. <a href="refund.html">Refund rules</a>`
       : dep > 0 ? `The deposit holds your booking and protects our therapists from fake bookings. It's refunded if the therapist can't come. <a href="refund.html">Refund rules</a>`
       : "No payment now. Pay cash to your therapist after the massage.";
+  }
+  async function getQuote(showMsg) {
+    const sel = S.sel; if (!sel) return;
+    const q = await MB.rpc("mb_quote", { p_service: sel.id, p_code: S.code || "" }, { quiet: true }).catch(() => null);
+    if (S.sel !== sel) return;
+    S.quote = q; S.quoteFor = sel.id;
+    const m = $("#b-code-msg");
+    if (m && showMsg && S.code) {
+      if (q && q.code_ok) m.innerHTML = `<span style="color:var(--ok);font-weight:700">✅ Code applied: −${peso(Number(q.voucher_off) + (q.promo_id ? Number(q.promo_off) : 0))}</span>`;
+      else { m.innerHTML = `<span style="color:var(--danger)">${esc(q ? q.code_error || "This code doesn't apply." : "Couldn't check the code. Try again.")}</span>`; S.code = ""; }
+    } else if (m) m.innerHTML = "";
+    drawSummary();
   }
   async function confirmBooking() {
     if (!S.slot) return MB.toast("Please choose a time.", true);
@@ -386,11 +455,12 @@
     }
     try {
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
-      const b = online() ? await MB.rpc("mb_create_booking_v2", { ...args, p_payment: S.pay }) : await MB.rpc("mb_create_booking", args);
+      const b = await MB.rpc("mb_create_booking_v3", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "" });
+      S.code = ""; S.quote = null;
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
       const fv = $("#b-fav"); if (fv && fv.checked) await MB.rpc("mb_save_place", { p_label: $("#b-fav-l").value, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
       if (b.status === "awaiting_payment") { S.sel = null; S.slot = null; await startPay(b.id); return; }
-      S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: S.sel.price };
+      S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: Number(b.price) };
       S.sel = null; S.slot = null;
       location.hash = "done/" + b.id;
       refreshMe();
@@ -674,6 +744,7 @@
         const [types, settings] = await Promise.all([MB.rpc("mb_massage_types", {}, { quiet: true }), MB.rpc("mb_public_settings", {}, { quiet: true }), MB.loadCities()]);
         S.types = types || []; S.settings = settings || S.settings; MB.setTypeImages(S.types);
       } catch (e) {}
+      loadOffers();
       await refreshMe();
       MB.enablePush(false);
       MB.onResume(() => { refreshMe(); if (/^#(bookings)?$/.test(location.hash) || location.hash === "") route(); });
