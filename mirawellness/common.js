@@ -25,6 +25,7 @@
   MB.typeImg = (name) => {
     const n = String(name || "").toLowerCase();
     if (n.includes("swed")) return "img/swedish.jpg";
+    if (n.includes("stone")) return "img/hero.jpg";
     if (n.includes("thai")) return "img/thai.jpg";
     if (n.includes("shiatsu") || n.includes("deep")) return "img/shiatsu.jpg";
     if (n.includes("foot") || n.includes("reflex")) return "img/foot.jpg";
