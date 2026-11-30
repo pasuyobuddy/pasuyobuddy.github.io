@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.23">
+<link rel="stylesheet" href="style.css?v=1.24">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.23"></script>
-<script src="common.js?v=1.23"></script>
+<script src="config.js?v=1.24"></script>
+<script src="common.js?v=1.24"></script>
 <script>
 (function () {
   "use strict";
@@ -92,22 +92,43 @@
       if (saved !== null) f.area = saved === "all" ? "" : saved;
       else if (S.me && S.me.area && MB.AREAS.includes(S.me.area)) f.area = S.me.area;
     }
+    const ty = S.types.find((x) => x.id === f.type);
+    const shown = S.types.slice(0, 3), extra = S.types.length > 3 && !shown.some((x) => x.id === f.type) && f.type != null ? S.types.find((x) => x.id === f.type) : null;
+    const tb = (id, label, icon) => `<button class="tbtn ${String(f.type ?? "") === String(id) ? "on" : ""}" data-type="${id}"><span class="ic">${icon}</span><span class="lb">${esc(label)}</span></button>`;
     view.innerHTML = `${MB.setupBanner()}
-      ${(() => { const ty = S.types.find((x) => x.id === f.type); return ty
-        ? `<div class="hero2" style="--hero-img:url(${MB.typeImg(ty.name)})"><div class="txt"><h1>${esc(ty.name)}</h1><div class="line"></div><p>${esc(ty.description || "Trusted therapists come to your home.")}</p></div></div>`
-        : `<div class="hero2"><div class="txt"><h1>Relax · Refresh · Rejuvenate</h1><div class="line"></div><p>Your wellness, our priority. Trusted therapists come to your home.</p></div></div>`; })()}
-      <div class="chips" id="type-chips">
-        <button class="chip ${f.type == null ? "on" : ""}" data-type="">All</button>
-        ${S.types.map((t) => `<button class="chip ${f.type === t.id ? "on" : ""}" data-type="${t.id}">${esc(t.name)}</button>`).join("")}
+      <div class="hero2 hero3" style="--hero-img:url(${ty ? MB.typeImg(ty.name) : "img/hero.jpg"})"><div class="txt">
+        <h1>${ty ? esc(/massage/i.test(ty.name) ? ty.name : ty.name + " Massage") : "Relax · Refresh · Rejuvenate"}</h1>
+        <p>${ty ? esc(ty.description || "Trusted therapists come to your home.") : "Your wellness, our priority. Trusted therapists come to your home."}</p>
+        <button class="btn hero-btn" id="hero-book">Book Now →</button></div></div>
+      <div class="tbtns" id="type-chips">
+        ${tb("", "All", MB.typeIcon("*all"))}
+        ${shown.map((t) => tb(t.id, t.name, MB.typeIcon(t.name))).join("")}
+        ${extra ? tb(extra.id, extra.name, MB.typeIcon(extra.name)) : ""}
+        ${S.types.length > 3 ? `<button class="tbtn" id="t-more"><span class="ic">${MB.typeIcon("*more")}</span><span class="lb">More</span></button>` : ""}
       </div>
-      <div class="row" style="margin-top:6px;gap:6px">
-        <select id="f-area" class="grow filt" aria-label="Area"><option value="">All areas</option>${MB.AREAS.map((a) => `<option ${f.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
-        <select id="f-gender" class="grow filt" aria-label="Therapist gender"><option value="">Any gender</option><option value="female" ${f.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${f.gender === "male" ? "selected" : ""}>Male</option></select>
-        <select id="f-sort" class="grow filt" aria-label="Sort"><option value="rating">Top rated</option><option value="price" ${f.sort === "price" ? "selected" : ""}>Lowest price</option></select>
+      <div class="pills">
+        <select id="f-area" class="pill-sel" aria-label="Area"><option value="">All areas</option>${MB.AREAS.map((a) => `<option ${f.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+        <select id="f-gender" class="pill-sel" aria-label="Therapist gender"><option value="">Any Gender</option><option value="female" ${f.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${f.gender === "male" ? "selected" : ""}>Male</option></select>
+        <select id="f-sort" class="pill-sel" aria-label="Sort"><option value="rating">Top Rated</option><option value="price" ${f.sort === "price" ? "selected" : ""}>Lowest Price</option></select>
       </div>
+      <div class="sec-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
+      <div class="svc-grid" id="svc-grid"><div class="spinner"></div></div>
+      <div class="feel"><span class="lf">${MB.typeIcon("*all")}</span><div><b>Relax. Rejuvenate. Feel Better.</b><br><span>Your wellness is our priority.</span></div></div>
+      <div class="sec-head" id="ther-head"><h2>${ty ? esc(ty.name) + " Therapists" : "Our Therapists"}</h2></div>
       <div id="list"><div class="spinner"></div></div>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
-    $("#type-chips").onclick = (e) => { const b = e.target.closest("[data-type]"); if (!b) return; f.type = b.dataset.type ? Number(b.dataset.type) : null; pageHome(); };
+    const pickType = (id) => { f.type = id === "" || id == null ? null : Number(id); pageHome(); };
+    $("#type-chips").onclick = (e) => {
+      if (e.target.closest("#t-more")) {
+        const body = MB.modal("All massage types", `<div class="tbtns wrap">${tb("", "All", MB.typeIcon("*all"))}${S.types.map((t) => tb(t.id, t.name, MB.typeIcon(t.name))).join("")}</div>`);
+        body.onclick = (ev) => { const b = ev.target.closest("[data-type]"); if (b) { MB.closeModal(); pickType(b.dataset.type); } };
+        return;
+      }
+      const b = e.target.closest("[data-type]"); if (b) pickType(b.dataset.type);
+    };
+    $("#hero-book").onclick = () => $("#ther-head").scrollIntoView({ behavior: "smooth", block: "start" });
+    const va = $("#svc-all"); if (va) va.onclick = (e) => { e.preventDefault(); pickType(""); };
+    $("#svc-grid").onclick = (e) => { const b = e.target.closest("[data-st]"); if (!b) return; f.type = Number(b.dataset.st); pageHome().then(() => { const h = $("#ther-head"); if (h) h.scrollIntoView({ block: "start" }); }); };
     $("#f-area").onchange = (e) => { f.area = e.target.value; try { localStorage.setItem("mb_area", f.area || "all"); } catch (x) {} loadList(); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; loadList(); };
     $("#f-sort").onchange = (e) => { f.sort = e.target.value; loadList(); };
@@ -120,6 +141,16 @@
     const [list, counts] = await Promise.all([
       MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort }),
       MB.rpc("mb_area_counts", { p_type: f.type, p_gender: f.gender || null }, { quiet: true }).catch(() => null)]);
+    const grid = $("#svc-grid");
+    if (grid) MB.rpc("mb_type_summary", { p_area: f.area || null }, { quiet: true }).then((ts) => {
+      const items = (ts || []).filter((x) => f.type == null || x.id === f.type);
+      grid.innerHTML = items.length ? items.map((x) => `<div class="svc-tile">
+          <div class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})">${x.rating ? `<span class="rt">★ ${Number(x.rating).toFixed(1)}</span>` : ""}</div>
+          <b>${esc(/massage/i.test(x.name) ? x.name : x.name + " Massage")}</b>
+          <div class="small">${MB.icons.clock.replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px"')} ${x.min_duration} min | <b>from ${peso(x.min_price)}</b></div>
+          <button class="btn sm ghost block" data-st="${x.id}">Book Now</button></div>`).join("")
+        : `<p class="muted small" style="grid-column:1/-1;margin:4px 2px">No services in this area yet.</p>`;
+    }).catch(() => { grid.innerHTML = ""; });
     const sel = $("#f-area");
     if (sel && counts) {   // only cities that have therapists, with how many, e.g. "Pasig (3)"
       const areas = counts.areas.filter((x) => x.n > 0);
@@ -376,9 +407,10 @@
 
   // ---------- My bookings ----------
   let bookTab = "up";
+  const takeCare = () => `<div class="take-care"><span class="lt">${MB.LOTUS_GREEN}</span><div class="tc1">Take care of yourself</div><div class="small">We're here for your wellness journey.</div></div>`;
   async function pageBookings() {
     if (!MB.session) { view.innerHTML = `<div class="card" id="auth"></div>`; MB.renderAuth($("#auth"), { title: "Log in to see your bookings", onDone: async () => { await refreshMe(); route(); } }); return; }
-    view.innerHTML = `<h1>My bookings</h1>
+    view.innerHTML = `<h1 class="ttl">${MB.icons.cal.replace("<svg", '<svg width="28" height="28"')} My Bookings</h1>
       <div class="tabs"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
       <div id="blist"><div class="spinner"></div></div>`;
     $(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
@@ -388,15 +420,15 @@
     const past = all.filter((b) => !up.includes(b));
     const list = bookTab === "up" ? up : past;
     const el = $("#blist");
-    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; return; }
+    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
     el.innerHTML = list.map((b) => `
       <div class="card" data-id="${b.id}">
-        <div class="row"><img class="avatar sm" src="${esc((b.therapist && b.therapist.photo_url) || MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
+        <div class="row"><img class="bk-thumb" src="${esc(MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow"><b>${esc(b.type_name)} · ${b.duration_min} min</b><div class="small muted">${esc(b.therapist ? b.therapist.name : "")}</div></div>
           ${MB.badge(b.status)}</div>
         <div class="sep"></div>
-        <div class="small">📅 ${MB.fmtWhen(b.start_at)}</div>
-        <div class="small">📍 ${esc(b.address)}</div>
+        <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
+        <div class="bk-row"><span class="i">📍</span>${esc(b.address)}</div>
         <div class="small">${b.payment_method === "gcash"
           ? `💙 ${peso(b.price)} GCash · ${b.payment_status === "paid" ? "paid ✅" : b.payment_status === "refunded" ? "refunded" : b.status === "awaiting_payment" ? `<b>not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : "not paid"}`
           : Number(b.deposit_amount) > 0
@@ -410,9 +442,9 @@
           ${b.status === "awaiting_payment" ? `<button class="btn sm gold" data-a="pay">💙 Pay now</button>` : ""}
           ${["awaiting_payment", "pending", "confirmed"].includes(b.status) || (b.status === "on_the_way" && b.paid_at) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}
           ${b.status === "completed" && !b.reviewed ? `<button class="btn sm gold" data-a="rate">⭐ Rate</button>` : ""}
-          ${!MB.ACTIVE.includes(b.status) && b.therapist ? `<a class="btn sm ghost" href="#t/${b.therapist.id}">Book again</a>` : ""}
+          ${!MB.ACTIVE.includes(b.status) && b.therapist ? `<a class="btn sm ghost again" href="#t/${b.therapist.id}">${MB.icons.cal.replace("<svg", '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px"')}Book Again</a>` : ""}
         </div>
-      </div>`).join("");
+      </div>`).join("") + takeCare();
     el.onclick = async (e) => {
       const cb = e.target.closest("[data-chat]"); if (cb) return MB.openChat(Number(cb.dataset.chat), () => pageBookings());
       const a = e.target.dataset.a; if (!a) return;
