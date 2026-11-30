@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.22">
+<link rel="stylesheet" href="style.css?v=1.23">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.22"></script>
-<script src="common.js?v=1.22"></script>
+<script src="config.js?v=1.23"></script>
+<script src="common.js?v=1.23"></script>
 <script>
 (function () {
   "use strict";
@@ -117,7 +117,18 @@
     const el = $("#list"); if (!el) return;
     if (!MB.configured) { el.innerHTML = ""; return; }
     const f = S.filters;
-    const list = await MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort });
+    const [list, counts] = await Promise.all([
+      MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort }),
+      MB.rpc("mb_area_counts", { p_type: f.type, p_gender: f.gender || null }, { quiet: true }).catch(() => null)]);
+    const sel = $("#f-area");
+    if (sel && counts) {   // only cities that have therapists, with how many, e.g. "Pasig (3)"
+      const areas = counts.areas.filter((x) => x.n > 0);
+      if (f.area && !areas.some((x) => x.area === f.area)) areas.push({ area: f.area, n: 0 });
+      areas.sort((x, y) => x.area.localeCompare(y.area));
+      sel.innerHTML = `<option value="">All areas (${counts.total})</option>` +
+        areas.map((x) => `<option value="${esc(x.area)}" ${x.area === f.area ? "selected" : ""}>${esc(x.area)} (${x.n})</option>`).join("");
+    }
+    if ($("#list") !== el) return;
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
     el.innerHTML = list.map((t) => `
       <a class="card t-card" href="#t/${t.id}">
