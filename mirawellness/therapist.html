@@ -455,9 +455,9 @@
         <div class="gallery" id="gal"></div>
         <button class="btn sm light" id="g-add" type="button" style="margin-top:8px">+ Add photo</button><input type="file" accept="image/*" id="f-gal" class="hide">
       </div>
-      <div class="card">
-        <h3>Documents (only admin can see these)</h3>
-        <p class="small muted" style="margin:4px 0 0">We check every therapist to keep customers safe. Clear photos only.</p>
+      <details class="card docs-fold" ${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? "" : "open"}>
+        <summary><h3>📄 Documents <span class="small muted" style="font-weight:600">${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? "✅ all required uploaded" : "⚠️ some missing"}</span></h3><span class="fold-ic">⌄</span></summary>
+        <p class="small muted" style="margin:4px 0 0">Only admin can see these. We check every therapist to keep customers safe. Clear photos only.</p>
         <label>1. Valid government ID (required)</label>
         ${docBox("id", t.has_id_doc, "ID uploaded", "🪪", "Tap to upload a photo of your ID")}
         <label>2. NBI Clearance (required)</label>
@@ -470,7 +470,7 @@
         ${docBox("barangay", t.has_barangay_doc, "Barangay Clearance uploaded", "🏠", "Tap to upload")}
         <label>6. Massage certificate / TESDA (optional)</label>
         ${docBox("cert", t.has_cert_doc, "Certificate uploaded", "📜", "Tap to upload")}
-      </div>
+      </details>
       <div class="card">
         <label class="row" style="margin:0;align-items:flex-start;gap:12px;font-weight:600;cursor:pointer">
           <input type="checkbox" id="t-terms" style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--brand)" ${t.terms_accepted ? "checked disabled" : ""}>
