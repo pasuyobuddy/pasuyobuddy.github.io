@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.29">
+<link rel="stylesheet" href="style.css?v=1.30">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -26,14 +26,14 @@
 <main class="wrap">
   <div class="tabs hide" id="tabs">
     <button data-r="dash">Dashboard</button><button data-r="therapists">Therapists</button><button data-r="bookings">Bookings</button>
-    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
+    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
   </div>
   <div id="view"><div class="spinner"></div></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.29"></script>
-<script src="common.js?v=1.29"></script>
+<script src="config.js?v=1.30"></script>
+<script src="common.js?v=1.30"></script>
 <script>
 (function () {
   "use strict";
@@ -70,7 +70,8 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.r === r));
     view.innerHTML = `<div class="spinner"></div>`;
     try {
-      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, reviews: pReviews, settings: pSettings }[r] || pDash)();
+      view.onclick = null;
+      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, reviews: pReviews, settings: pSettings }[r] || pDash)();
     } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p></div>`; }
   }
   window.addEventListener("hashchange", route);
@@ -459,6 +460,94 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     $("#nt-add").onclick = (e) => MB.busy(e.target, async () => {
       await MB.rpc("mb_admin_save_type", { p_id: null, p_name: $("#nt-name").value, p_description: $("#nt-desc").value, p_active: true }); MB.toast("Added ✅"); route();
     });
+  }
+
+  // ---------- Promos: vouchers, campaigns, therapist promos ----------
+  const dIn = (x) => x ? new Date(new Date(x).getTime() + 8 * 3600e3).toISOString().slice(0, 10) : "";
+  const dOut = (v, end) => v ? v + (end ? "T23:59:59+08:00" : "T00:00:00+08:00") : null;
+  async function pPromos() {
+    let d;
+    try { d = await MB.rpc("mb_admin_promos", {}, { quiet: true }); }
+    catch (e) { view.innerHTML = `<h1>Promos</h1><div class="banner">Run SQL v1.21 in Supabase first.</div>`; return; }
+    const now = new Date(), st = (a, b, on) => !on ? '<span class="badge">OFF</span>' : a && new Date(a) > now ? '<span class="badge pending">Soon</span>' : b && new Date(b) <= now ? '<span class="badge">Ended</span>' : '<span class="badge ok">LIVE</span>';
+    view.innerHTML = `<h1>Promos</h1>
+      <p class="small muted">🎟️ <b>Vouchers</b>: codes Mira Wellness pays for. 🔥 <b>Campaigns</b>: sales therapists can join; they get featured. 🏷️ <b>Therapist promos</b>: discounts therapists pay themselves.</p>
+      <div class="grid2">
+      <div><div class="row"><h2 class="grow">🔥 Campaigns</h2><button class="btn sm" id="cp-new">+ New campaign</button></div>
+        ${d.campaigns.map((c) => `<div class="card" data-cp="${c.id}"><div class="row"><b class="grow">${esc(c.name)}</b>${st(c.starts_at, c.ends_at, c.active)}</div>
+          <div class="small muted">${Math.round(c.pct)}% off${c.max_off ? ` (max ${peso(c.max_off)})` : ""} · therapist pays ${Math.round(c.therapist_share)}% of it · ${MB.fmtDate(c.starts_at)} – ${MB.fmtDate(c.ends_at)}</div>
+          <div class="small">👥 ${c.members} therapists joined · 📅 ${c.bookings} bookings · 💰 ${peso(c.sales)} completed sales</div>
+          <button class="btn sm light" data-cpe style="margin-top:6px">Edit</button></div>`).join("") || `<div class="card small muted">No campaigns yet. Ideas: 12.12 Sale, Payday Promo (15th/30th), Valentine's, Mother's Day, Weekday Relax.</div>`}
+      </div>
+      <div><div class="row"><h2 class="grow">🎟️ Vouchers</h2><button class="btn sm" id="vc-new">+ New voucher</button></div>
+        ${d.vouchers.map((v) => `<div class="card" data-vc="${v.id}"><div class="row"><b class="grow" style="font-family:monospace;font-size:16px">${esc(v.code)}</b>${st(v.starts_at, v.ends_at, v.active)}</div>
+          <div class="small muted">${esc(v.title)} · ${v.kind === "pct" ? Math.round(v.value) + "% off" + (v.max_off ? ` (max ${peso(v.max_off)})` : "") : peso(v.value) + " off"}${Number(v.min_price) ? ` · min ${peso(v.min_price)}` : ""}${v.new_only ? " · new customers" : ""}</div>
+          <div class="small">Used ${v.used}${v.max_uses ? " / " + v.max_uses : ""} · ${v.per_user}× per customer · given ${peso(v.given)}${v.ends_at ? ` · until ${MB.fmtDate(v.ends_at)}` : ""}</div>
+          <button class="btn sm light" data-vce style="margin-top:6px">Edit</button></div>`).join("") || `<div class="card small muted">No vouchers yet. Example: WELCOME100 (₱100 off, new customers only).</div>`}
+      </div></div>
+      <h2>🏷️ Therapist promos</h2>
+      <div class="card"><div class="row"><span class="grow">Max discount a therapist can give</span><input id="pm-max" type="number" style="width:90px" value="${d.promo_max_pct}"><span>%</span><button class="btn sm light" id="pm-save">Save</button></div>
+        <div class="hint">Stops price wars. Mira Wellness's commission is always on the price after their discount.</div></div>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Therapist</th><th>Promo</th><th>Bookings</th><th></th></tr></thead><tbody>
+        ${d.promos.map((p) => `<tr data-pp="${p.id}"><td>${esc(p.therapist)}</td><td>${Math.round(p.pct)}% ${p.code ? `code <b>${esc(p.code)}</b>` : "auto"}${p.ends_at ? `<div class="small muted">until ${MB.fmtDate(p.ends_at)}</div>` : ""}</td><td>${p.bookings}</td>
+          <td>${p.active ? `<button class="btn sm danger" data-pps>Stop</button>` : '<span class="badge">OFF</span>'}</td></tr>`).join("") || `<tr><td colspan="4" class="muted center">No therapist promos yet.</td></tr>`}
+      </tbody></table></div>`;
+    $("#pm-save").onclick = (e) => MB.busy(e.target, async () => { await MB.rpc("mb_admin_set_promo_max", { p_pct: Number($("#pm-max").value) }); MB.toast("Saved ✅"); }).catch(() => {});
+    $("#cp-new").onclick = () => campaignForm(null);
+    $("#vc-new").onclick = () => voucherForm(null);
+    view.onclick = async (e) => {
+      const t = e.target;
+      if ("cpe" in t.dataset) campaignForm(d.campaigns.find((x) => String(x.id) === t.closest("[data-cp]").dataset.cp));
+      if ("vce" in t.dataset) voucherForm(d.vouchers.find((x) => String(x.id) === t.closest("[data-vc]").dataset.vc));
+      if ("pps" in t.dataset) { if (!(await MB.confirm("Stop this promo?", "The therapist will be told.", "Stop", true))) return; await MB.rpc("mb_admin_stop_promo", { p_id: Number(t.closest("[data-pp]").dataset.pp) }).catch(() => {}); pPromos(); }
+    };
+  }
+  function campaignForm(c) {
+    const isNew = !c; c = c || { name: "", description: "", pct: 15, max_off: null, therapist_share: 70, starts_at: new Date(), ends_at: new Date(Date.now() + 3 * 864e5), active: true };
+    const body = MB.modal(isNew ? "🔥 New campaign" : "Edit campaign", `
+      <label>Name</label><input id="cf-n" value="${esc(c.name)}" placeholder="e.g. 12.12 Relax Sale">
+      <label>Short description (customers see it)</label><input id="cf-d" value="${esc(c.description)}" placeholder="e.g. Treat yourself before Christmas">
+      <div class="row"><div class="grow"><label>Customer discount %</label><input id="cf-p" type="number" value="${Math.round(c.pct)}"></div>
+        <div class="grow"><label>Max off ₱ (optional)</label><input id="cf-m" type="number" value="${c.max_off ? Math.round(c.max_off) : ""}" placeholder="no max"></div></div>
+      <label>Therapist pays … % of the discount</label><input id="cf-s" type="number" min="0" max="100" value="${Math.round(c.therapist_share)}">
+      <div class="hint">100 = therapist pays all (Mira pays nothing). 70 = therapist 70%, Mira 30%. 0 = Mira pays all.</div>
+      <div class="row"><div class="grow"><label>Start</label><input id="cf-a" type="date" value="${dIn(c.starts_at)}"></div><div class="grow"><label>End</label><input id="cf-b" type="date" value="${dIn(c.ends_at)}"></div></div>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="cf-on" ${c.active ? "checked" : ""}> Active</label>
+      ${isNew ? `<label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cf-nt" checked> Invite all therapists now (notification)</label>` : ""}
+      <div class="info-calc small" id="cf-x"></div>
+      <button class="btn block" id="cf-go" style="margin-top:12px">Save campaign</button>`);
+    const ex = () => { const P = 800, comm = 20, off = Math.min(Math.round(P * (Number($("#cf-p", body).value) || 0) / 100), Number($("#cf-m", body).value) || 1e9), th = Math.round(off * (Number($("#cf-s", body).value) || 0) / 100);
+      $("#cf-x", body).innerHTML = `Example ₱800 massage → customer pays <b>${peso(P - off)}</b>. Therapist gives ${peso(th)}, Mira Wellness gives ${peso(off - th)}.`; };
+    ["#cf-p", "#cf-m", "#cf-s"].forEach((k) => $(k, body).oninput = ex); ex();
+    $("#cf-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      await MB.rpc("mb_admin_save_campaign", { p_id: c.id || null, p_name: $("#cf-n", body).value, p_description: $("#cf-d", body).value, p_pct: Number($("#cf-p", body).value),
+        p_max_off: Number($("#cf-m", body).value) || null, p_therapist_share: Number($("#cf-s", body).value), p_starts: dOut($("#cf-a", body).value), p_ends: dOut($("#cf-b", body).value, true),
+        p_active: $("#cf-on", body).checked, p_notify: isNew && $("#cf-nt", body).checked });
+      MB.closeModal(); MB.toast("Campaign saved ✅"); pPromos();
+    }).catch(() => {});
+  }
+  function voucherForm(v) {
+    v = v || { code: "", title: "", kind: "amount", value: 100, max_off: null, min_price: 0, starts_at: null, ends_at: null, max_uses: null, per_user: 1, new_only: false, active: true };
+    const body = MB.modal(v.id ? "Edit voucher" : "🎟️ New voucher", `
+      <label>Code (customers type it)</label><input id="vf-c" value="${esc(v.code)}" placeholder="e.g. WELCOME100" autocapitalize="characters">
+      <label>Title</label><input id="vf-t" value="${esc(v.title)}" placeholder="e.g. Welcome gift">
+      <div class="row"><div class="grow"><label>Type</label><select id="vf-k"><option value="amount" ${v.kind === "amount" ? "selected" : ""}>₱ off</option><option value="pct" ${v.kind === "pct" ? "selected" : ""}>% off</option></select></div>
+        <div class="grow"><label>Value</label><input id="vf-v" type="number" value="${Math.round(v.value)}"></div></div>
+      <div class="row"><div class="grow"><label>Max off ₱ (for %)</label><input id="vf-m" type="number" value="${v.max_off ? Math.round(v.max_off) : ""}" placeholder="no max"></div>
+        <div class="grow"><label>Min booking ₱</label><input id="vf-mp" type="number" value="${Math.round(v.min_price || 0)}"></div></div>
+      <div class="row"><div class="grow"><label>Start (optional)</label><input id="vf-a" type="date" value="${dIn(v.starts_at)}"></div><div class="grow"><label>End (optional)</label><input id="vf-b" type="date" value="${dIn(v.ends_at)}"></div></div>
+      <div class="row"><div class="grow"><label>Total uses (0 = no limit)</label><input id="vf-u" type="number" value="${v.max_uses || 0}"></div>
+        <div class="grow"><label>Per customer</label><input id="vf-pu" type="number" value="${v.per_user}"></div></div>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vf-n" ${v.new_only ? "checked" : ""}> New customers only (first booking)</label>
+      <label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vf-on" ${v.active ? "checked" : ""}> Active</label>
+      <div class="hint">Mira Wellness pays the voucher: it comes out of your commission. The therapist still earns the same.</div>
+      <button class="btn block" id="vf-go" style="margin-top:12px">Save voucher</button>`);
+    $("#vf-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      await MB.rpc("mb_admin_save_voucher", { p_id: v.id || null, p_code: $("#vf-c", body).value, p_title: $("#vf-t", body).value, p_kind: $("#vf-k", body).value, p_value: Number($("#vf-v", body).value),
+        p_max_off: Number($("#vf-m", body).value) || null, p_min_price: Number($("#vf-mp", body).value) || 0, p_starts: dOut($("#vf-a", body).value), p_ends: dOut($("#vf-b", body).value, true),
+        p_max_uses: Number($("#vf-u", body).value) || null, p_per_user: Number($("#vf-pu", body).value) || 1, p_new_only: $("#vf-n", body).checked, p_active: $("#vf-on", body).checked });
+      MB.closeModal(); MB.toast("Voucher saved ✅"); pPromos();
+    }).catch(() => {});
   }
 
   // ---------- Countries & cities (Settings) ----------

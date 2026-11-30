@@ -484,3 +484,24 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 .docs-fold > summary h3 { margin: 0; flex: 1; }
 .docs-fold .fold-ic { font-size: 22px; color: var(--brand); transition: transform .2s; line-height: 1; }
 .docs-fold[open] .fold-ic { transform: rotate(180deg); }
+
+/* ---------- promos & campaigns (v1.30) ---------- */
+.badge.promo { background: #FDE8E4; color: #C2412D; font-weight: 800; }
+.camp-banner { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 14px 16px; border-radius: 20px; color: #fff; text-decoration: none;
+  background: linear-gradient(110deg, #C2412D, #E8823A 60%, #F2B12D); box-shadow: 0 6px 18px rgba(194,65,45,.25); }
+.camp-banner b { display: block; font-size: 17px; }
+.camp-banner span { display: block; font-size: 13px; opacity: .95; }
+.camp-banner .d { opacity: .85; }
+.camp-banner .go { flex: none; background: rgba(255,255,255,.22); border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+.camp-hero { border-radius: 24px; padding: 22px 18px; color: #fff; background: linear-gradient(120deg, #C2412D, #E8823A 60%, #F2B12D); margin-bottom: 10px; }
+.camp-hero .big { font-size: 40px; font-weight: 900; line-height: 1; }
+.camp-hero h1 { color: #fff; margin: 6px 0 4px; font-size: 24px; }
+.camp-hero p { margin: 0 0 6px; }
+.promo-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; background: #FDF0EC; border: 1px solid #F6D2C8; border-radius: 16px; padding: 10px 14px; margin: 10px 0; }
+.promo-strip span { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.svc.dur .p s { font-weight: 500; }
+.code-box label { margin-top: 0; }
+.promo-link { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; border: 1.5px solid #F6D2C8; background: #FFF8F5; }
+.promo-link .ic { font-size: 26px; }
+.camp-card.joined { border: 2px solid var(--ok); }
+.info-calc { background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }

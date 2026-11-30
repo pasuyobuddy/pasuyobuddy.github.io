@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.29">
+<link rel="stylesheet" href="style.css?v=1.30">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.29"></script>
-<script src="common.js?v=1.29"></script>
+<script src="config.js?v=1.30"></script>
+<script src="common.js?v=1.30"></script>
 <script>
 (function () {
   "use strict";
@@ -84,6 +84,7 @@
       if (r === "chat") { const id = Number(location.hash.split("/")[1]); bTab = "up"; await pageBookings(); return MB.openChat(id, () => { history.replaceState(null, "", "#bookings"); S.bookings = null; pageBookings(); }); }
       if (r === "schedule") return pageSchedule();
       if (r === "services") return pageServices();
+      if (r === "promos") { $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === "services")); return await pagePromos(); }
       if (r === "earnings") return await pageEarnings();
       if (r === "profile") return pageProfile(false);
       return await pageHome();
@@ -129,7 +130,7 @@
       <div class="qa-grid">
         <a class="qa" href="#earnings/add"><span class="ico">＋</span>Top Up Wallet</a>
         <a class="qa" href="#earnings/withdraw"><span class="ico orange">💸</span>Withdraw Funds</a>
-        <a class="qa" href="#bookings"><span class="ico teal">📅</span>Booking History</a>
+        <a class="qa" href="#promos"><span class="ico orange">🏷️</span>Promos &amp; Campaigns</a>
         <a class="qa" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ico blue">🎧</span>Support</a>
       </div>
       ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
@@ -248,9 +249,90 @@
   }
 
   // ---------- Services ----------
+  // ---------- Promos & campaigns ----------
+  async function pagePromos() {
+    view.innerHTML = `<div class="spinner"></div>`;
+    const d = await MB.rpc("mb_my_promos");
+    const comm = Number(d.commission_pct), ex = (S.t.services.filter((x) => x.active).sort((a, b) => a.duration_min - b.duration_min)[0]) || { price: 800, type_name: "Massage", duration_min: 60 };
+    const P = Number(ex.price), normal = P - Math.round(P * comm / 100);
+    const dt = (x) => MB.fmtDate(x);
+    const live = (c) => new Date(c.starts_at) <= new Date() && new Date(c.ends_at) > new Date();
+    const campHtml = d.campaigns.map((c) => {
+      const off = Math.min(Math.round(P * c.pct / 100), c.max_off ? Number(c.max_off) : 1e9), you = Math.round(off * c.therapist_share / 100);
+      const ended = new Date(c.ends_at) <= new Date();
+      return `<div class="card camp-card ${c.joined ? "joined" : ""}" data-c="${c.id}">
+        <div class="row"><div class="grow"><b style="font-size:17px">🔥 ${esc(c.name)}</b><div class="small muted">${dt(c.starts_at)} – ${dt(c.ends_at)} ${live(c) ? '<span class="badge ok">LIVE</span>' : ended ? '<span class="badge">Ended</span>' : '<span class="badge pending">Soon</span>'}</div></div>
+          <span class="badge promo">${Math.round(c.pct)}% OFF</span></div>
+        ${c.description ? `<p class="small" style="margin:6px 0">${esc(c.description)}</p>` : ""}
+        <div class="info-calc small">Example ${esc(ex.type_name)} ${ex.duration_min} min ${peso(P)} → customer pays <b>${peso(P - off)}</b><br>
+          You pay ${c.therapist_share >= 100 ? "the discount" : Math.round(c.therapist_share) + "% of the discount"} (${peso(you)})${c.therapist_share < 100 ? `, Mira Wellness pays ${peso(off - you)}` : ""}. You earn <b>${peso(normal - you)}</b> instead of ${peso(normal)}.</div>
+        <div class="small" style="margin:6px 0">✨ Joined therapists get a <b>${Math.round(c.pct)}% OFF badge</b>, the <b>top of the list</b> and the <b>home page banner</b>. ${c.members} joined.</div>
+        ${c.joined ? `<div class="row"><span class="grow" style="color:var(--ok);font-weight:700">✅ You joined${c.my_bookings ? ` · ${c.my_bookings} bookings so far` : ""}</span>${ended ? "" : `<button class="btn sm ghost" data-leave>Leave</button>`}</div>`
+          : ended ? "" : `<button class="btn block gold" data-join>Join campaign</button>`}</div>`;
+    }).join("");
+    const promoHtml = d.promos.map((p) => `<div class="card" data-p="${p.id}"><div class="row"><div class="grow"><b>${esc(p.title || "My promo")}</b> <span class="badge promo">${Math.round(p.pct)}% OFF</span>
+        <div class="small muted">${p.code ? `Code <b>${esc(p.code)}</b> (customers type it)` : "Automatic (everyone sees it)"} · ${p.service_ids.length ? p.service_ids.length + " service(s)" : "all services"}${p.new_only ? " · new customers" : ""}</div>
+        <div class="small muted">${dt(p.starts_at)} – ${p.ends_at ? dt(p.ends_at) : "no end"} · ${p.bookings} bookings</div></div>
+        <label class="switch" style="margin:0"><input type="checkbox" data-pact ${p.active ? "checked" : ""}><span></span></label></div>
+        <div class="btn-row" style="margin-top:6px"><button class="btn sm ghost" data-pdel>Delete</button><button class="btn sm light" data-pedit>Edit</button></div></div>`).join("");
+    view.innerHTML = `<div id="promo-page"><p><a href="#services">‹ Services</a></p><h1>🏷️ Promos &amp; campaigns</h1>
+      <p class="small muted">Discounts bring more bookings. You choose what to join. Mira Wellness's commission is on the price after the discount.</p>
+      <h2>Mira Wellness campaigns</h2>${campHtml || `<div class="card small muted">No campaigns right now. You'll get a notification when a new one opens.</div>`}
+      <div class="row" style="margin-top:18px"><h2 class="grow" style="margin:0">My own promos</h2><button class="btn sm" id="pr-add">+ New promo</button></div>
+      <p class="small muted">You pay your promo. Max ${Math.round(d.promo_max_pct)}% off.</p>
+      ${promoHtml || `<div class="card small muted">No promos yet. Example: 10% off all services this week, or a code like ${esc((S.t.display_name || "MIRA").split(" ")[0].toUpperCase().replace(/[^A-Z0-9]/g, ""))}10 to share on Facebook.</div>`}</div>`;
+    const promo = (id) => d.promos.find((x) => String(x.id) === String(id));
+    $("#promo-page").onclick = async (e) => {
+      const c = e.target.closest("[data-c]"), pc = e.target.closest("[data-p]");
+      try {
+        if (c && "join" in e.target.dataset) { await MB.busy(e.target, () => MB.rpc("mb_join_campaign", { p_id: Number(c.dataset.c), p_join: true })); MB.toast("You joined 🎉 Customers will see your badge."); pagePromos(); }
+        if (c && "leave" in e.target.dataset) { if (!(await MB.confirm("Leave campaign?", "Your badge and top spot will be removed.", "Leave", true))) return; await MB.rpc("mb_join_campaign", { p_id: Number(c.dataset.c), p_join: false }); pagePromos(); }
+        if (pc && "pdel" in e.target.dataset) { if (!(await MB.confirm("Delete promo?", "Customers won't get this discount anymore.", "Delete", true))) return; await MB.rpc("mb_delete_promo", { p_id: Number(pc.dataset.p) }); pagePromos(); }
+        if (pc && "pedit" in e.target.dataset) promoForm(promo(pc.dataset.p), d);
+        if (e.target.id === "pr-add") promoForm(null, d);
+      } catch (x) {}
+    };
+    $("#promo-page").onchange = async (e) => {
+      if (!("pact" in e.target.dataset)) return; const p = promo(e.target.closest("[data-p]").dataset.p);
+      try { await MB.rpc("mb_save_promo", { p_id: p.id, p_title: p.title, p_pct: p.pct, p_code: p.code, p_service_ids: p.service_ids, p_starts: p.starts_at, p_ends: p.ends_at, p_new_only: p.new_only, p_active: e.target.checked }); MB.toast(e.target.checked ? "Promo ON ✅" : "Promo OFF"); }
+      catch (x) { pagePromos(); }
+    };
+  }
+  function promoForm(p, d) {
+    p = p || { pct: 10, code: "", service_ids: [], new_only: false, title: "" };
+    const day = (x) => x ? new Date(new Date(x).getTime() + 8 * 3600e3).toISOString().slice(0, 10) : "";
+    const svcs = S.t.services.filter((x) => x.active).sort((a, b) => a.type_name.localeCompare(b.type_name) || a.duration_min - b.duration_min);
+    const body = MB.modal(p.id ? "Edit promo" : "🏷️ New promo", `
+      <label>Name (only you see it)</label><input id="pf-t" value="${esc(p.title)}" placeholder="e.g. December promo">
+      <label>Discount % (max ${Math.round(d.promo_max_pct)}%)</label><input id="pf-p" type="number" inputmode="numeric" min="1" max="${d.promo_max_pct}" value="${Math.round(p.pct)}">
+      <label>Who gets it?</label>
+      <select id="pf-k"><option value="auto" ${p.code ? "" : "selected"}>Everyone (shown automatically)</option><option value="code" ${p.code ? "selected" : ""}>Only customers with my code</option></select>
+      <input id="pf-c" value="${esc(p.code)}" placeholder="Code e.g. MARIA10" style="margin-top:6px" class="${p.code ? "" : "hide"}">
+      <label>Services</label>
+      <div class="chips wrapchips" id="pf-s">${svcs.map((x) => `<button type="button" class="chip ${p.service_ids.map(Number).includes(Number(x.id)) ? "on" : ""}" data-sid="${x.id}">${esc(x.type_name)} ${x.duration_min}m</button>`).join("")}</div>
+      <div class="hint">None selected = all services.</div>
+      <div class="row"><div class="grow"><label>Start</label><input id="pf-a" type="date" value="${day(p.starts_at) || day(new Date())}"></div><div class="grow"><label>End (optional)</label><input id="pf-b" type="date" value="${day(p.ends_at)}"></div></div>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pf-n" ${p.new_only ? "checked" : ""}> New customers only</label>
+      <div class="info-calc small" id="pf-x"></div>
+      <button class="btn block" id="pf-go" style="margin-top:12px">Save promo</button>`);
+    const sel = new Set(p.service_ids.map(Number));
+    const ex = () => { const pc = Number($("#pf-p", body).value) || 0, P = Number((svcs[0] || { price: 800 }).price), comm = Number(d.commission_pct);
+      $("#pf-x", body).innerHTML = `Example ${peso(P)} → customer pays <b>${peso(P - Math.round(P * pc / 100))}</b>. You earn <b>${peso(P - Math.round(P * comm / 100) - Math.round(P * pc / 100))}</b> instead of ${peso(P - Math.round(P * comm / 100))}.`; };
+    $("#pf-p", body).oninput = ex; ex();
+    $("#pf-k", body).onchange = (e) => $("#pf-c", body).classList.toggle("hide", e.target.value !== "code");
+    $("#pf-s", body).onclick = (e) => { const b = e.target.closest("[data-sid]"); if (!b) return; const id = Number(b.dataset.sid); sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle("on", sel.has(id)); };
+    $("#pf-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      const a = $("#pf-a", body).value, b = $("#pf-b", body).value;
+      await MB.rpc("mb_save_promo", { p_id: p.id || null, p_title: $("#pf-t", body).value, p_pct: Number($("#pf-p", body).value), p_code: $("#pf-k", body).value === "code" ? $("#pf-c", body).value : "",
+        p_service_ids: [...sel], p_starts: a ? a + "T00:00:00+08:00" : null, p_ends: b ? b + "T23:59:59+08:00" : null, p_new_only: $("#pf-n", body).checked, p_active: true });
+      MB.closeModal(); MB.toast("Promo saved ✅"); pagePromos();
+    }).catch(() => {});
+  }
+
   function pageServices() {
     const has = {}; S.t.services.forEach((s) => (has[s.type_id + "_" + s.duration_min] = s));
-    view.innerHTML = `${statusBanner()}<h1>My services & prices</h1>
+    view.innerHTML = `${statusBanner()}<a class="card promo-link" href="#promos"><span class="ic">🏷️</span><div class="grow"><b>Promos &amp; campaigns</b><div class="small muted">Join sales and make your own discounts to get more bookings</div></div><span>›</span></a>
+      <h1>My services & prices</h1>
       <p class="muted small">Turn on the massages you offer and set your price. Customers pay this total; Mira Wellness's commission is taken from it.</p>
       <div id="svc">${S.types.map((t) => `<div class="card"><h3>${esc(t.name)}</h3><div class="small muted">${esc(t.description)}</div>
         ${[60, 90, 120].map((d) => { const s = has[t.id + "_" + d]; return `<div class="day-row" data-t="${t.id}" data-d="${d}">
