@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.19";
+  MB.version = C.appVersion || "1.20";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -25,10 +25,12 @@
   MB.typeImg = (name) => {
     const n = String(name || "").toLowerCase();
     if (n.includes("swed")) return "img/swedish.jpg";
-    if (n.includes("shiatsu") || n.includes("deep") || n.includes("thai")) return "img/shiatsu.jpg";
+    if (n.includes("thai")) return "img/thai.jpg";
+    if (n.includes("shiatsu") || n.includes("deep")) return "img/shiatsu.jpg";
     if (n.includes("foot") || n.includes("reflex")) return "img/foot.jpg";
     return "img/relax.jpg";
   };
+  MB.LOTUS_GREEN = '<svg width="72" height="60" viewBox="0 0 64 54" fill="#E5F3E9" stroke="#2FAE62" stroke-width="2.2" stroke-linejoin="round"><path d="M32 6c7 8 9 18 0 30-9-12-7-22 0-30z"/><path d="M32 36c-3-11-11-19-22-20 0 12 9 20 22 20z"/><path d="M32 36c3-11 11-19 22-20 0 12-9 20-22 20z"/><path d="M14 46h36" stroke-linecap="round" fill="none"/></svg>';
   MB.LOTUS = '<svg width="64" height="54" viewBox="0 0 64 54" fill="none" stroke="#F2C14E" stroke-width="2.4" stroke-linejoin="round"><path d="M32 6c7 8 9 18 0 30-9-12-7-22 0-30z"/><path d="M32 36c-3-11-11-19-22-20 0 12 9 20 22 20z"/><path d="M32 36c3-11 11-19 22-20 0 12-9 20-22 20z"/><path d="M32 36C25 29 14 27 4 30c6 7 17 9 28 6z"/><path d="M32 36c7-7 18-9 28-6-6 7-17 9-28 6z"/><path d="M14 46h36" stroke-linecap="round"/></svg>';
 
   // ---------- app mode: one app, two modes (customer / therapist) ----------
@@ -213,7 +215,7 @@
             const { data, error } = await MB.sb.auth.signUp({ email: v("email"), password: f.elements.password.value,
               options: { data: { full_name: v("name"), phone: v("phone"), terms_accepted: "true", terms_version: MB.TERMS_VERSION }, emailRedirectTo: redirect } });
             if (error) throw error;
-            if (!data.session) { el.innerHTML = `<div class="empty"><div class="big">📧</div><h2>Check your email</h2><p>We sent a confirmation link to <b>${MB.esc(v("email"))}</b>. Tap it, then come back here and log in.</p></div>`; return; }
+            if (!data.session) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><h2>Check your email</h2><p>We sent a confirmation link to <b>${MB.esc(v("email"))}</b>. Tap it, then come back here and log in.</p></div>`; return; }
           } else if (mode === "forgot") {
             const { error } = await MB.sb.auth.resetPasswordForEmail(v("email"), { redirectTo: redirect });
             if (error) throw error;
@@ -366,7 +368,7 @@
           <div class="card" style="padding:12px;${n.read ? "" : "border-left:4px solid var(--brand)"}" data-link="${MB.esc(n.link)}">
             <div class="row"><b class="grow">${MB.esc(n.title)}</b><span class="small muted">${MB.ago(n.created_at)}</span></div>
             <div class="small">${MB.esc(n.body)}</div></div>`).join("")
-          : `<div class="empty"><div class="big">🔔</div>No notifications yet.</div>`);
+          : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div>No notifications yet.</div>`);
       const pb = MB.$("#n-push", body); if (pb) pb.onclick = (e) => MB.busy(e.target, () => MB.enablePush(true));
       body.addEventListener("click", (e) => {
         const c = e.target.closest("[data-link]"); if (!c || !c.dataset.link) return;

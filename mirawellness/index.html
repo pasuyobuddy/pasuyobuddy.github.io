@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.19">
+<link rel="stylesheet" href="style.css?v=1.20">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.19"></script>
-<script src="common.js?v=1.19"></script>
+<script src="config.js?v=1.20"></script>
+<script src="common.js?v=1.20"></script>
 <script>
 (function () {
   "use strict";
@@ -78,7 +78,7 @@
       if (r === "account") return await pageAccount();
       return await pageHome();
     } catch (e) {
-      view.innerHTML = `<div class="empty"><div class="big">😕</div><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+      view.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
     }
   }
   window.addEventListener("hashchange", route);
@@ -87,7 +87,9 @@
   async function pageHome() {
     const f = S.filters;
     view.innerHTML = `${MB.setupBanner()}
-      <div class="hero2"><div class="txt"><h1>Relax · Refresh · Rejuvenate</h1><div class="line"></div><p>Your wellness, our priority. Trusted therapists come to your home.</p></div></div>
+      ${(() => { const ty = S.types.find((x) => x.id === f.type); return ty
+        ? `<div class="hero2" style="--hero-img:url(${MB.typeImg(ty.name)})"><div class="txt"><h1>${esc(ty.name)}</h1><div class="line"></div><p>${esc(ty.description || "Trusted therapists come to your home.")}</p></div></div>`
+        : `<div class="hero2"><div class="txt"><h1>Relax · Refresh · Rejuvenate</h1><div class="line"></div><p>Your wellness, our priority. Trusted therapists come to your home.</p></div></div>`; })()}
       <div class="chips" id="type-chips">
         <button class="chip ${f.type == null ? "on" : ""}" data-type="">All</button>
         ${S.types.map((t) => `<button class="chip ${f.type === t.id ? "on" : ""}" data-type="${t.id}">${esc(t.name)}</button>`).join("")}
@@ -110,7 +112,7 @@
     if (!MB.configured) { el.innerHTML = ""; return; }
     const f = S.filters;
     const list = await MB.rpc("mb_list_therapists", { p_type: f.type, p_gender: f.gender || null, p_area: f.area || null, p_sort: f.sort });
-    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">🧘</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
+    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists available for this choice yet.<br>Try "All areas" or another massage type.</p></div>`; return; }
     el.innerHTML = list.map((t) => `
       <a class="card t-card" href="#t/${t.id}">
         <img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" loading="lazy" onerror="this.src=MB.PLACEHOLDER">
@@ -366,7 +368,7 @@
     const past = all.filter((b) => !up.includes(b));
     const list = bookTab === "up" ? up : past;
     const el = $("#blist");
-    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">📅</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; return; }
+    if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; return; }
     el.innerHTML = list.map((b) => `
       <div class="card" data-id="${b.id}">
         <div class="row"><img class="avatar sm" src="${esc((b.therapist && b.therapist.photo_url) || MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">

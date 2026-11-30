@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.19">
+<link rel="stylesheet" href="style.css?v=1.20">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.19"></script>
-<script src="common.js?v=1.19"></script>
+<script src="config.js?v=1.20"></script>
+<script src="common.js?v=1.20"></script>
 <script>
 (function () {
   "use strict";
@@ -212,7 +212,7 @@
     const items = bTab === "req" ? sorted(list.filter((b) => b.status === "pending"))
       : bTab === "up" ? sorted(list.filter((b) => ["confirmed", "on_the_way", "in_progress"].includes(b.status)))
       : list.filter((b) => !MB.ACTIVE.includes(b.status));
-    $("#bl").innerHTML = items.length ? items.map(bookingCard).join("") : `<div class="empty"><div class="big">📭</div><p>Nothing here yet.</p></div>`;
+    $("#bl").innerHTML = items.length ? items.map(bookingCard).join("") : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>Nothing here yet.</p></div>`;
     $("#bl").onclick = onBookingAction;
   }
 
