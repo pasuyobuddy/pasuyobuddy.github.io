@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.17">
+<link rel="stylesheet" href="style.css?v=1.18">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.17"></script>
-<script src="common.js?v=1.17"></script>
+<script src="config.js?v=1.18"></script>
+<script src="common.js?v=1.18"></script>
 <script>
 (function () {
   "use strict";
@@ -107,7 +107,7 @@
   // ---------- Home ----------
   async function loadBookings() { if (!S.bookings) S.bookings = await MB.rpc("mb_my_bookings", { p_as: "therapist" }); return S.bookings; }
   async function pageHome() {
-    view.innerHTML = `${statusBanner()}<h1>Hi, ${esc((S.t.display_name || "").split(" ")[0])} 👋</h1><div id="h"><div class="spinner"></div></div>`;
+    view.innerHTML = `${statusBanner()}<div class="hero2"><div class="txt"><div class="small" style="color:#0F5132;font-weight:600">Welcome back,</div><h1>${esc((S.t.display_name || "").split(" ")[0])}! 👋</h1><div class="line"></div><p>Relax · Heal · Earn</p></div></div><div id="h"><div class="spinner"></div></div>`;
     const [list, earn, unread] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet()]);
     S.unread = unread;
     const now = Date.now(), today = MB.manilaDate(0);
@@ -121,7 +121,17 @@
     ];
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
+    const W = S.wallet, sup = S.settings.support_phone || "";
     $("#h").innerHTML = `${walletBanner()}
+      ${W ? `<div class="wallet-card"><div class="row"><div class="grow"><div class="lbl">👛 Available balance</div><div class="amt">${peso(Math.max(0, W.available))}</div></div>
+          <a class="pill gold" href="#earnings/withdraw" style="text-decoration:none">Withdraw ›</a></div>
+          <div class="row small" style="opacity:.9;margin-top:6px"><span class="grow">🎁 Free credit ${peso(W.free)}${W.free_expires_at ? ` · until ${MB.fmtDate(W.free_expires_at)}` : ""}</span><span>Earned 7 days: <b>${earn ? peso(earn.week.net) : "–"}</b></span></div></div>` : ""}
+      <div class="qa-grid">
+        <a class="qa" href="#earnings/add"><span class="ico">＋</span>Top Up Wallet</a>
+        <a class="qa" href="#earnings/withdraw"><span class="ico orange">💸</span>Withdraw Funds</a>
+        <a class="qa" href="#bookings"><span class="ico teal">📅</span>Booking History</a>
+        <a class="qa" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ico blue">🎧</span>Support</a>
+      </div>
       ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
       <div class="stats">
         <div class="stat"><div class="n">${earn ? peso(earn.today.net) : "–"}</div><div class="l">Earned today</div></div>
@@ -347,17 +357,20 @@
     const low = Number(w.available) < Number(w.min_balance);
     const pend = w.withdrawals.filter((x) => x.status === "requested");
     view.innerHTML = `<h1>Earnings</h1><div id="w-note">${note}</div>
-      <div class="card wallet">
-        <div class="row"><h3 class="grow" style="margin:0">👛 My wallet</h3>${w.online ? "" : `<span class="badge warn">GCash off</span>`}</div>
-        <div class="wallet-total">${peso(w.total)}</div>
-        <div class="row"><span class="grow small">💰 Money (can withdraw)</span><b>${peso(w.main)}</b></div>
-        <div class="row"><span class="grow small">🎁 Free credit${w.free_expires_at ? ` <span class="muted">· until ${MB.fmtDate(w.free_expires_at)}</span>` : ""}</span><b>${peso(w.free)}</b></div>
-        ${Number(w.reserved) > 0 ? `<div class="row"><span class="grow small muted">🔒 Kept for commission of your accepted cash bookings</span><span>− ${peso(w.reserved)}</span></div>` : ""}
-        ${low ? `<div class="banner bad small" style="margin:10px 0 0">You need at least <b>${peso(w.min_balance)}</b> available to accept cash bookings. Please top up.</div>`
-              : `<div class="small muted" style="margin-top:8px">Commission (${e.commission_pct}%) on cash bookings is taken from your wallet when you complete the massage (free credit first). GCash earnings and cancellation fees are added here.</div>`}
-        <div class="btn-row" style="margin-top:12px">
-          <button class="btn grow" id="w-top" ${w.online ? "" : "disabled"}>💙 Top up</button>
-          <button class="btn gold grow" id="w-wd">💸 Withdraw</button></div>
+      <div class="wallet-card wallet">
+        <div class="row"><div class="lbl grow">👛 My Wallet</div>${w.online ? `<button class="pill" id="w-top">＋ Top Up</button>` : `<span class="badge warn">GCash off</span><button class="pill hide" id="w-top" disabled></button>`}</div>
+        <div class="amt wallet-total">${peso(w.total)}</div>
+        <div class="small" style="opacity:.85">Available ${peso(Math.max(0, w.available))}${Number(w.reserved) > 0 ? ` · ${peso(w.reserved)} kept for accepted cash bookings` : ""}</div>
+      </div>
+      <div class="card" style="padding:4px 14px">
+        <div class="wrow"><span class="ic">💰</span><span class="grow"><b style="font-size:16px">Money</b> <span class="muted">(withdraw)</span></span><b>${peso(w.main)}</b></div>
+        <div class="wrow"><span class="ic">🎁</span><span class="grow"><b style="font-size:16px">Free credit</b>${w.free_expires_at ? ` <span class="small" style="color:var(--ok)">until ${MB.fmtDate(w.free_expires_at)}</span>` : ""}</span><b>${peso(w.free)}</b></div>
+      </div>
+      ${low ? `<div class="banner bad">You need at least <b>${peso(w.min_balance)}</b> available to accept cash bookings. Please top up.</div>`
+            : `<div class="info-pill"><span class="ic">%</span><div><b>Commission (${e.commission_pct}%)</b><br>On cash bookings it's taken from your wallet when you complete the massage (free credit first). GCash earnings and cancellation fees are added here.</div></div>`}
+      <div class="qa-grid">
+        <button class="qa" id="w-top2" ${w.online ? "" : "disabled"}><span class="ico">⬆</span>Top Up Wallet</button>
+        <button class="qa" id="w-wd"><span class="ico orange">💸</span>Withdraw Funds</button>
       </div>
       ${pend.length ? `<div class="banner info">⏳ Withdrawal${pend.length > 1 ? "s" : ""} on the way: ${pend.map((x) => `<b>${peso(x.amount)}</b> to ${esc(x.gcash_number)}`).join(", ")}</div>` : ""}
       <div class="stats">
@@ -367,13 +380,17 @@
         <div class="stat"><div class="n">${peso(e.month.gross)}</div><div class="l">Customers paid (30 days)</div></div>
       </div>
       <h2>Wallet history</h2>
-      <div class="card">${w.tx.length ? w.tx.map((t) => { const amt = Number(t.main) + Number(t.free); return `<div class="list-item row">
+      <div class="card">${w.tx.length ? w.tx.map((t) => { const amt = Number(t.main) + Number(t.free); return `<div class="tx">
+          <span class="ti ${amt < 0 ? (t.kind === "withdraw" ? "out" : "red") : ""}">${{ topup: "⬆", withdraw: "⬇", withdraw_back: "↩", commission: "％", earning: "✔", fee_share: "💸", welcome: "🎁", free_expired: "⌛", opening: "📒", adjust: "✎" }[t.kind] || "•"}</span>
           <span class="grow">${esc(TX[t.kind] || t.kind)}<div class="small muted">${t.note && t.note !== TX[t.kind] ? esc(t.note) + " · " : ""}${MB.fmtDate(t.created_at)}${Number(t.free) !== 0 && Number(t.main) !== 0 ? ` · free ${peso(Math.abs(t.free))}` : Number(t.free) !== 0 && t.kind !== "welcome" ? " · free credit" : ""}</div></span>
           <b style="color:${amt >= 0 ? "var(--ok)" : "var(--danger)"}">${amt >= 0 ? "+" : "−"} ${peso(Math.abs(amt))}</b></div>`; }).join("") : `<p class="muted small">No wallet activity yet.</p>`}</div>
       ${w.withdrawals.length ? `<h2>Withdrawals</h2><div class="card">${w.withdrawals.map((x) => `<div class="list-item row"><span class="grow">${peso(x.amount)} → ${esc(x.gcash_number)}<div class="small muted">${MB.fmtDate(x.created_at)}${x.reference ? " · ref " + esc(x.reference) : ""}${x.note ? " · " + esc(x.note) : ""}</div></span>
           <span class="badge ${x.status === "paid" ? "ok" : x.status === "rejected" ? "bad" : "warn"}">${x.status === "requested" ? "on the way" : x.status === "paid" ? "sent" : "returned"}</span></div>`).join("")}</div>` : ""}`;
     $("#w-top").onclick = () => openTopup(w);
+    $("#w-top2").onclick = () => openTopup(w);
     $("#w-wd").onclick = () => openWithdraw(w);
+    if (sub === "add" && w.online) { history.replaceState(null, "", "#earnings"); openTopup(w); }
+    if (sub === "withdraw") { history.replaceState(null, "", "#earnings"); openWithdraw(w); }
   }
 
   // older database (before the wallet update)
