@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.18";
+  MB.version = C.appVersion || "1.19";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -18,7 +18,18 @@
   };
   MB.ACTIVE = ["awaiting_payment", "pending", "confirmed", "on_the_way", "in_progress"];
   MB.PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#E7F0EC"/><circle cx="50" cy="38" r="18" fill="#A9C9BC"/><path d="M18 92c4-20 18-30 32-30s28 10 32 30" fill="#A9C9BC"/></svg>');
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FAE62"/><stop offset="1" stop-color="#0A4A2A"/></linearGradient></defs>' +
+    '<rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="39" r="17" fill="#fff" fill-opacity=".92"/><path d="M17 96c4-21 18-31 33-31s29 10 33 31" fill="#fff" fill-opacity=".92"/>' +
+    '<path d="M74 14c-10 1-16 8-15 18 9 0 16-7 15-18z" fill="#FCD1D7"/><path d="M59 32c3-6 8-11 14-15" stroke="#0A4A2A" stroke-width="1.6" fill="none"/></svg>');
+  // photo for a massage type (photos from the Mira Wellness design)
+  MB.typeImg = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (n.includes("swed")) return "img/swedish.jpg";
+    if (n.includes("shiatsu") || n.includes("deep") || n.includes("thai")) return "img/shiatsu.jpg";
+    if (n.includes("foot") || n.includes("reflex")) return "img/foot.jpg";
+    return "img/relax.jpg";
+  };
+  MB.LOTUS = '<svg width="64" height="54" viewBox="0 0 64 54" fill="none" stroke="#F2C14E" stroke-width="2.4" stroke-linejoin="round"><path d="M32 6c7 8 9 18 0 30-9-12-7-22 0-30z"/><path d="M32 36c-3-11-11-19-22-20 0 12 9 20 22 20z"/><path d="M32 36c3-11 11-19 22-20 0 12-9 20-22 20z"/><path d="M32 36C25 29 14 27 4 30c6 7 17 9 28 6z"/><path d="M32 36c7-7 18-9 28-6-6 7-17 9-28 6z"/><path d="M14 46h36" stroke-linecap="round"/></svg>';
 
   // ---------- app mode: one app, two modes (customer / therapist) ----------
   MB.getMode = () => { try { return localStorage.getItem("mb_mode") || ""; } catch (e) { return ""; } };

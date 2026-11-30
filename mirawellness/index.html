@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.18">
+<link rel="stylesheet" href="style.css?v=1.19">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.18"></script>
-<script src="common.js?v=1.18"></script>
+<script src="config.js?v=1.19"></script>
+<script src="common.js?v=1.19"></script>
 <script>
 (function () {
   "use strict";
@@ -124,15 +124,6 @@
       </a>`).join("");
   }
 
-  // photo for a massage type (from the Mira Wellness design)
-  function typeImg(name) {
-    const n = String(name || "").toLowerCase();
-    if (n.includes("swed")) return "img/swedish.jpg";
-    if (n.includes("shiatsu") || n.includes("deep") || n.includes("thai")) return "img/shiatsu.jpg";
-    if (n.includes("foot") || n.includes("reflex")) return "img/foot.jpg";
-    return "img/relax.jpg";
-  }
-
   // ---------- Therapist profile ----------
   async function pageTherapist(id) {
     view.innerHTML = `<div class="spinner"></div>`;
@@ -157,11 +148,11 @@
         ${t.bio ? `<p style="white-space:pre-line">${esc(t.bio)}</p>` : ""}
         ${t.photos && t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="" loading="lazy">`).join("")}</div>` : ""}
       </div>
-      <h2>Choose your massage</h2>
+      <div class="svc-banner"><span class="lotus">${MB.LOTUS}</span><div><b>Choose Your Massage Service</b><span>Feel the difference</span></div></div>
       <div id="svcs">${Object.keys(byType).map((name) => { const L = byType[name].list.sort((a, b) => a.duration_min - b.duration_min); return `
         <div class="card svc-card"><div class="head"><div class="txt"><h3>${esc(name)}</h3><div class="small muted">${esc(byType[name].desc)}</div>
           <div class="small" style="margin-top:8px">${MB.icons.clock.replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}${L.map((x) => x.duration_min).join(" / ")} min</div></div>
-          <div class="ph" style="--img:url(${typeImg(name)})"></div></div>
+          <div class="ph" style="--img:url(${MB.typeImg(name)})"></div></div>
           <div class="dur-chips">${L.map((s) => `<button class="svc dur ${S.sel && S.sel.id === s.id ? "on" : ""}" data-s="${s.id}"><span class="m">${s.duration_min} min</span><span class="p">${peso(s.price)}</span></button>`).join("")}</div>
         </div>`; }).join("") || `<div class="empty">No services yet.</div>`}</div>
       <div class="card"><h3>Usual working hours</h3>
@@ -196,11 +187,10 @@
     if (!S.pay || !online()) S.pay = online() ? "gcash" : "cash";
     view.innerHTML = `
       <p><a href="#t/${t.id}">‹ Back</a></p>
-      <div class="card row">
-        <img class="avatar sm" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
-        <div class="grow"><b>${esc(s.type_name)} · ${s.duration_min} min</b><div class="small muted">with ${esc(t.display_name)}</div></div>
-        <span class="price">${peso(s.price)}</span>
-      </div>
+      <div class="card svc-card"><div class="head slim" style="min-height:110px"><div class="txt"><div class="row"><img class="avatar sm" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
+        <div class="grow"><h3 style="font-size:18px;margin:0">${esc(s.type_name)} · ${s.duration_min} min</h3><div class="small muted">with ${esc(t.display_name)}</div></div></div>
+        <div class="price" style="font-size:22px;margin-top:8px">${peso(s.price)}</div></div>
+        <div class="ph" style="--img:url(${MB.typeImg(s.type_name)})"></div></div></div>
       <h2>1. Choose a date</h2>
       <div class="chips" id="dates">${Array.from({ length: nDays + 1 }, (_, i) => {
         const d = MB.manilaDate(i), p = MB.dateParts(d);
@@ -379,7 +369,7 @@
     if (!list.length) { el.innerHTML = `<div class="empty"><div class="big">📅</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>`; return; }
     el.innerHTML = list.map((b) => `
       <div class="card" data-id="${b.id}">
-        <div class="row"><img class="avatar sm" src="${esc((b.therapist && b.therapist.photo_url) || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
+        <div class="row"><img class="avatar sm" src="${esc((b.therapist && b.therapist.photo_url) || MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow"><b>${esc(b.type_name)} · ${b.duration_min} min</b><div class="small muted">${esc(b.therapist ? b.therapist.name : "")}</div></div>
           ${MB.badge(b.status)}</div>
         <div class="sep"></div>
@@ -435,7 +425,7 @@
   // ---------- Account ----------
   async function pageAccount() {
     if (!MB.session) {
-      view.innerHTML = `${MB.setupBanner()}<div class="card" id="auth"></div>
+      view.innerHTML = `${MB.setupBanner()}<div class="hero2"><div class="txt"><h1>Your wellness, our priority</h1><div class="line"></div><p>Log in to book trusted therapists at home.</p></div></div><div class="card" id="auth"></div>
         <div class="card row"><div class="grow"><b>🧑‍⚕️ Therapist mode</b><div class="small muted">Give massages and earn with Mira Wellness</div></div><button class="btn sm light" id="to-ther">Switch</button></div>
         <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist");
@@ -471,8 +461,8 @@
   // ---------- first-time choice: customer or therapist ----------
   function chooseMode() {
     $(".nav").classList.add("hide");
-    view.innerHTML = `<div style="padding-top:24px" class="center">
-      <img src="icon-512.png" alt="Mira Wellness" style="width:120px;height:120px;border-radius:50%;display:block;margin:0 auto 6px;box-shadow:0 6px 18px rgba(1,50,36,.25)">
+    view.innerHTML = `<div class="hero2 tall" style="--hero-img:url(img/relax.jpg)"><div class="txt"><img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:50%;box-shadow:0 4px 12px rgba(1,50,36,.25)"><h1 style="margin-top:8px">Relax at home</h1><div class="line"></div><p>Massage &amp; wellness that comes to you.</p></div></div>
+      <div class="center">
       <h1>Welcome to Mira Wellness</h1>
       <p class="muted">Home-service massage in Metro Manila.<br>How will you use the app?</p>
       <button class="btn block gold" id="m-cust" style="min-height:64px;font-size:17px;margin-top:16px">💆 I want a massage</button>

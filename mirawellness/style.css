@@ -359,3 +359,18 @@ h1, h2 { color: #0F3D26; }
 .tx .ti.out { background: #E6EEFB; }
 .tx .ti.red { background: #FBE7E3; }
 .t-card .avatar { border-radius: 18px; }
+
+/* v1.19: closer to the mockup */
+.top { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M100 8C64 10 40 34 42 74c38-2 60-28 58-66z' fill='%23ffffff' fill-opacity='.10'/%3E%3Cpath d='M44 72C60 50 76 34 98 12' stroke='%23ffffff' stroke-opacity='.14' stroke-width='3' fill='none'/%3E%3C/svg%3E") right 104px top -14px / 120px no-repeat, linear-gradient(120deg, #0A4A2A 0%, #12693F 55%, #23934F 100%); }
+.hero2.tall { min-height: 260px; }
+.hero2.tall .txt { padding-top: 26px; }
+.svc-card .head { min-height: 150px; }
+.svc-card .head .ph { width: 46%; max-width: 230px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24%); mask-image: linear-gradient(90deg, transparent 0, #000 24%); }
+.svc-banner { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; margin: 18px 0 6px; padding: 18px 16px; border-radius: 24px; color: #fff; background: radial-gradient(120% 160% at 100% 0%, #23934F 0%, #12693F 45%, #0A4A2A 100%); box-shadow: 0 10px 24px rgba(10,74,42,.25); }
+.svc-banner b { display: block; font-size: 20px; line-height: 1.15; }
+.svc-banner span { font-size: 14px; opacity: .9; }
+.svc-banner .lotus { flex: none; display: grid; place-items: center; }
+.svc-banner::after { pointer-events: none; content: ""; position: absolute; right: -18px; bottom: -22px; width: 110px; height: 110px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M90 10C55 12 35 35 38 72c35-2 54-26 52-62z' fill='%237BD389' fill-opacity='.55'/%3E%3Cpath d='M40 70C54 48 68 32 88 14' stroke='%230A4A2A' stroke-opacity='.4' stroke-width='2.5' fill='none'/%3E%3Ccircle cx='24' cy='80' r='9' fill='%23FCD1D7' fill-opacity='.9'/%3E%3C/svg%3E") center / contain no-repeat; }
+.avatar { background: linear-gradient(135deg, #2FAE62, #0A4A2A); }
+.book-bar .btn:disabled { opacity: 1; background: #D5E8DB; color: #44634F; box-shadow: 0 4px 14px rgba(10,74,42,.12); }
+.svc-card .head.slim .ph { width: 36%; }
