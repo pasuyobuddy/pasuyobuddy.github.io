@@ -5,10 +5,10 @@
   --ink: #1F2A2A;
   --muted: #667272;
   --line: #E2EBE5;
-  --field-border: #F2994A;
-  --field-focus: #E0730F;
-  --field-ring: rgba(242,153,74,.30);
-  --field-bg: #FFF8F1;
+  --field-border: #B9DCC6;
+  --field-focus: #12693F;
+  --field-ring: rgba(18,105,63,.18);
+  --field-bg: #EAF5EE;
   --ring: rgba(18,105,63,.22);
   --brand: #12693F;
   --brand-dark: #0A4A2A;
@@ -104,7 +104,7 @@ h3 { font-size: 15px; margin: 0 0 4px; }
 /* Forms */
 label { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin: 14px 0 6px; }
 input, select, textarea {
-  width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; min-height: 50px; border: 2px solid var(--field-border); border-radius: 16px; background: var(--field-bg); color: var(--ink);
+  width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; min-height: 50px; border: 1.5px solid var(--field-border); border-radius: 14px; background: var(--field-bg); color: var(--ink);
   transition: border-color .15s, box-shadow .15s, background-color .15s;
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--field-focus); background-color: #fff; box-shadow: 0 0 0 4px var(--field-ring); }
@@ -112,7 +112,7 @@ input::placeholder, textarea::placeholder { color: #7D8A8A; opacity: 1; }
 input[type=checkbox], input[type=radio], input[type=file] { min-height: 0; width: auto; }
 select {
   appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' fill='none' stroke='%23E0730F' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' fill='none' stroke='%230A4A2A' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat: no-repeat; background-position: right 14px center; background-size: 14px 9px;
 }
 textarea { min-height: 80px; resize: vertical; }
@@ -194,7 +194,7 @@ select.filt { min-width: 0; font-size: 13.5px; min-height: 46px; padding: 10px 2
 .banner.bad { background: var(--danger-soft); color: var(--danger); }
 .banner.ok { background: var(--ok-soft); color: var(--ok); }
 /* Therapist wallet */
-.card.wallet { border: 2px solid var(--field-border, #F2994A); }
+.card.wallet { border: 2px solid var(--field-border, #B9DCC6); }
 .wallet-total { font-size: 34px; font-weight: 800; color: var(--brand-dark); margin: 6px 0 10px; }
 .card.wallet .row { margin: 4px 0; }
 .hero { background: linear-gradient(135deg, var(--brand) 0%, #1F7A5E 100%); color: #fff; border-radius: 20px; padding: 20px; margin: 16px 0; }
