@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.26">
+<link rel="stylesheet" href="style.css?v=1.27">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.26"></script>
-<script src="common.js?v=1.26"></script>
+<script src="config.js?v=1.27"></script>
+<script src="common.js?v=1.27"></script>
 <script>
 (function () {
   "use strict";
@@ -176,18 +176,51 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   let cSearch = "";
   async function pCustomers() {
     const list = await MB.rpc("mb_admin_customers", { p_search: cSearch });
+    const crs = await MB.rpc("mb_admin_change_requests", {}, { quiet: true }).catch(() => []);
+    const pend = crs.filter((r) => r.status === "pending");
+    const diff = (k, r) => r.old[k] !== r.new[k] ? `<s class="muted">${esc(r.old[k] || "—")}</s> → <b>${esc(r.new[k])}</b>` : esc(r.new[k]);
     view.innerHTML = `<h1>Customers</h1>
+      <h2>Details change requests ${pend.length ? `<span class="badge pending">${pend.length}</span>` : ""}</h2>
+      <div id="crs">${crs.length ? crs.slice(0, 20).map((r) => `<div class="card" data-cr="${r.id}">
+        <div class="row"><b class="grow">${esc(r.old.full_name || r.old.email)}</b><span class="badge ${r.status === "pending" ? "pending" : r.status === "approved" ? "ok" : "bad"}">${r.status}</span></div>
+        <div class="small muted">${MB.fmtDate(r.created_at)} · ${esc(r.old.email)} · Reason: ${esc(r.reason)}</div>
+        <div class="small" style="margin-top:6px">Name: ${diff("full_name", r)}<br>Mobile: ${diff("phone", r)}<br>Address: ${diff("address", r)}<br>City: ${diff("area", r)}</div>
+        ${r.status === "pending" ? `<div class="btn-row" style="margin-top:8px"><button class="btn sm danger" data-crd="0">Reject</button><button class="btn sm" data-crd="1">Approve</button></div>` : r.admin_note ? `<div class="small muted">Note: ${esc(r.admin_note)}</div>` : ""}</div>`).join("")
+        : `<div class="card small muted">No requests. Verified customers (🔒 after their 1st completed massage) can't change their own details; they send a request here.</div>`}</div>
+      <h2>All customers</h2>
       <div class="row"><input id="cs" placeholder="Search name, phone or email" value="${esc(cSearch)}" class="grow"><button class="btn" id="cs-b">Search</button></div>
       <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Name</th><th>Contact</th><th>Bookings</th><th>Joined</th><th>Terms</th><th></th></tr></thead><tbody>
-      ${list.map((c) => `<tr data-id="${c.id}"><td>${esc(c.full_name || "—")}${c.is_therapist ? ' <span class="badge">therapist</span>' : ""}${c.blocked ? ' <span class="badge bad">blocked</span>' : ""}</td>
+      ${list.map((c) => `<tr data-id="${c.id}"><td>${esc(c.full_name || "—")}${c.verified ? ' <span class="badge ok" title="Verified: details locked">🔒 verified</span>' : ""}${c.address ? `<div class="small muted">${esc(c.address)}${c.area ? ", " + esc(c.area) : ""}</div>` : ""}${c.is_therapist ? ' <span class="badge">therapist</span>' : ""}${c.blocked ? ' <span class="badge bad">blocked</span>' : ""}</td>
         <td class="small">${esc(c.phone)}<br>${esc(c.email)}</td><td>${c.bookings}${c.cancelled ? `<div class="small muted">${c.cancelled} cancelled</div>` : ""}</td>
         <td class="small">${MB.fmtDate(c.created_at)}</td>
         <td class="small">${c.terms_accepted_at ? "✅ " + MB.fmtDate(c.terms_accepted_at) : c.terms_accepted_at === null ? '<span class="badge bad">Not yet</span>' : "—"}</td>
-        <td><button class="btn sm ${c.blocked ? "light" : "danger"}" data-b="${c.blocked ? 0 : 1}">${c.blocked ? "Unblock" : "Block"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No customers.</td></tr>`}
+        <td><button class="btn sm light" data-ed="1">Edit</button> <button class="btn sm ${c.blocked ? "light" : "danger"}" data-b="${c.blocked ? 0 : 1}">${c.blocked ? "Unblock" : "Block"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No customers.</td></tr>`}
       </tbody></table></div>`;
     const go = () => { cSearch = $("#cs").value.trim(); route(); };
     $("#cs-b").onclick = go; $("#cs").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    $("#crs").onclick = async (e) => {
+      const d = e.target.dataset.crd; if (d == null) return;
+      const id = Number(e.target.closest("[data-cr]").dataset.cr);
+      if (d === "1") { if (!(await MB.confirm("Approve change?", "The customer's details will be replaced with the new ones.", "Approve"))) return;
+        await MB.rpc("mb_admin_decide_change", { p_id: id, p_approve: true, p_note: "" }); MB.toast("Approved ✅"); }
+      else { const why = await MB.prompt("Reject request", "Reason (the customer will see it):", "", "Reject"); if (why == null) return;
+        await MB.rpc("mb_admin_decide_change", { p_id: id, p_approve: false, p_note: why }); MB.toast("Rejected."); }
+      route();
+    };
     $("table").onclick = async (e) => {
+      if (e.target.dataset.ed) {
+        const c = list.find((x) => x.id === e.target.closest("[data-id]").dataset.id);
+        const body = MB.modal("Edit customer", `<label>Full name</label><input id="ec-n" value="${esc(c.full_name)}">
+          <label>Mobile number</label><input id="ec-p" type="tel" value="${esc(c.phone)}">
+          <label>Permanent home address</label><textarea id="ec-a">${esc(c.address || "")}</textarea>
+          <label>City</label><select id="ec-c"><option value="">Choose city</option>${MB.AREAS.map((a) => `<option ${c.area === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+          <button class="btn block" id="ec-go" style="margin-top:14px">Save</button>`);
+        $("#ec-go", body).onclick = (ev) => MB.busy(ev.target, async () => {
+          await MB.rpc("mb_admin_edit_customer", { p_user: c.id, p_name: $("#ec-n", body).value, p_phone: $("#ec-p", body).value, p_address: $("#ec-a", body).value, p_area: $("#ec-c", body).value });
+          MB.closeModal(); MB.toast("Saved ✅"); route();
+        });
+        return;
+      }
       const b = e.target.dataset.b; if (b == null) return;
       const id = e.target.closest("[data-id]").dataset.id;
       if (b === "1" && !(await MB.confirm("Block customer?", "They will not be able to make new bookings.", "Block", true))) return;
