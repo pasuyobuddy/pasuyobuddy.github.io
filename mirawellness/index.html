@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.38">
+<link rel="stylesheet" href="style.css?v=1.39">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.38"></script>
-<script src="common.js?v=1.38"></script>
+<script src="config.js?v=1.39"></script>
+<script src="common.js?v=1.39"></script>
 <script>
 (function () {
   "use strict";
@@ -825,6 +825,7 @@
     }
     const me = S.me || (await refreshMe()) || {};
     const lock = !!me.verified, cr = me.change_request;
+    const complete = !!(me.full_name && me.phone && me.address && me.area);
     const ro = lock ? "readonly" : "";
     const field = (ic, label, inner) => `<div class="af"><span class="af-ic">${AI[ic]}</span><div class="af-body"><div class="af-in ${lock ? "locked" : ""}">${AI[ic]}${inner}${lock ? '<span class="af-lock">🔒</span>' : ""}</div></div></div>`;
     view.innerHTML = `<div class="acct-head"><div class="wm">${MB.LOTUS_GREEN || MB.LOTUS}</div><h1>My Account</h1><p>Manage your account information</p></div>
@@ -832,7 +833,9 @@
       ${cr && cr.status === "pending" ? `<div class="banner warn">⏳ Change request sent ${MB.fmtDate(cr.created_at)}. Waiting for admin approval.<div class="small">New: ${esc(cr.full_name)} · ${esc(cr.phone)} · ${esc(cr.address)}, ${esc(cr.area)}</div><button class="btn sm ghost" id="cr-x" style="margin-top:6px">Cancel request</button></div>` : ""}
       ${cr && cr.status === "approved" ? `<div class="banner ok">✅ Your details change was approved.</div>` : ""}
       ${cr && cr.status === "rejected" ? `<div class="banner bad">Your details change was not approved.${cr.admin_note ? " " + esc(cr.admin_note) : ""}</div>` : ""}
-      <div class="card acct">
+      <details class="card acct acct-fold" ${complete ? "" : "open"}>
+        <summary><span class="af-ic sm">${AI.user}</span><div class="grow"><b>${esc(me.full_name || "My details")}</b><div class="small muted">${[me.phone, me.area].filter(Boolean).map(esc).join(" · ") || "Tap to add your details"}${lock ? " · 🔒 verified" : ""}</div></div><span class="fold-ic">⌄</span></summary>
+        <div class="acct-body">
         ${field("user", "Full Name", `<input id="p-name" value="${esc(me.full_name)}" ${ro} placeholder="Full Name" aria-label="Full Name" autocomplete="name">`)}
         ${field("phone", "Mobile Number", `<input id="p-phone" type="tel" value="${esc(me.phone)}" ${ro} placeholder="Mobile Number" aria-label="Mobile Number">`)}
         ${field("pin", "Permanent Home Address", `<textarea id="p-addr" ${ro} placeholder="Permanent Home Address" aria-label="Permanent Home Address">${esc(me.address)}</textarea>`)}
@@ -841,7 +844,8 @@
         ${lock ? `<button class="btn block btn-save" id="p-req">${AI.edit} Request change</button>`
                : `<button class="btn block btn-save" id="p-save">${AI.save} Save</button>
                   <p class="small muted center" style="margin:8px 0 0">After your first completed massage these details are verified and locked.</p>`}
-      </div>
+        </div>
+      </details>
       <div class="card"><div class="row"><span class="set-ic">${MB.li.star}</span><h3 class="grow" style="margin:0">Favorite places</h3><button class="btn sm light" id="pl-add">+ Add place</button></div>
         <p class="small muted" style="margin:4px 0 8px">Places you book often (office, condo, family). Pick them when booking.</p>
         <div id="places"><div class="spinner"></div></div></div>

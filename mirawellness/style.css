@@ -535,3 +535,9 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 .af { margin-bottom: 12px; }
 .af-in input::placeholder, .af-in textarea::placeholder { color: #6B8A78; font-weight: 600; }
 .af-in textarea { min-height: 56px; }
+/* My Account details fold */
+.acct-fold > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.acct-fold > summary::-webkit-details-marker { display: none; }
+.acct-fold .fold-ic { font-size: 22px; color: var(--brand); transition: transform .2s; line-height: 1; }
+.acct-fold[open] .fold-ic { transform: rotate(180deg); }
+.acct-fold[open] > summary { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
