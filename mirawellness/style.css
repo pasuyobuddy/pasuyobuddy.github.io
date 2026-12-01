@@ -531,3 +531,7 @@ select.pill-sel option:disabled { color: #A3B2A8; }
 #a-dur .chip, #a-slots .chip { line-height: 1.2; }
 .btn.pulse { animation: mwpulse 1.2s ease-in-out 4; }
 @keyframes mwpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(242,177,45,.6); } 50% { box-shadow: 0 0 0 10px rgba(242,177,45,0); } }
+/* account fields without labels: tighter */
+.af { margin-bottom: 12px; }
+.af-in input::placeholder, .af-in textarea::placeholder { color: #6B8A78; font-weight: 600; }
+.af-in textarea { min-height: 56px; }
