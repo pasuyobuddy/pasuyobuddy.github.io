@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.32">
+<link rel="stylesheet" href="style.css?v=1.33">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.32"></script>
-<script src="common.js?v=1.32"></script>
+<script src="config.js?v=1.33"></script>
+<script src="common.js?v=1.33"></script>
 <script>
 (function () {
   "use strict";
@@ -228,6 +228,7 @@
       <div class="small">📅 <b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</div>
       <div class="small">📍 ${esc(b.address)}${b.area ? ", " + esc(b.area) : ""} · <a href="${mapLink(b.address + ", " + b.area)}" target="_blank" rel="noopener">Map</a></div>
       ${b.notes ? `<div class="small">📝 ${esc(b.notes)}</div>` : ""}
+      ${b.status === "awaiting_payment" ? `<div class="banner" style="margin:6px 0">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
       <div class="small">${b.payment_method === "gcash"
         ? (b.payment_status === "paid" ? `💙 <b>Paid by GCash ✅</b> no cash to collect · you get <b>${peso(b.therapist_earning)}</b> (added to your wallet)` : `💙 GCash · ${b.payment_status === "refunded" ? "refunded to customer" : "not paid"}`)
         : b.paid_at && Number(b.deposit_amount) > 0
@@ -267,8 +268,9 @@
     } else {
       if (a === "declined" && !(await MB.confirm("Decline this request?", "The customer will be asked to choose another time.", "Decline", true))) return;
       if (a === "completed" && !(await MB.confirm("Complete booking?", (S.bookings || []).some((x) => x.id === id && x.payment_method === "gcash") ? "Confirm the massage is done. Your earning goes to your wallet." : "Confirm the massage is done and you received the cash. The commission is taken from your wallet.", "Yes, complete"))) return;
-      await MB.busy(btn, () => MB.rpc("mb_set_booking_status", { p_booking: id, p_status: a }));
-      MB.toast({ confirmed: "Accepted ✅ The customer was notified.", declined: "Declined.", on_the_way: "Customer notified: you're on the way.", in_progress: "Massage started.", completed: "Completed 🎉" }[a]);
+      const res = await MB.busy(btn, () => MB.rpc("mb_set_booking_status", { p_booking: id, p_status: a }));
+      if (res && res.status === "awaiting_payment") MB.toast("Accepted ✅ The customer pays now. Don't go yet: we'll tell you when it's confirmed.");
+      else MB.toast({ confirmed: "Accepted ✅ The customer was notified.", declined: "Declined.", on_the_way: "Customer notified: you're on the way.", in_progress: "Massage started.", completed: "Completed 🎉" }[a]);
     }
     } catch (err) { /* message already shown */ }
     S.bookings = null; route();
@@ -283,10 +285,29 @@
     S.unread = unread;
     const sorted = (arr) => arr.sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
     const items = bTab === "req" ? sorted(list.filter((b) => b.status === "pending"))
-      : bTab === "up" ? sorted(list.filter((b) => ["confirmed", "on_the_way", "in_progress"].includes(b.status)))
+      : bTab === "up" ? sorted(list.filter((b) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(b.status)))
       : list.filter((b) => !MB.ACTIVE.includes(b.status));
-    $("#bl").innerHTML = items.length ? items.map(bookingCard).join("") : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>Nothing here yet.</p></div>`;
-    $("#bl").onclick = onBookingAction;
+    let open = [];
+    if (bTab === "req") open = await MB.rpc("mb_open_requests", {}, { quiet: true }).catch(() => []);
+    const openHtml = open.length ? `<h2>🔔 Open bookings near you</h2><p class="small muted" style="margin-top:-6px">Customers asking any free therapist. First to accept gets it.</p>` + open.map((o) => `
+      <div class="card open-req" data-req="${o.id}"><div class="row"><div class="grow"><b>${esc(o.type_name)} · ${o.duration_min} min</b><div class="small muted">📍 ${esc(o.area)} · ${o.payment_method === "gcash" ? "💙 GCash" : "💵 Cash"}</div></div>
+        <div class="right"><div class="price">${peso(o.price)}</div><div class="small">you earn ${peso(o.earning)}</div></div></div>
+        <div class="small">📅 <b>${MB.fmtWhen(o.start_at)}</b></div>${o.notes ? `<div class="small">📝 ${esc(o.notes)}</div>` : ""}
+        <div class="small muted">Open until ${MB.fmtTime(o.expires_at)}</div>
+        <button class="btn block gold" data-take style="margin-top:8px">✋ Accept this booking</button></div>`).join("") + `<h2>Requests for you</h2>` : "";
+    $("#bl").innerHTML = openHtml + (items.length ? items.map(bookingCard).join("") : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>Nothing here yet.</p></div>`);
+    $("#bl").onclick = async (e) => {
+      const tk = e.target.closest("[data-take]");
+      if (tk) {
+        const id = Number(tk.closest("[data-req]").dataset.req);
+        if (!(await MB.confirm("Accept this booking?", "You must be able to go at that time. Cancelling after accepting gives strikes.", "Yes, accept"))) return;
+        try { const x = await MB.busy(tk, () => MB.rpc("mb_take_request", { p_id: id }));
+          MB.toast(x.status === "awaiting_payment" ? "Accepted ✅ Waiting for the customer to pay." : "Accepted ✅ Booking confirmed.");
+          S.bookings = null; bTab = "up"; pageBookings(); } catch (x) { pageBookings(); }
+        return;
+      }
+      return onBookingAction(e);
+    };
   }
 
   // ---------- Schedule ----------
