@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.35">
+<link rel="stylesheet" href="style.css?v=1.36">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.35"></script>
-<script src="common.js?v=1.35"></script>
+<script src="config.js?v=1.36"></script>
+<script src="common.js?v=1.36"></script>
 <script>
 (function () {
   "use strict";
@@ -470,7 +470,11 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     }));
     $("#pm-connect").onclick = (e) => MB.busy(e.target, async () => {
       const { data, error } = await MB.sb.functions.invoke("mb-pay", { body: { action: "setup-webhook" } });
-      let msg = data && data.error; if (error) { try { msg = (await error.context.json()).error; } catch (x) { msg = MB.errMsg(error); } }
+      let msg = data && data.error, det = data && data.detail;
+      if (error) { try { const j = await error.context.json(); msg = j.error; det = j.detail; } catch (x) { msg = MB.errMsg(error); } }
+      // PayMongo's own reason (e.g. invalid key, webhook limit)
+      const why = det && det.errors && det.errors.length ? det.errors.map((x) => x.detail || x.code).join(" · ") : "";
+      if (msg && why) msg += " PayMongo says: " + why;
       $("#pm-res").innerHTML = msg ? "❌ " + esc(msg) : `✅ Connected (${esc(data.mode)} mode). PayMongo will now tell the app when GCash payments are done.`;
     });
     $("#nt-add").onclick = (e) => MB.busy(e.target, async () => {
