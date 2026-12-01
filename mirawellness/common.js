@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.33";
+  MB.version = C.appVersion || "1.34";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -215,6 +215,34 @@
   };
 
   // Renders the login / sign-up box into `el`. onDone() runs after a successful login.
+  // "check your email" screen with a resend button (60 s between sends)
+  MB.resendConfirm = async (email) => {
+    const { error } = await MB.sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: location.href.split("#")[0] } });
+    if (error) throw error;
+  };
+  MB.checkEmailScreen = (el, email, notYet, onBack) => {
+    el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div>
+      <h2>${notYet ? "Please confirm your email" : "Check your email"}</h2>
+      <p>${notYet ? "Your account is not confirmed yet. " : ""}We sent a confirmation link to <b>${MB.esc(email)}</b>. Tap it, then come back here and log in.</p>
+      <div class="banner info" style="text-align:left">📬 Can't find it? Check your <b>Spam</b> or <b>Promotions</b> folder. The email may come from <b>Mira Wellness</b> or <b>Supabase Auth</b>.</div>
+      <button class="btn block" id="ce-resend" type="button">📩 Resend confirmation email</button>
+      <p class="small muted" id="ce-note" style="margin:8px 0 0"></p>
+      <p class="center small" style="margin-top:12px"><a href="#" id="ce-back">Back to log in</a></p></div>`;
+    const b = MB.$("#ce-resend", el), note = MB.$("#ce-note", el);
+    let left = 0, timer = null;
+    const wait = (sec) => { left = sec; b.disabled = true; clearInterval(timer);
+      const tick = () => { if (left <= 0) { clearInterval(timer); b.disabled = false; b.textContent = "📩 Resend confirmation email"; return; } b.textContent = `Resend again in ${left}s`; left--; };
+      tick(); timer = setInterval(tick, 1000); };
+    if (!notYet) wait(60);
+    b.onclick = async () => {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = "Sending…";
+      try { await MB.resendConfirm(email); note.textContent = "✅ Sent again. Please check your inbox and spam folder."; MB.toast("Confirmation email sent 📩"); wait(60); }
+      catch (err) { const m = err.message || ""; note.textContent = /rate|seconds|too many/i.test(m) ? "Please wait a minute before sending again." : MB.errMsg(err); wait(60); }
+    };
+    MB.$("#ce-back", el).onclick = (e) => { e.preventDefault(); clearInterval(timer); onBack && onBack(); };
+  };
+
   MB.renderAuth = (el, opts) => {
     opts = opts || {};
     const redirect = location.href.split("#")[0];
@@ -242,7 +270,12 @@
           <button class="btn block" style="margin-top:16px">${mode === "signup" ? "Create account" : "Log in"}</button>
           <p class="center small">${mode === "signup"
             ? `Already have an account? <a href="#" data-m="login">Log in</a>`
-            : `New here? <a href="#" data-m="signup">Create an account</a> · <a href="#" data-m="forgot">Forgot password?</a>`}</p>`;
+            : `New here? <a href="#" data-m="signup">Create an account</a> · <a href="#" data-m="forgot">Forgot password?</a><br><a href="#" data-m="resend">Didn't get the confirmation email?</a>`}</p>`;
+      } else if (mode === "resend") {
+        f.innerHTML = `<p class="small muted">Enter the email you signed up with. We'll send the confirmation link again.</p>
+          <label>Email</label><input name="email" type="email" required placeholder="you@email.com">
+          <button class="btn block" style="margin-top:16px">📩 Resend confirmation email</button>
+          <p class="center small"><a href="#" data-m="login">Back to log in</a></p>`;
       } else if (mode === "forgot") {
         f.innerHTML = `<label>Email</label><input name="email" type="email" required placeholder="you@email.com">
           <button class="btn block" style="margin-top:16px">Send reset link</button>
@@ -271,6 +304,7 @@
         try {
           if (mode === "login") {
             const { error } = await MB.sb.auth.signInWithPassword({ email: v("email"), password: f.elements.password.value });
+            if (error && /not confirmed/i.test(error.message || "")) { const em = v("email"); MB.checkEmailScreen(el, em, true, () => { mode = "login"; draw(); }); return; }
             if (error) throw error;
           } else if (mode === "signup") {
             if (v("phone").replace(/\D/g, "").length < 10) throw new Error("Please enter a valid mobile number.");
@@ -278,7 +312,11 @@
             const { data, error } = await MB.sb.auth.signUp({ email: v("email"), password: f.elements.password.value,
               options: { data: { full_name: v("name"), phone: v("phone"), terms_accepted: "true", terms_version: MB.TERMS_VERSION }, emailRedirectTo: redirect } });
             if (error) throw error;
-            if (!data.session) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><h2>Check your email</h2><p>We sent a confirmation link to <b>${MB.esc(v("email"))}</b>. Tap it, then come back here and log in.</p></div>`; return; }
+            if (!data.session) { const em = v("email"); MB.checkEmailScreen(el, em, false, () => { mode = "login"; draw(); }); return; }
+          } else if (mode === "resend") {
+            const em = v("email");
+            await MB.resendConfirm(em);
+            MB.checkEmailScreen(el, em, false, () => { mode = "login"; draw(); }); return;
           } else if (mode === "forgot") {
             const { error } = await MB.sb.auth.resetPasswordForEmail(v("email"), { redirectTo: redirect });
             if (error) throw error;
