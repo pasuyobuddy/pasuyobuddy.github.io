@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.39">
+<link rel="stylesheet" href="style.css?v=1.40">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.39"></script>
-<script src="common.js?v=1.39"></script>
+<script src="config.js?v=1.40"></script>
+<script src="common.js?v=1.40"></script>
 <script>
 (function () {
   "use strict";
@@ -65,20 +65,21 @@
   async function route() {
     const h = location.hash.replace(/^#/, "");
     const [r, arg] = h.split("/");
-    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc" || r === "camp" || r === "any") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
+    $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r || "home") || ((r === "t" || r === "svc" || r === "camp" || r === "any" || r === "pick") && a.dataset.r === "home") || (r === "book" && a.dataset.r === "home")));
     window.scrollTo(0, 0);
     try {
+      if (r === "pick") return await pageChoose();
       if (r === "svc" && arg) return await pageService(arg);
       if (r === "camp" && arg) return await pageCampaign(arg);
       if (r === "any" && arg) return await pageAny(arg);
       if (r === "t" && arg) return await pageTherapist(arg);
-      if (r === "book") return await pageBook();
+      if (r === "book") return await pageBook(arg);
       if (r === "done") return pageDone(arg);
       if (r === "paid" && arg) return await pagePaid(Number(arg));
       if (r === "payfail" && arg) return await pagePayFail(Number(arg));
       if (r === "bookings") return await pageBookings();
       if (r === "chat" && arg) { await pageBookings(); return MB.openChat(Number(arg), () => { history.replaceState(null, "", "#bookings"); pageBookings(); }); }
-      if (r === "account") return await pageAccount();
+      if (r === "account") return await pageAccount(arg);
       return await pageHome();
     } catch (e) {
       view.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
@@ -240,7 +241,7 @@
       <div class="hero2 hero3" style="--hero-img:url(${ty ? MB.typeImg(ty.name) : "img/hero.jpg"})"><div class="txt">
         <h1>${ty ? tName(ty.name) : "Relax · Refresh · Rejuvenate"}</h1>
         <p>${ty ? esc(ty.description || "Trusted therapists come to your home.") : "Your wellness, our priority. Trusted therapists come to your home."}</p>
-        <button class="btn hero-btn" id="hero-book">Book Now →</button></div></div>
+        <button class="btn hero-btn" id="hero-book">Book a Massage →</button></div></div>
       <div id="camp-banners"></div>
       <div class="tbtns" id="type-chips">
         ${tb("", "All", MB.typeIcon("*all"))}
@@ -249,7 +250,7 @@
         ${S.types.length > 3 ? `<button class="tbtn" id="t-more"><span class="ic">${MB.typeIcon("*more")}</span><span class="lb">More</span></button>` : ""}
       </div>
       <div class="sec-head" id="svc-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
-      <div class="svc-grid" id="svc-grid"><div class="spinner"></div></div>
+      <div class="svc-list" id="svc-grid"><div class="spinner"></div></div>
       <div class="feel"><span class="lf">${MB.typeIcon("*all")}</span><div><b>Relax. Rejuvenate. Feel Better.</b><br><span>Your wellness is our priority.</span></div></div>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     const pickType = (id) => { f.type = id === "" || id == null ? null : Number(id); pageHome(); };
@@ -261,7 +262,7 @@
       }
       const x = e.target.closest("[data-type]"); if (x) pickType(x.dataset.type);
     };
-    $("#hero-book").onclick = () => { if (ty) location.hash = "svc/" + ty.id; else $("#svc-head").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    $("#hero-book").onclick = () => { location.hash = ty ? "svc/" + ty.id : "pick"; };
     const va = $("#svc-all"); if (va) va.onclick = (e) => { e.preventDefault(); pickType(""); };
     $("#svc-grid").onclick = (e) => { const x = e.target.closest("[data-st]"); if (x) location.hash = "svc/" + x.dataset.st; };
     drawCampBanners();
@@ -278,18 +279,32 @@
     grid.innerHTML = items.length ? items.map(svcTile).join("")
       : `<div class="empty" style="grid-column:1/-1"><div class="big">${MB.LOTUS_GREEN}</div><p>No therapists offer this massage yet.<br>Please choose another one.</p></div>`;
   }
-  const svcTile = (x) => `<div class="svc-tile">
-      <div class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})">${x.rating ? `<span class="rt">★ ${Number(x.rating).toFixed(1)}</span>` : ""}</div>
-      <b>${tName(x.name)}</b>
-      ${x.min_price != null ? `<div class="small">${MB.icons.clock.replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px"')} ${x.min_duration} min | <b>from ${peso(x.min_price)}</b></div>` : ""}
-      <button class="btn sm ghost block" data-st="${x.id}">Book Now</button></div>`;
+  const svcTile = (x) => `<button class="svc-row" data-st="${x.id}"><span class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})"></span>
+      <span class="grow"><b>${tName(x.name)}</b>${x.description ? `<span class="d">${esc(x.description)}</span>` : ""}
+      ${x.min_price != null ? `<span class="p">${x.min_duration} min · from <b style="display:inline;font-size:inherit">${peso(x.min_price)}</b>${x.rating ? ` · ★ ${Number(x.rating).toFixed(1)}` : ""}</span>` : ""}</span><span class="chev">${AI.chev}</span></button>`;
+
+  // ---------- Step 1: choose a service ----------
+  async function pageChoose() {
+    S.wantType = null;
+    view.innerHTML = `${pgHead("Book a Massage", "#")}${stepper(1)}<h2 style="margin-top:0">Choose a Service</h2><div id="pk" class="svc-list"><div class="spinner"></div></div>
+      <button class="btn block pill-lg" id="pk-go" style="margin-top:16px">Continue</button>`;
+    const ts = await MB.rpc("mb_type_summary", { p_area: null }, { quiet: true }).catch(() => null);
+    const items = ts && ts.length ? ts : S.types.map((x) => ({ id: x.id, name: x.name, description: x.description, image_url: x.image_url }));
+    if (!items.length) { $("#pk").innerHTML = `<div class="empty">No massage types yet.</div>`; return; }
+    let sel = items.some((x) => x.id === S.pickType) ? S.pickType : items[0].id;
+    const draw = () => { $("#pk").innerHTML = items.map((x) => `<button class="pick-row ${x.id === sel ? "on" : ""}" data-id="${x.id}"><span class="ph" style="background-image:url(${esc(x.image_url || MB.typeImg(x.name))})"></span>
+      <span class="grow"><b>${tName(x.name)}</b>${x.description ? `<span class="d">${esc(x.description)}</span>` : ""}${x.min_price != null ? `<span class="p">${x.min_duration} min · from ${peso(x.min_price)}</span>` : ""}</span><span class="radio"></span></button>`).join(""); };
+    draw();
+    $("#pk").onclick = (e) => { const b = e.target.closest("[data-id]"); if (!b) return; sel = Number(b.dataset.id); S.pickType = sel; draw(); };
+    $("#pk-go").onclick = () => { location.hash = "svc/" + sel; };
+  }
 
   // ---------- Book a service: 1) city  2) therapist ----------
   async function pageService(id) {
     const f = S.filters, ty = S.types.find((x) => String(x.id) === String(id));
     if (!ty) { location.hash = ""; return; }
     S.wantType = ty.id;
-    view.innerHTML = `<p><a href="#">‹ Back</a></p>
+    view.innerHTML = `${pgHead("Book a Massage", "#pick")}${stepper(1)}
       <div class="hero2 hero3" style="--hero-img:url(${MB.typeImg(ty.name)});min-height:170px"><div class="txt"><h1>${tName(ty.name)}</h1><p>${esc(ty.description || "")}</p></div></div>
       <div class="step"><span class="no">1</span><h2>Where are you? 📍</h2></div>
       <div class="chips wrapchips region-pick hide" id="regions"></div>
@@ -357,7 +372,7 @@
     t.services.forEach((s) => { (byType[s.type_name] = byType[s.type_name] || { desc: s.type_description, list: [] }).list.push(s); });
     const days = {}; t.availability.forEach((a) => (days[a.weekday] = days[a.weekday] || []).push(MB.time12(a.start) + "–" + MB.time12(a.end)));
     view.innerHTML = `
-      <p><a href="${S.wantType ? "#svc/" + S.wantType : "#"}">‹ Back</a></p>
+      ${pgHead("Choose Your Therapist", S.wantType ? "#svc/" + S.wantType : "#")}${stepper(1)}
       <div class="card">
         <div class="row top-al">
           <img class="avatar lg" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
@@ -413,63 +428,77 @@
   }
 
   // ---------- Book: date, time, address ----------
-  async function pageBook() {
+  async function pageBook(arg) {
     if (!S.sel || !S.therapist) { location.hash = ""; return; }
+    if (arg === "confirm") return pageConfirm();
     S.onAreaChange = null;
-    const t = S.therapist, s = S.sel, me = S.me || {};
+    const t = S.therapist, s = S.sel, me = S.me || {}, F = S.form = S.form || {};
     const nDays = Number(S.settings.booking_days || 14);
     if (!S.date) S.date = MB.manilaDate(0);
-    if (!S.pay || !online()) S.pay = online() ? "gcash" : "cash";
-    view.innerHTML = `
-      <p><a href="#t/${t.id}">‹ Back</a></p>
-      <div class="card svc-card"><div class="head slim" style="min-height:110px"><div class="txt"><div class="row"><img class="avatar sm" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
-        <div class="grow"><h3 style="font-size:18px;margin:0">${esc(s.type_name)} · ${s.duration_min} min</h3><div class="small muted">with ${esc(t.display_name)}</div></div></div>
-        <div class="price" style="font-size:22px;margin-top:8px">${peso(s.price)}</div></div>
-        <div class="ph" style="--img:url(${MB.typeImg(s.type_name)})"></div></div></div>
-      <h2>1. Choose a date</h2>
-      <div class="chips" id="dates">${Array.from({ length: nDays + 1 }, (_, i) => {
-        const d = MB.manilaDate(i), p = MB.dateParts(d);
-        return `<button class="chip date-chip ${S.date === d ? "on" : ""}" data-d="${d}">${i === 0 ? "Today" : i === 1 ? "Tmrw" : p.dow}<b>${p.day}</b>${p.mon}</button>`;
-      }).join("")}</div>
-      <h2>2. Choose a time</h2>
-      <div id="slots"><div class="spinner"></div></div>
-      <h2>3. Where should the therapist go?</h2>
-      <div class="card">
+    const addr0 = F.addr != null ? F.addr : (me.address || ""), area0 = F.area || me.area || t.area, phone0 = F.phone != null ? F.phone : (me.phone || "");
+    view.innerHTML = `${pgHead("Booking Details", "#t/" + t.id)}${stepper(2)}
+      <div class="card"><h3 style="margin:0 0 10px">Order Summary</h3><div class="order"><span class="ph" style="background-image:url(${MB.typeImg(s.type_name)})"></span>
+        <div class="grow"><b>${esc(s.type_name)} Massage</b><div class="small muted">${s.duration_min} minutes · with ${esc(t.display_name)}</div><div class="price" style="font-size:18px">${peso(s.price)}</div></div>
+        <a class="btn sm light" href="#t/${t.id}">Change</a></div></div>
+      <div class="card"><div class="blk-h"><span class="ic">${AI.cal}</span><b>Preferred Date</b></div>
+        <div class="chips" id="dates">${Array.from({ length: nDays + 1 }, (_, i) => {
+          const d = MB.manilaDate(i), p = MB.dateParts(d);
+          return `<button class="chip date-chip ${S.date === d ? "on" : ""}" data-d="${d}">${i === 0 ? "Today" : i === 1 ? "Tmrw" : p.dow}<b>${p.day}</b>${p.mon}</button>`;
+        }).join("")}</div></div>
+      <div class="card"><div class="blk-h"><span class="ic">${AI.clock}</span><b>Preferred Time</b></div><div id="slots"><div class="spinner"></div></div></div>
+      <div class="card"><div class="blk-h"><span class="ic">${AI.pin}</span><b>Service Location</b></div>
         <div class="addr-pick" id="addr-pick"></div>
         <label for="b-addr">Booking address</label>
-        <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(me.address || "")}</textarea>
+        <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(addr0)}</textarea>
         <label for="b-area">City</label>
-        <select id="b-area">${MB.cityOptions(me.area || t.area)}</select>
-        <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav"> ⭐ Save this as a favorite place</label>
-          <input id="b-fav-l" placeholder="Name it, e.g. Office, Mom's house"></div>
+        <select id="b-area">${MB.cityOptions(area0)}</select>
+        <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
+          <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
-        <input id="b-phone" type="tel" value="${esc(me.phone || "")}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
-        ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Request change.</div>` : ""}
-        <label for="b-notes">Notes for the therapist (optional)</label>
-        <textarea id="b-notes" placeholder="e.g. gate code, pressure preference, pain areas"></textarea>
-      </div>
-      <div class="card code-box"><label for="b-code">🎟️ Voucher or promo code</label>
+        <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
+        ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div>
+      <div class="card"><div class="blk-h"><span class="ic">${AI.note}</span><b>Special Request <span class="muted" style="font-weight:500">(Optional)</span></b></div>
+        <textarea id="b-notes" placeholder="e.g., female therapist, gate code, pressure preference, pain areas">${esc(F.notes || "")}</textarea></div>
+      <div class="card code-box"><label for="b-code" style="margin-top:0">🎟️ Voucher or promo code</label>
         <div class="row"><input id="b-code" class="grow" placeholder="e.g. WELCOME100" value="${esc(S.code || "")}" autocapitalize="characters"><button class="btn sm" id="b-code-go" type="button">Apply</button></div>
         <div class="small" id="b-code-msg"></div></div>
-      ${online() ? `<h2>4. How will you pay?</h2>
-      <div class="card" id="paybox">
-        <button class="svc ${S.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash${S.settings.online_payments === "test" ? ' <span class="badge warn">TEST</span>' : ""}<div class="small muted" style="font-weight:400">Pay now. Full refund if the therapist can't come.</div></span></button>
-        <button class="svc ${S.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400" id="cash-desc"></div></span></button>
-      </div>` : ""}
-      <div class="card" id="summary"></div>
-      <button class="btn block gold" id="confirm"></button>
-      <p class="small muted center" id="pay-note"></p>`;
-    const pb = $("#paybox"); if (pb) pb.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; S.pay = b.dataset.pay; $$("#paybox .svc").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
+      <button class="btn block pill-lg" id="b-next">Continue</button>`;
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
-    $("#confirm").onclick = (e) => MB.busy(e.target, confirmBooking);
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
+    $("#b-next").onclick = () => {
+      if (!S.slot) return MB.toast("Please choose a time.", true);
+      const addr = $("#b-addr").value.trim(), area = $("#b-area").value, phone = $("#b-phone").value.trim();
+      if (addr.length < 8) return MB.toast("Please enter your full address.", true);
+      if (!area) return MB.toast("Please choose your city.", true);
+      if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
+      S.form = { addr, area, phone, notes: $("#b-notes").value.trim(), fav: !!($("#b-fav") && $("#b-fav").checked), favLabel: $("#b-fav-l") ? $("#b-fav-l").value : "" };
+      location.hash = "book/confirm";
+    };
     if (S.quoteFor !== S.sel.id) S.quote = null;
     getQuote(!!S.code);
-    drawSummary(); drawAddrPick();
+    drawAddrPick();
     const on = $("#dates .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
     await loadSlots();
+  }
+  // ---------- Step 3: confirm ----------
+  async function pageConfirm() {
+    const t = S.therapist, s = S.sel, F = S.form;
+    if (!F || !F.addr || !S.slot) { location.hash = "book"; return; }
+    if (!S.pay || !online()) S.pay = online() ? "gcash" : "cash";
+    view.innerHTML = `${pgHead("Confirm Booking", "#book")}${stepper(3)}
+      <div class="card" id="summary"></div>
+      ${online() ? `<div class="card" id="paybox"><h3 style="margin:0 0 6px">How will you pay?</h3>
+        <button class="svc ${S.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash${S.settings.online_payments === "test" ? ' <span class="badge warn">TEST</span>' : ""}<div class="small muted" style="font-weight:400">Pay after your therapist accepts. Full refund if the therapist can't come.</div></span></button>
+        <button class="svc ${S.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400" id="cash-desc"></div></span></button></div>` : ""}
+      <div class="payinfo"><span class="ic">${AI.shield}</span><div class="small" id="pay-note"></div></div>
+      <button class="btn block pill-lg" id="confirm"></button>`;
+    const pb = $("#paybox"); if (pb) pb.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; S.pay = b.dataset.pay; $$("#paybox .svc").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
+    $("#confirm").onclick = (e) => MB.busy(e.target, confirmBooking);
+    if (S.quoteFor !== S.sel.id) S.quote = null;
+    drawSummary();
+    getQuote(false);
   }
   async function drawAddrPick() {
     const el = $("#addr-pick"); if (!el) return;
@@ -510,26 +539,28 @@
   }
   function drawSummary() {
     const el = $("#summary"); if (!el) return;
-    const q = S.quote, fin = q ? Number(q.price) : S.sel.price;
+    const F = S.form || {}, s = S.sel, t = S.therapist;
+    const q = S.quote, fin = q ? Number(q.price) : Number(s.price);
     const dep = S.pay === "cash" ? depositFor(fin) : 0;
-    const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash now, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Pay your therapist after the massage.";
-    const off = (n, lbl) => Number(n) > 0 ? `<div class="row small" style="color:var(--danger)"><span class="grow">${lbl}</span><span>−${peso(n)}</span></div>` : "";
-    el.innerHTML = `<h3>Summary</h3>
-      <div class="row small"><span class="grow muted">Massage</span><span>${esc(S.sel.type_name)}, ${S.sel.duration_min} min</span></div>
-      <div class="row small"><span class="grow muted">Therapist</span><span>${esc(S.therapist.display_name)}</span></div>
-      <div class="row small"><span class="grow muted">When</span><span>${S.slot ? MB.fmtWhen(S.slot) : '<span class="muted">Choose a time</span>'}</span></div>
-      <div class="row small"><span class="grow muted">Payment</span><span>${S.pay === "gcash" ? "💙 GCash (pay now)" : dep > 0 ? "💵 Cash + GCash deposit" : "💵 Cash after massage"}</span></div>
-      ${S.pay === "cash" && dep > 0 ? `<div class="row small"><span class="grow muted">Deposit now (GCash)</span><span>${peso(dep)}</span></div>
-      <div class="row small"><span class="grow muted">Cash after the massage</span><span>${peso(fin - dep)}</span></div>` : ""}
-      <div class="sep"></div>
-      ${q && Number(q.discount) > 0 ? `<div class="row small"><span class="grow muted">Price</span><span>${peso(q.list_price)}</span></div>
-        ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
-      <div class="row"><b class="grow">Total</b><b class="price">${peso(fin)}</b></div>
-      ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:4px">🎉 You save ${peso(q.discount)}</div>` : ""}`;
-    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = "📩 Send booking request";
-    const n = $("#pay-note"); if (n) n.innerHTML = `<b>No payment now.</b> ${esc(S.therapist.display_name)} has ${S.settings.accept_min || 15} minutes to accept. ` + (S.pay === "gcash"
+    const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash after acceptance, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Pay your therapist after the massage.";
+    const off = (n, lbl) => Number(n) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1;color:var(--danger)">${lbl}</span><span class="v" style="color:var(--danger);flex:none">−${peso(n)}</span></div>` : "";
+    el.innerHTML = `<h3 style="margin:0 0 10px">Booking Summary</h3>
+      <div class="order" style="margin-bottom:6px"><span class="ph" style="background-image:url(${MB.typeImg(s.type_name)})"></span><div class="grow"><b>${esc(s.type_name)} Massage</b><div class="small muted">${s.duration_min} minutes · with ${esc(t.display_name)}</div></div></div>
+      <div class="sum-rows">
+        <div class="r"><span class="ic">${AI.cal}</span><span class="k">Date</span><span class="v">${MB.fmtDate(S.slot)}</span></div>
+        <div class="r"><span class="ic">${AI.clock}</span><span class="k">Time</span><span class="v">${MB.fmtTime(S.slot)}</span></div>
+        <div class="r"><span class="ic">${AI.pin}</span><span class="k">Location</span><span class="v">${esc(F.addr)}, ${esc(F.area)}</span></div>
+        ${F.notes ? `<div class="r"><span class="ic">${AI.note}</span><span class="k">Request</span><span class="v">${esc(F.notes)}</span></div>` : ""}
+        ${q && Number(q.discount) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1">Price</span><span class="v" style="flex:none">${peso(q.list_price)}</span></div>
+          ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
+      </div>
+      <div class="total-row"><b>Total</b><b class="price">${peso(fin)}</b></div>
+      ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:6px">🎉 You save ${peso(q.discount)}</div>` : ""}
+      ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}`;
+    const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = "Confirm Booking";
+    const n = $("#pay-note"); if (n) n.innerHTML = `<b>No payment now.</b> ${esc(t.display_name)} has ${S.settings.accept_min || 15} minutes to accept. ` + (S.pay === "gcash"
       ? `Then you pay ${peso(fin)} by GCash within ${S.settings.pay_minutes || 15} minutes to confirm. <a href="refund.html">Refund rules</a>`
-      : dep > 0 ? `Then you pay the ${peso(dep)} deposit by GCash within ${S.settings.pay_minutes || 15} minutes to confirm, and ${peso(fin - dep)} cash after the massage. <a href="refund.html">Refund rules</a>`
+      : dep > 0 ? `Then you pay the ${peso(dep)} deposit by GCash within ${S.settings.pay_minutes || 15} minutes to confirm. <a href="refund.html">Refund rules</a>`
       : "Pay cash to your therapist after the massage.");
   }
   async function getQuote(showMsg) {
@@ -545,11 +576,10 @@
     drawSummary();
   }
   async function confirmBooking() {
-    if (!S.slot) return MB.toast("Please choose a time.", true);
-    const addr = $("#b-addr").value.trim(), area = $("#b-area").value, phone = $("#b-phone").value.trim(), notes = $("#b-notes").value.trim();
-    if (addr.length < 8) return MB.toast("Please enter your full address.", true);
-    if (!area) return MB.toast("Please choose your city.", true);
-    if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
+    const F = S.form || {};
+    if (!S.slot) { location.hash = "book"; return MB.toast("Please choose a time.", true); }
+    const addr = F.addr, area = F.area, phone = F.phone, notes = F.notes || "";
+    if (!addr || addr.length < 8 || !area || !phone) { location.hash = "book"; return MB.toast("Please fill in your booking details.", true); }
     if (!MB.session) {
       const ok = await MB.loginModal("Log in to book", "Your booking details stay saved.");
       if (!ok) return;
@@ -564,14 +594,15 @@
       const b = await MB.rpc("mb_create_booking_v3", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "" });
       S.code = ""; S.quote = null;
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
-      const fv = $("#b-fav"); if (fv && fv.checked) await MB.rpc("mb_save_place", { p_label: $("#b-fav-l").value, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
+      if (F.fav) await MB.rpc("mb_save_place", { p_label: F.favLabel, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
+      S.form = null;
       if (b.status === "awaiting_payment") { S.sel = null; S.slot = null; await startPay(b.id); return; }
       S.lastBooking = { id: b.id, when: S.slot, type: S.sel.type_name, dur: S.sel.duration_min, name: S.therapist.display_name, price: Number(b.price), pay: S.pay, dep: Number(b.deposit_amount) > 0 };
       S.sel = null; S.slot = null;
       location.hash = "done/" + b.id;
       refreshMe();
       MB.enablePush(false);
-    } catch (e) { if (/taken/i.test(e.message || "")) loadSlots(); }
+    } catch (e) { if (/taken/i.test(e.message || "")) { location.hash = "book"; } }
   }
 
   function pageDone() {
@@ -678,9 +709,9 @@
   async function pageBookings() {
     if (!MB.session) { view.innerHTML = `<div class="card" id="auth"></div>`; MB.renderAuth($("#auth"), { title: "Log in to see your bookings", onDone: async () => { await refreshMe(); route(); } }); return; }
     view.innerHTML = `<h1 class="ttl">${MB.icons.cal.replace("<svg", '<svg width="28" height="28"')} My Bookings</h1>
-      <div class="tabs"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
+      <div class="seg"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
       <div id="blist"><div class="spinner"></div></div>`;
-    $(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
+    $(".seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
     const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
     const now = Date.now();
     let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
@@ -695,12 +726,13 @@
         <div class="small muted">Sent to free therapists. <span data-cd="${q.expires_at}"></span> left.${Number(q.carry_amount) ? " Your payment is kept for this." : ""}</div></div></div>
         <div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" data-rqx>Cancel search</button></div></div>`).join("")
       + lostReqs.map((q) => `<div class="card small muted">😞 No therapist took your ${esc(q.type_name)} on ${MB.fmtWhen(q.start_at)}.${Number(q.carry_amount) ? " Your payment is being refunded." : ""} <a href="#">Try another time</a></div>`).join("");
-    if (!list.length && !reqHtml) { el.innerHTML = `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${bookTab === "up" ? "No upcoming bookings." : "No past bookings yet."}</p><a class="btn" href="#">Book a massage</a></div>` + takeCare(); return; }
+    if (!list.length && !reqHtml) { el.innerHTML = bookTab === "up"
+      ? `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><h2>Wellness on the way!</h2><p>Your upcoming bookings will appear here.</p><a class="btn ghost" href="#pick" style="min-width:220px">Book a Massage</a></div>`
+      : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No past bookings yet.</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
     el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
         <div class="row"><img class="bk-thumb" src="${esc(MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
-          <div class="grow"><b>${esc(b.type_name)} · ${b.duration_min} min</b><div class="small muted">${esc(b.therapist ? b.therapist.name : "")}</div></div>
-          ${MB.badge(b.status)}</div>
+          <div class="grow"><span class="bk-state">${MB.badge(b.status)}</span><b style="display:block;font-size:17px;color:var(--brand-dark)">${esc(b.type_name)} Massage</b><div class="small muted">${b.duration_min} min · ${esc(b.therapist ? b.therapist.name : "")}</div></div></div>
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
         <div class="bk-row"><span class="i">📍</span>${esc(b.address)}</div>
@@ -776,25 +808,60 @@
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>'),
   };
   const cityOpts = (sel) => MB.cityOptions(sel);
+  Object.assign(AI, {
+    chev: svg('<path d="M9 5l7 7-7 7"/>'), back: svg('<path d="M15 5l-7 7 7 7"/>'),
+    home: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
+    star: svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>'),
+    bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+    shield: svg('<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>'),
+    help: svg('<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+    pencil: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>'),
+    cal: svg('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    note: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'),
+    out: svg('<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M15 8l5 4-5 4M20 12H9"/>'),
+    key: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    wallet: svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>'),
+  });
+  const stepper = (n) => `<div class="stepper">${["Service", "Details", "Confirm"].map((l, i) => { const k = i + 1, st = k < n ? "done" : k === n ? "cur" : "";
+    return `<div class="st ${st}"><span class="dot">${k}</span><span class="lb">${l}${k < n ? " ✓" : ""}</span></div>`; }).join('<span class="ln"></span>')}</div>`;
+  const pgHead = (title, back, right) => `<div class="pghead"><a class="pgback" href="${back}" aria-label="Back">${AI.back}</a><h1>${esc(title)}</h1>${right || ""}</div>`;
   async function loadPlaces() { try { S.places = await MB.rpc("mb_my_places", {}, { quiet: true }); } catch (e) { S.places = []; } return S.places; }
+  const placeIcon = (l) => /home|house|bahay/i.test(l) ? AI.home : /office|work|opisina|condo|building/i.test(l) ? AI.city : AI.pin;
   async function drawPlaces() {
     const el = $("#places"); if (!el) return;
-    const list = await loadPlaces();
-    el.innerHTML = list.length ? list.map((p) => `<div class="place-row" data-id="${p.id}"><span class="af-ic sm">${AI.pin}</span><div class="grow"><b>${esc(p.label)}</b><div class="small muted">${esc(p.address)}, ${esc(p.area)}</div></div><button class="btn sm ghost" data-del="${p.id}" aria-label="Delete" style="color:var(--danger)">${MB.li.trash}</button></div>`).join("")
-      : `<div class="small muted">No saved places yet.</div>`;
-    el.onclick = async (e) => { const b = e.target.closest("[data-del]"); if (!b) return;
-      if (!(await MB.confirm("Delete place?", "Remove this saved place?", "Delete", true))) return;
-      S.places = await MB.rpc("mb_delete_place", { p_id: Number(b.dataset.del) }); drawPlaces(); };
+    const me = S.me || {}, list = await loadPlaces();
+    const home = me.address ? `<div class="place-card"><span class="lr-ic">${AI.home}</span><div class="grow"><b>Home</b><div class="small muted">${esc(me.address)}${me.area ? ", " + esc(me.area) : ""}</div></div>
+      ${me.verified ? `<span class="ib" title="Verified, locked">${AI.lock}</span>` : `<a class="ib" href="#account/profile" aria-label="Edit">${AI.pencil}</a>`}</div>` : "";
+    el.innerHTML = home + (list.map((p) => `<div class="place-card" data-id="${p.id}"><span class="lr-ic">${placeIcon(p.label)}</span><div class="grow"><b>${esc(p.label)}</b><div class="small muted">${esc(p.address)}, ${esc(p.area)}</div></div>
+      <button class="ib" data-edit="${p.id}" aria-label="Edit">${AI.pencil}</button><button class="ib del" data-del="${p.id}" aria-label="Delete">${AI.trash}</button></div>`).join("")
+      || (home ? "" : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No saved places yet.<br>Tap <b>+ Add Place</b>.</p></div>`));
+    el.onclick = async (e) => {
+      const d = e.target.closest("[data-del]"), ed = e.target.closest("[data-edit]");
+      if (d) { if (!(await MB.confirm("Delete place?", "Remove this saved place?", "Delete", true))) return;
+        S.places = await MB.rpc("mb_delete_place", { p_id: Number(d.dataset.del) }); drawPlaces(); }
+      if (ed) { const p = (S.places || []).find((x) => String(x.id) === ed.dataset.edit); if (p) addPlace(p).then((ok) => ok && drawPlaces()); }
+    };
   }
   function addPlace(pre) {
     pre = pre || {};
     return new Promise((res) => {
-      const body = MB.modal("⭐ Save a place", `<label>Name</label><input id="pl-l" placeholder="e.g. Office, Mom's house" value="${esc(pre.label || "")}">
+      const body = MB.modal(pre.id ? "Edit place" : "⭐ Save a place", `<label>Name</label><input id="pl-l" placeholder="e.g. Office, Mom's house" value="${esc(pre.label || "")}">
         <label>Full address</label><textarea id="pl-a" placeholder="House/Unit no., street, barangay, landmark">${esc(pre.address || "")}</textarea>
         <label>City</label><select id="pl-c">${cityOpts(pre.area)}</select>
         <button class="btn block" id="pl-go" style="margin-top:14px">Save place</button>`, () => res(false));
       $("#pl-go", body).onclick = (e) => MB.busy(e.target, async () => {
-        S.places = await MB.rpc("mb_save_place", { p_label: $("#pl-l", body).value, p_address: $("#pl-a", body).value, p_area: $("#pl-c", body).value });
+        const lab = $("#pl-l", body).value, ad = $("#pl-a", body).value, ar = $("#pl-c", body).value;
+        if (pre.id) {
+          if (ad.trim().length < 8) return MB.toast("Please enter the full address.", true);
+          if (!ar) return MB.toast("Please choose the city.", true);
+          await MB.rpc("mb_delete_place", { p_id: pre.id });
+        }
+        S.places = await MB.rpc("mb_save_place", { p_label: lab, p_address: ad, p_area: ar });
         MB.closeModal(); MB.toast("Place saved ⭐"); res(true);
       });
     });
@@ -814,7 +881,7 @@
   }
 
   // ---------- Account ----------
-  async function pageAccount() {
+  async function pageAccount(sub) {
     if (!MB.session) {
       view.innerHTML = `${MB.setupBanner()}<div class="hero2"><div class="txt"><h1>Your wellness, our priority</h1><div class="line"></div><p>Log in to book trusted therapists at home.</p></div></div><div class="card" id="auth"></div>
         ${MB.setRow("therapist", "Therapist mode", "Give massages and earn with Mira Wellness", `<button class="btn sm light" id="to-ther">Switch</button>`)}
@@ -824,49 +891,97 @@
       return;
     }
     const me = S.me || (await refreshMe()) || {};
-    const lock = !!me.verified, cr = me.change_request;
-    const complete = !!(me.full_name && me.phone && me.address && me.area);
-    const ro = lock ? "readonly" : "";
-    const field = (ic, label, inner) => `<div class="af"><span class="af-ic">${AI[ic]}</span><div class="af-body"><div class="af-in ${lock ? "locked" : ""}">${AI[ic]}${inner}${lock ? '<span class="af-lock">🔒</span>' : ""}</div></div></div>`;
+    if (sub === "profile") return accProfile(me);
+    if (sub === "places") return accPlaces(me);
+    if (sub === "settings") return accSettings(me);
+    const lock = !!me.verified;
+    const row = (ic, title, sub2, tail, attr, tag) => `<${tag || "div"} class="lr" ${attr || ""}><span class="lr-ic">${ic}</span><div class="grow"><b>${title}</b>${sub2 ? `<div class="small muted">${sub2}</div>` : ""}</div>${tail === undefined ? `<span class="chev">${AI.chev}</span>` : tail}</${tag || "div"}>`;
+    const granted = MB.pushSupported() && Notification.permission === "granted";
     view.innerHTML = `<div class="acct-head"><div class="wm">${MB.LOTUS_GREEN || MB.LOTUS}</div><h1>My Account</h1><p>Manage your account information</p></div>
+      ${me.blocked ? `<div class="banner bad">Your account cannot make bookings right now. Please contact support.</div>` : ""}
+      <div class="lrs">
+        ${row(AI.user, esc(me.full_name || "My profile"), [me.phone, me.area].filter(Boolean).map(esc).join(" · ") + (lock ? " · 🔒 verified" : "") || "Tap to add your details", undefined, 'href="#account/profile"', "a")}
+        ${row(AI.star, "Favorite Places", "Save frequently used addresses (office, condo, family).", undefined, 'href="#account/places"', "a")}
+        ${MB.pushSupported() ? row(AI.bell, "Notifications", "Booking updates and reminders", `<label class="switch" style="margin:0"><input type="checkbox" id="a-notif" ${granted ? "checked" : ""}><span></span></label>`) : ""}
+        ${row(AI.gear, "Settings", "Therapist mode, password and more.", undefined, 'href="#account/settings"', "a")}
+        ${row(AI.shield, "Privacy &amp; Policies", "Terms, Privacy, Refund &amp; Cancellation.", undefined, 'id="a-pol"', "button")}
+        ${row(AI.help, "Help &amp; Support", "Get assistance or contact us.", undefined, 'id="a-help"', "button")}
+      </div>
+      <button class="btn block logout" id="p-out">${AI.out} Log Out</button>
+      ${me.is_admin ? `<div class="card center small" style="margin-top:12px"><a href="admin.html">Open Admin</a></div>` : ""}
+      <div class="ver">Mira Wellness v${MB.version}</div>`;
+    const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };
+    $("#a-pol").onclick = () => MB.modal("Privacy & Policies", `<div class="lrs"><a class="lr" href="terms.html"><span class="lr-ic">${AI.note}</span><div class="grow"><b>Terms &amp; Conditions</b></div><span class="chev">${AI.chev}</span></a>
+      <a class="lr" href="privacy.html"><span class="lr-ic">${AI.shield}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev">${AI.chev}</span></a>
+      <a class="lr" href="refund.html"><span class="lr-ic">${AI.wallet}</span><div class="grow"><b>Refund &amp; Cancellation</b></div><span class="chev">${AI.chev}</span></a></div>`);
+    $("#a-help").onclick = () => { const ph = S.settings.support_phone, em = S.settings.support_email || "pasuyolabs@gmail.com";
+      MB.modal("Help & Support", `<p class="small muted">We're happy to help with bookings, payments and your account.</p><div class="lrs">
+        ${ph ? `<a class="lr" href="tel:${esc(ph)}"><span class="lr-ic">${AI.help}</span><div class="grow"><b>Call us</b><div class="small muted">${esc(ph)}</div></div></a>` : ""}
+        <a class="lr" href="mailto:${esc(em)}"><span class="lr-ic">${MB.li.mail}</span><div class="grow"><b>Email us</b><div class="small muted">${esc(em)}</div></div></a></div>`); };
+    $("#p-out").onclick = () => MB.logout();
+  }
+
+  // ----- Profile -----
+  function accProfile(me) {
+    const lock = !!me.verified, cr = me.change_request, ro = lock ? "readonly" : "";
+    const fld = (ic, label, inner) => `<div class="fld"><div class="fl">${label}</div><div class="af-in ${lock ? "locked" : ""}">${AI[ic]}${inner}${lock ? `<span class="af-lock">🔒</span>` : ""}</div></div>`;
+    const initials = (me.full_name || me.email || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+    view.innerHTML = `${pgHead("Profile", "#account")}
+      <div class="avatar-xl">${esc(initials)}</div>
       ${lock ? `<div class="verified-note"><b>✅ Verified customer</b><span>Your details are locked to keep bookings safe. Moved house or changed number? Tap <b>Request change</b>.</span></div>` : ""}
       ${cr && cr.status === "pending" ? `<div class="banner warn">⏳ Change request sent ${MB.fmtDate(cr.created_at)}. Waiting for admin approval.<div class="small">New: ${esc(cr.full_name)} · ${esc(cr.phone)} · ${esc(cr.address)}, ${esc(cr.area)}</div><button class="btn sm ghost" id="cr-x" style="margin-top:6px">Cancel request</button></div>` : ""}
       ${cr && cr.status === "approved" ? `<div class="banner ok">✅ Your details change was approved.</div>` : ""}
       ${cr && cr.status === "rejected" ? `<div class="banner bad">Your details change was not approved.${cr.admin_note ? " " + esc(cr.admin_note) : ""}</div>` : ""}
-      <details class="card acct acct-fold" ${complete ? "" : "open"}>
-        <summary><span class="af-ic sm">${AI.user}</span><div class="grow"><b>${esc(me.full_name || "My details")}</b><div class="small muted">${[me.phone, me.area].filter(Boolean).map(esc).join(" · ") || "Tap to add your details"}${lock ? " · 🔒 verified" : ""}</div></div><span class="fold-ic">⌄</span></summary>
-        <div class="acct-body">
-        ${field("user", "Full Name", `<input id="p-name" value="${esc(me.full_name)}" ${ro} placeholder="Full Name" aria-label="Full Name" autocomplete="name">`)}
-        ${field("phone", "Mobile Number", `<input id="p-phone" type="tel" value="${esc(me.phone)}" ${ro} placeholder="Mobile Number" aria-label="Mobile Number">`)}
-        ${field("pin", "Permanent Home Address", `<textarea id="p-addr" ${ro} placeholder="Permanent Home Address" aria-label="Permanent Home Address">${esc(me.address)}</textarea>`)}
-        ${field("city", "City", `<select id="p-area" aria-label="City" ${lock ? "disabled" : ""}>${MB.cityOptions(me.area, "City")}</select>`)}
+      <div class="card">
+        ${fld("user", "Full Name", `<input id="p-name" value="${esc(me.full_name)}" ${ro} placeholder="Full Name" autocomplete="name">`)}
+        ${fld("phone", "Mobile Number", `<input id="p-phone" type="tel" value="${esc(me.phone)}" ${ro} placeholder="0917 123 4567">`)}
+        ${fld("pin", "Home Address", `<textarea id="p-addr" ${ro} placeholder="House/Unit no., street, barangay">${esc(me.address)}</textarea>`)}
+        ${fld("city", "City", `<select id="p-area" ${lock ? "disabled" : ""}>${MB.cityOptions(me.area, "Choose city")}</select>`)}
         <div class="af-mail">${AI.mail}<span>Logged in as <b>${esc(me.email || me.phone || "")}</b></span></div>
-        ${lock ? `<button class="btn block btn-save" id="p-req">${AI.edit} Request change</button>`
-               : `<button class="btn block btn-save" id="p-save">${AI.save} Save</button>
-                  <p class="small muted center" style="margin:8px 0 0">After your first completed massage these details are verified and locked.</p>`}
-        </div>
-      </details>
-      <div class="card"><div class="row"><span class="set-ic">${MB.li.star}</span><h3 class="grow" style="margin:0">Favorite places</h3><button class="btn sm light" id="pl-add">+ Add place</button></div>
-        <p class="small muted" style="margin:4px 0 8px">Places you book often (office, condo, family). Pick them when booking.</p>
-        <div id="places"><div class="spinner"></div></div></div>
-      ${MB.pushSupported() ? MB.setRow("bell", "Phone notifications", "Booking updates and reminders", `<button class="btn sm light" id="p-push">${Notification.permission === "granted" ? "On ✅" : "Turn on"}</button>`) : ""}
-      ${me.blocked ? `<div class="banner bad">Your account cannot make bookings right now. Please contact support.</div>` : ""}
-      ${MB.setRow("therapist", "Therapist mode", "Give massages and earn with Mira Wellness", `<button class="btn sm light" id="to-ther">Switch</button>`)}
-      ${me.is_admin ? `<div class="card center small"><a href="admin.html">Open Admin</a></div>` : ""}
-      ${S.settings.support_phone || S.settings.support_email ? MB.setRow("help", "Need help?", `${S.settings.support_phone ? `<a href="tel:${esc(S.settings.support_phone)}">${esc(S.settings.support_phone)}</a>` : ""}${S.settings.support_phone && S.settings.support_email ? " · " : ""}${S.settings.support_email ? `<a href="mailto:${esc(S.settings.support_email)}">${esc(S.settings.support_email)}</a>` : ""}`) : ""}
-      <button class="btn block ghost" id="p-out">Log out</button>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
+      </div>
+      ${lock ? `<button class="btn block pill-lg" id="p-req">${AI.pencil} Request change</button>`
+             : `<button class="btn block pill-lg" id="p-save">${AI.save} Save Changes</button>
+                <p class="small muted center" style="margin:8px 0 0">After your first completed massage these details are verified and locked.</p>`}`;
     const sv = $("#p-save"); if (sv) sv.onclick = (e) => MB.busy(e.target, async () => {
       S.me = await MB.rpc("mb_save_profile", { p_name: $("#p-name").value, p_phone: $("#p-phone").value, p_address: $("#p-addr").value, p_area: $("#p-area").value });
-      MB.toast("Saved ✅");
+      MB.toast("Saved ✅"); location.hash = "account";
     });
     const rq = $("#p-req"); if (rq) rq.onclick = () => requestChange(me);
     const cx = $("#cr-x"); if (cx) cx.onclick = (e) => MB.busy(e.target, async () => { S.me = await MB.rpc("mb_cancel_details_change"); route(); });
+  }
+
+  // ----- Favorite places -----
+  function accPlaces() {
+    view.innerHTML = `${pgHead("Favorite Places", "#account", `<button class="pill-add" id="pl-add">${AI.plus} Add Place</button>`)}
+      <p class="small muted" style="margin:0 0 12px">Places you book often (office, condo, family).</p>
+      <div id="places"><div class="spinner"></div></div>`;
     $("#pl-add").onclick = () => addPlace().then((ok) => ok && drawPlaces());
     drawPlaces();
-    const pp = $("#p-push"); if (pp) pp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) pp.dataset.t = "On ✅"; });
-    $("#p-out").onclick = () => MB.logout();
-    $("#to-ther").onclick = () => MB.switchTo("therapist");
+  }
+
+  // ----- Settings -----
+  function accSettings() {
+    const granted = MB.pushSupported() && Notification.permission === "granted";
+    const row = (ic, title, sub2, tail, attr, tag, cls) => `<${tag || "div"} class="lr ${cls || ""}" ${attr || ""}><span class="lr-ic">${ic}</span><div class="grow"><b>${title}</b>${sub2 ? `<div class="small muted">${sub2}</div>` : ""}</div>${tail === undefined ? `<span class="chev">${AI.chev}</span>` : tail}</${tag || "div"}>`;
+    view.innerHTML = `${pgHead("Settings", "#account")}<div class="lrs">
+      ${MB.pushSupported() ? row(AI.bell, "Phone Notifications", "Booking updates and reminders.", `<label class="switch" style="margin:0"><input type="checkbox" id="a-notif" ${granted ? "checked" : ""}><span></span></label>`) : ""}
+      ${row(MB.li.therapist, "Therapist Mode", "Give massages and earn with Mira Wellness. Same login.", undefined, 'id="a-ther"', "button")}
+      ${row(AI.key, "Change Password", "Update your account password.", undefined, 'id="a-pw"', "button")}
+      ${row(AI.trash, "Delete Account", "Permanently remove your account and data.", undefined, 'href="delete-account.html"', "a", "danger")}</div>`;
+    const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };
+    $("#a-ther").onclick = () => MB.switchTo("therapist");
+    $("#a-pw").onclick = () => {
+      const body = MB.modal("Change password", `<label>New password</label>${MB.pwInput('id="np1" minlength="6" autocomplete="new-password"')}<label>Repeat new password</label>${MB.pwInput('id="np2" minlength="6" autocomplete="new-password"')}
+        <button class="btn block" id="np-go" style="margin-top:14px">Save password</button>`);
+      $("#np-go", body).onclick = (e) => MB.busy(e.target, async () => {
+        const a = $("#np1", body).value, b = $("#np2", body).value;
+        if (a.length < 6) return MB.toast("Password must be at least 6 characters.", true);
+        if (a !== b) return MB.toast("The two passwords are not the same.", true);
+        const { error } = await MB.sb.auth.updateUser({ password: a });
+        if (error) return MB.toast(MB.errMsg(error), true);
+        MB.closeModal(); MB.toast("Password changed ✅");
+      });
+    };
   }
 
   // ---------- first-time choice: customer or therapist ----------
