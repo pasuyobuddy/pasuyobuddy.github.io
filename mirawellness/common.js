@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.34";
+  MB.version = C.appVersion || "1.35";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -511,7 +511,7 @@
     const body = MB.modal("Sign the Letter of Intent", `
       <div class="banner info small">No printer needed. Fill in your details, read the letter, then <b>sign with your finger</b>. It is sent to Mira Wellness automatically.</div>
       <div class="card"><h3>1. Your details</h3>
-        ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" type="${t}" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
+        ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" name="mw-loi-${k}" type="${t}" autocomplete="off" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
       </div>
       <div class="card"><h3>2. Read the letter</h3>
         <div class="small" style="line-height:1.55">
