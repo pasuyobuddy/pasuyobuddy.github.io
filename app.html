@@ -673,7 +673,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		}
 	}
 
-:root{--bg:#F6F5F1;--card:#fff;--ink:#15171C;--muted:#5B6070;--line:#E4E2DC;--soft:#F1EFE9;--accent:#D7141A;--accent-d:#9E0B10;--accent-s:#FFF1BF;--yellow:#FFC629;--good:#0B6B45;--good-bg:#DDF2E6;--warn-bg:#FFF4E5;--warn:#6B3A00;--bad-bg:#FCE4D6;--bad:#8A2A00;--blue-bg:#E5EDFB;--blue:#1D3F8F}
+:root{--bg:#F6F5F1;--card:#fff;--ink:#15171C;--muted:#474C59;--line:#E4E2DC;--soft:#F1EFE9;--accent:#D7141A;--accent-d:#9E0B10;--accent-s:#FFF1BF;--yellow:#FFC629;--good:#0B6B45;--good-bg:#DDF2E6;--warn-bg:#FFF4E5;--warn:#6B3A00;--bad-bg:#FCE4D6;--bad:#8A2A00;--blue-bg:#E5EDFB;--blue:#1D3F8F}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:#E9E7E1;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.4;-webkit-text-size-adjust:100%}
@@ -713,7 +713,7 @@ textarea.in{padding:10px 12px;min-height:70px;resize:vertical}
 .dot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;margin-top:2px}
 .dot.pk{background:var(--ink)} .dot.dr{background:var(--accent)}
 .veh{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;width:100%;text-align:left}
-.ocard{padding:9px 12px;gap:10px;align-items:flex-start}.ocard .pill{font-size:11.5px;padding:2px 8px;margin-top:3px}.oroute{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ocard{padding:9px 12px;gap:10px;align-items:flex-start}.ocard .pill{font-size:11.5px;padding:2px 8px;margin-top:3px}.oc2{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;cursor:pointer;box-shadow:0 1px 3px rgba(21,23,28,.06)}.oc2 .oc-top{display:flex;gap:8px;align-items:flex-start}.oc2 .oc-route{flex:1;min-width:0;position:relative}.oc2 .oc-pt{position:relative;padding-left:24px;line-height:1.3}.oc2 .oc-pt+.oc-pt{margin-top:8px}.oc2 .oc-pt .t{font-weight:800;display:block;color:var(--ink)}.oc2 .oc-pt .s{font-size:13px;color:var(--muted);display:block}.oc2 .oc-ic{position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:#fff;border:3.5px solid var(--ink)}.oc2 .oc-ic.dr{border:0;background:var(--accent);border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:13px;height:13px}.oc2 .oc-ic.dr:after{content:"";position:absolute;left:4px;top:4px;width:5px;height:5px;border-radius:50%;background:#fff}.oc2 .oc-pt.a:before{content:"";position:absolute;left:8px;top:19px;bottom:-6px;border-left:2px dashed #9A9FAA}.oc2 .oc-pkg{font-size:13.5px;margin:10px 0 0;color:var(--ink)}.oc2 .oc-foot{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.oc2 .oc-fare{font-size:21px;font-weight:900;color:var(--accent);line-height:1.1}.oc2 .oc-meta{flex:1;min-width:0;border-left:1px solid var(--line);padding-left:10px;font-size:13px;color:var(--muted);line-height:1.35}.oc2 .oc-meta b{color:var(--ink);font-size:12.5px;white-space:nowrap}.oc2 .oc-meta{overflow:hidden;text-overflow:ellipsis}.oc2 .btn.sm{color:var(--accent);border-color:var(--accent);white-space:nowrap}.stop .slab{display:block;font-size:12.5px;color:var(--muted);font-weight:600}.stop .chev{color:var(--muted);font-size:22px;line-height:1;align-self:center;padding:0 2px}.btn.adddrop{background:#FDE3E4;border-color:#F7C5C7;color:var(--ink)}.btn.adddrop .plus{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:17px;line-height:1}.oroute{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wtx{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px}.wtx-g{background:#E3F6EA;color:#11753A}.wtx-y{background:#FFF3CD;color:#7A5A00}.wtx-s{background:#F3F2EE;color:#555}
 .veh.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-s)}
 .vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
@@ -1882,15 +1882,16 @@ function vHome() {
   var rows = st.map(function (s, i) {
     var title = s.lat != null ? h((s.detail ? s.detail + ", " : "") + cleanArea(s.address)) : (i === 0 ? "Where to pick up?" : "Where to deliver?");
     var sub = s.lat != null ? h(s.contact_name + " · " + s.contact_phone) + (i > 0 ? " · " + (s.payer === "receiver" ? "Drop-off pays fare" : "Pickup pays fare") + (Number(s.cod) > 0 ? " · Abono " + peso(Number(s.cod) * 100) + " + rider fee " + peso((s.abono || abonoFee()) * 100) : "") : "") : '<span class="muted">Tap to set</span>';
-    return '<button class="stop" data-act="place" data-i="' + i + '"><span class="dot ' + (i === 0 ? "pk" : "dr") + '">' + (i === 0 ? "P" : i) + '</span><span class="sp"><span class="b" style="display:block">' + (s.lat != null ? title : '<span class="muted">' + title + "</span>") + '</span><span class="small muted">' + sub + "</span></span>"
-      + (i > 0 && st.length > 2 ? '<span class="chip" style="min-height:30px;padding:0 10px;display:inline-flex;align-items:center" data-act="rmdrop" data-i="' + i + '">Remove</span>' : "") + "</button>";
+    var lab = i === 0 ? "Pickup location" : st.length > 2 ? "Deliver to (drop-off " + i + ")" : "Deliver to";
+    return '<button class="stop" data-act="place" data-i="' + i + '"><span class="dot ' + (i === 0 ? "pk" : "dr") + '">' + (i === 0 ? "P" : i) + '</span><span class="sp"><span class="slab">' + lab + '</span><span class="b" style="display:block">' + (s.lat != null ? title : '<span class="muted">' + title + "</span>") + '</span><span class="small muted">' + sub + "</span></span>"
+      + (i > 0 && st.length > 2 ? '<span class="chip" style="min-height:30px;padding:0 10px;display:inline-flex;align-items:center" data-act="rmdrop" data-i="' + i + '">Remove</span>' : '<span class="chev">&#8250;</span>') + "</button>";
   }).join("");
   var pr = S.promo && S.promo.reason === "ok" && S.promo.amount > 0 ? S.promo : null;
   return topBar("Hi, " + (S.me.name || "").split(" ")[0]) + '<div class="body">'
     + (pr ? '<div class="note" style="background:#FFF6D6;border:1px dashed #E5A700;color:#15171C"><b>&#127873; ' + peso(pr.amount) + " off your first Pasuyo Delivery!</b><br><span class=\"small\">For a delivery fare of " + peso(pr.min_fare) + " and up. Use it by " + h(new Date(pr.until).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Manila" })) + ". The discount shows on your price.</span></div>" : "")
     + '<div class="card"><h2>Pasuyo Delivery</h2><div class="muted small" style="margin-bottom:6px">Send a parcel from one place to up to ' + MAX_DROPS + " drop-offs.</div>" + rows
     + (st.length === 2 && (st[0].lat != null || st[1].lat != null) ? '<button class="chip" data-act="swap" style="margin-top:8px">&#8645; Swap pick-up and drop-off</button>' : "") + "</div>"
-    + (drops < MAX_DROPS ? '<button class="btn" data-act="adddrop">+ Add another drop-off</button>' : '<div class="muted small">Maximum of ' + MAX_DROPS + " drop-offs reached.</div>")
+    + (drops < MAX_DROPS ? '<button class="btn adddrop" data-act="adddrop"><span class="plus">+</span> Add another drop-off</button>' : '<div class="muted small">Maximum of ' + MAX_DROPS + " drop-offs reached.</div>")
     + '</div><div class="foot" style="bottom:58px"><button class="btn pri" data-act="tovehicle"' + (stopsReady() ? "" : " disabled") + ">Choose vehicle</button></div>" + nav("home");
 }
 function vPlace() {
@@ -1939,7 +1940,7 @@ function vVehicle() {
        : pr.is_rush ? '<div class="note n-warn" style="margin-top:6px">&#128678; Rush-hour rate applies (+' + h(pr.rush_pct) + "%, " + h(pr.rush_hours) + "). Book outside rush hours to pay less.</div>" : "") + "</div>"
     + '<div class="card"><h2>Speed</h2><div class="chips"><button class="chip ' + (b.level === "regular" ? "on" : "") + '" data-act="level" data-v="regular">Regular</button><button class="chip ' + (b.level === "priority" ? "on" : "") + '" data-act="level" data-v="priority">Priority</button><button class="chip ' + (b.level === "pooling" ? "on" : "") + '" data-act="level" data-v="pooling"' + (ok ? "" : " disabled") + '>Saver</button></div>'
     + '<div class="small muted" style="margin-top:8px">' + (b.level === "priority" ? "Priority: your booking is offered to riders first." : b.level === "pooling" ? "Saver: cheaper, delivered within " + hrs + " hours, shared with other parcels." : ok ? "Saver is cheaper but takes up to " + hrs + " hours." : "Saver is for motorcycle, one drop-off, no COD.") + "</div></div>"
-    + veh + '</div><div class="foot"><button class="btn pri" data-act="toreview">Review booking' + (sel ? " · " + h(sel.name) : "") + "</button></div>";
+    + veh + '</div><div class="foot"><button class="btn pri" data-act="toreview">Review booking' + (sel ? " · " + h(sel.name) + " · " + peso(sel[b.level] != null ? sel[b.level] : sel.regular) : "") + "</button></div>";
 }
 function quoteLines(q) {
   var L1 = '<div class="line"><span class="muted">Base fare</span><span>' + peso(q.fare_base) + '</span></div><div class="line"><span class="muted">Distance (' + q.total_km + ' km)</span><span>' + peso(q.fare_distance) + "</span></div>";
@@ -2003,7 +2004,14 @@ function vTrack() {
 }
 function vOrders() {
   var list = S.orders;
-  var card = function (o, rb) { return '<div class="veh ocard" role="button" tabindex="0" data-act="open" data-id="' + o.id + '" style="margin-bottom:10px"><span class="sp" style="min-width:0"><span class="b" style="display:block;line-height:1.35"><span style="color:#15171C">&#128230; ' + h(cleanArea(o.from_address || o.from_area)) + '</span></span><span class="b" style="display:block;line-height:1.35;margin-top:3px">&#128205; ' + h(cleanArea(o.to_address || o.to_area)) + (o.drops > 1 ? ' <span class="muted">(+' + (o.drops - 1) + " more)</span>" : "") + '</span><span class="small muted">' + h(o.order_no) + " · " + h(o.vehicle) + " · " + h(when(o.created_at)) + '</span></span><span style="text-align:right;flex:0 0 auto"><span class="b" style="display:block">' + peso(o.fare_total) + "</span>" + pill(o.status) + (rb ? '<button class="btn sm" style="margin-top:8px;white-space:nowrap" data-act="rebook" data-id="' + o.id + '">&#128257; Book again</button>' : "") + "</span></div>"; };
+  var split = function (a) { a = cleanArea(a); var k = a.indexOf(","); return k > 0 ? [a.slice(0, k), a.slice(k + 1).trim()] : [a, ""]; };
+  var pt = function (a, cls, more) { var x = split(a); return '<div class="oc-pt' + (cls === "pk" ? " a" : "") + '"><span class="oc-ic ' + cls + '"></span><span class="t">' + h(x[0]) + (more ? ' <span class="muted" style="font-weight:600">' + more + "</span>" : "") + '</span>' + (x[1] ? '<span class="s">' + h(x[1]) + "</span>" : "") + "</div>"; };
+  var card = function (o, rb) { var n = o.drops || 1;
+    return '<div class="oc2" role="button" tabindex="0" data-act="open" data-id="' + o.id + '"><div class="oc-top"><div class="oc-route">'
+      + pt(o.from_address || o.from_area, "pk") + pt(o.to_address || o.to_area, "dr", n > 1 ? "(+" + (n - 1) + " more)" : "") + "</div>" + pill(o.status) + "</div>"
+      + '<div class="oc-pkg">&#128230; ' + n + " drop-off" + (n === 1 ? "" : "s") + " · " + h(o.vehicle) + "</div>"
+      + '<div class="oc-foot"><div><div class="oc-fare">' + peso(o.fare_total) + '</div><div class="small muted">Total fare</div></div><div class="oc-meta"><b>' + h(o.order_no) + "</b><br>" + h(when(o.created_at)) + "</div>"
+      + (rb ? '<button class="btn sm" data-act="rebook" data-id="' + o.id + '">Book again</button>' : '<button class="btn sm" data-act="open" data-id="' + o.id + '">Track &#8250;</button>') + "</div></div>"; };
   var cur = (list || []).filter(function (o) { return ENDED.indexOf(o.status) < 0; }),
       done = (list || []).filter(function (o) { return o.status === "completed"; }),
       canc = (list || []).filter(function (o) { return ENDED.indexOf(o.status) >= 0 && o.status !== "completed"; });
