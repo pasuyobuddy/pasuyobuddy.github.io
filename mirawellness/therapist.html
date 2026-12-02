@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.42">
+<link rel="stylesheet" href="style.css?v=1.43">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.42"></script>
-<script src="common.js?v=1.42"></script>
+<script src="config.js?v=1.43"></script>
+<script src="common.js?v=1.43"></script>
 <script>
 (function () {
   "use strict";
@@ -193,7 +193,14 @@
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
     const W = S.wallet, sup = S.settings.support_phone || "";
-    $("#h").innerHTML = `${relCard(rel)}${walletBanner()}
+    $("#h").innerHTML = `<div class="card glance"><h3 style="margin:0 0 10px">Today at a Glance</h3><div class="g3">
+        <div><b class="n red">${req.length}</b><span>New Requests</span></div>
+        <div><b class="n">${list.filter((x) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(x.status)).length}</b><span>Upcoming</span></div>
+        <a href="#earnings" style="text-decoration:none;color:inherit"><b class="n" style="display:block">${earn ? peso(earn.today.net) : "–"}</b><span>Earned Today</span></a></div></div>
+      ${relCard(rel)}${walletBanner()}
+      ${W ? `<div class="wallet-card sm"><div class="row"><div class="grow"><div class="lbl">👛 Available balance</div><div class="amt">${peso(Math.max(0, W.available))}</div></div>
+          <a class="pill gold" href="#earnings/withdraw" style="text-decoration:none">Withdraw ›</a></div>
+          <div class="row small" style="opacity:.9;margin-top:4px"><span class="grow">🎁 Free credit ${peso(W.free)}${W.free_expires_at ? ` · until ${MB.fmtDate(W.free_expires_at)}` : ""}</span><span>7 days: <b>${earn ? peso(earn.week.net) : "–"}</b></span></div></div>` : ""}
       <div class="tiles3">
         <a class="tile" href="#bookings"><span class="ti">${IC.list}</span><b>Bookings</b>${req.length ? `<span class="sub">(${req.length} New)</span>` : ""}</a>
         <a class="tile" href="#schedule"><span class="ti">${IC.cal}</span><b>Schedule</b></a>
@@ -203,10 +210,6 @@
         <a class="tile" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ti">${IC.help}</span><b>Support</b></a>
       </div>
       ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
-      <div class="card glance"><h3 style="margin:0 0 10px">Today at a Glance</h3><div class="g3">
-        <div><b class="n red">${req.length}</b><span>New Requests</span></div>
-        <div><b class="n">${list.filter((x) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(x.status)).length}</b><span>Upcoming</span></div>
-        <a href="#earnings" style="text-decoration:none;color:inherit"><b class="n" style="display:block">${W ? peso(Math.max(0, W.available)) : "–"}</b><span>Wallet Balance</span></a></div></div>
       <h2>New requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       ${req.length ? req.map(bookingCard).join("") : `<div class="card muted small">No new requests right now.</div>`}
       ${next ? `<h2>Next booking</h2>${bookingCard(next)}` : ""}`;

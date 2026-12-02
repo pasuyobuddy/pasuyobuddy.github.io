@@ -663,3 +663,9 @@ button.btn.outline, .btn.block.outline, .btn.outline { background: #fff !importa
 .day-row input[type=number] { min-height: 44px; }
 .day-row input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .day-row input[type=time] { font-size: 14px; padding: 8px 6px; text-align: center; }
+/* smaller wallet box on the therapist home */
+.wallet-card.sm { padding: 14px 16px; border-radius: 20px; margin: 10px 0; }
+.wallet-card.sm .lbl { font-size: 14px; }
+.wallet-card.sm .amt { font-size: 30px; margin: 2px 0 0; }
+.wallet-card.sm .pill { padding: 8px 14px; font-size: 14px; }
+.wallet-card.sm .small { font-size: 12.5px; }
