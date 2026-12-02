@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.40">
+<link rel="stylesheet" href="style.css?v=1.42">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.40"></script>
-<script src="common.js?v=1.40"></script>
+<script src="config.js?v=1.42"></script>
+<script src="common.js?v=1.42"></script>
 <script>
 (function () {
   "use strict";
@@ -675,7 +675,7 @@
     const c = $("#pf-cancel"); if (c) c.onclick = (e) => MB.busy(e.target, async () => { await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: "" }); MB.toast("Booking cancelled."); location.hash = "bookings"; });
   }
   // what the customer gets back if they cancel now (Refund & Cancellation Policy)
-  function refundPct(b) { return b.status === "confirmed" ? 80 : b.status === "on_the_way" ? 50 : 100; }
+  function refundPct(b) { const f = Number(S.settings.cancel_fee_accepted_pct ?? 20), o = Number(S.settings.cancel_fee_onway_pct ?? 50); return b.status === "confirmed" ? 100 - f : b.status === "on_the_way" ? 100 - o : 100; }
 
   // ---------- My bookings ----------
   let bookTab = "up";

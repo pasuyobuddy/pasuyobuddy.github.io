@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.40">
+<link rel="stylesheet" href="style.css?v=1.42">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -26,14 +26,14 @@
 <main class="wrap">
   <div class="tabs hide" id="tabs">
     <button data-r="dash">Dashboard</button><button data-r="therapists">Therapists</button><button data-r="bookings">Bookings</button>
-    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
+    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="rules">Rules</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
   </div>
   <div id="view"><div class="spinner"></div></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.40"></script>
-<script src="common.js?v=1.40"></script>
+<script src="config.js?v=1.42"></script>
+<script src="common.js?v=1.42"></script>
 <script>
 (function () {
   "use strict";
@@ -71,7 +71,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     view.innerHTML = `<div class="spinner"></div>`;
     try {
       view.onclick = null;
-      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, reviews: pReviews, settings: pSettings }[r] || pDash)();
+      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, rules: pRules, reviews: pReviews, settings: pSettings }[r] || pDash)();
     } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p></div>`; }
   }
   window.addEventListener("hashchange", route);
@@ -432,6 +432,8 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["strike_window_days", "Strikes count for … days", "30"], ["strike_s1_points", "Strikes for 1st suspension", "3"], ["strike_s1_days", "1st suspension (days)", "3"],
            ["strike_s2_points", "Strikes for 2nd suspension", "5"], ["strike_s2_days", "2nd suspension (days)", "14"], ["strike_hold_points", "Strikes for account on hold", "7"],
            ["apology_amount", "Apology voucher for the customer (₱, paid by the therapist, 0 = off)", "100"], ["refund_fee_pct", "Refund fee charged to the therapist (%)", "2.5"],
+           ["cancel_fee_accepted_pct", "Customer cancels AFTER the therapist accepted: fee (% of the price)", "20"], ["cancel_fee_onway_pct", "Customer cancels when the therapist is ON THE WAY: fee (%)", "50"],
+           ["noshow_fee_pct", "Customer no-show fee (%)", "50"], ["fee_therapist_share_pct", "Therapist's share of those fees (%, Mira Wellness keeps the rest)", "80"],
            ["resend_min", "Customer can send a declined request to others within … minutes", "15"], ["open_request_min", "Open request (any therapist) stays open … minutes", "30"],
            ["refund_hold_min", "Therapist cancelled a paid booking: keep payment for rebooking … minutes, then auto refund", "120"],
            ["unpaid_limit", "Pause requests after … unpaid accepted bookings (30 days)", "3"]]
@@ -480,6 +482,42 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     $("#nt-add").onclick = (e) => MB.busy(e.target, async () => {
       await MB.rpc("mb_admin_save_type", { p_id: null, p_name: $("#nt-name").value, p_description: $("#nt-desc").value, p_active: true }); MB.toast("Added ✅"); route();
     });
+  }
+
+  // ---------- Rules sheet (live numbers) ----------
+  async function pRules() {
+    const d = await MB.rpc("mb_admin_settings"); const s = d.settings;
+    const n = (k, df) => (s[k] !== undefined && s[k] !== "" ? Number(s[k]) : df), p = (v) => v + "%", pe = (v) => peso(v);
+    const comm = n("commission_pct", 20), fa = n("cancel_fee_accepted_pct", 20), fo = n("cancel_fee_onway_pct", 50), fn = n("noshow_fee_pct", 50), sh = n("fee_therapist_share_pct", 80);
+    const ex = 800, cm = Math.round(ex * comm / 100);
+    view.innerHTML = `<div class="row"><h1 class="grow">Rules sheet</h1><button class="btn sm light" onclick="window.print()">🖨 Print / PDF</button></div>
+      <p class="small muted">Always shows the live numbers from Settings. Check it before going live. Change numbers in <a href="#settings">Settings</a>.</p>
+      <div class="card"><h3>1. Booking steps</h3><ol class="small" style="line-height:1.7;padding-left:18px">
+        <li><b>Request</b>: the customer sends a request. <b>No payment yet.</b></li>
+        <li><b>Accept</b>: the therapist has <b>${n("accept_min", 15)} min</b> to accept. Not answered or declined → the customer may send it to other free therapists (within <b>${n("resend_min", 15)} min</b>, with a budget) or let it end at no cost.</li>
+        <li><b>Pay</b>: after acceptance the customer pays within <b>${n("pay_minutes", 15)} min</b> (GCash full price, or the ${pe(n("deposit_amount", 0))} deposit for cash bookings). Not paid → released, nothing charged. ${n("unpaid_limit", 3)} unpaid accepted bookings in 30 days pause new requests.</li>
+        <li><b>Confirmed</b> → therapist <b>On the way</b> → <b>In progress</b> → <b>Completed</b> → customer rates.</li>
+        <li><b>Open requests</b> ("any therapist" / sent to others) stay open <b>${n("open_request_min", 30)} min</b>. First therapist to accept gets it, at their own price.</li></ol></div>
+      <div class="card" style="overflow-x:auto"><h3>2. Cancellations and money (example: ${pe(ex)} massage, paid by GCash)</h3>
+        <table class="t"><thead><tr><th>Case</th><th>Customer gets back</th><th>Fee</th><th>Who gets the fee</th></tr></thead><tbody>
+        <tr><td>Customer cancels before acceptance, or before paying</td><td>100%</td><td>none</td><td>-</td></tr>
+        <tr><td>Customer cancels after acceptance (paid, not on the way)</td><td>${p(100 - fa)} = ${pe(ex * (100 - fa) / 100)}</td><td>${p(fa)} = ${pe(ex * fa / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer cancels when the therapist is on the way</td><td>${p(100 - fo)} = ${pe(ex * (100 - fo) / 100)}</td><td>${p(fo)} = ${pe(ex * fo / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer no-show (reported 15 min after the start time)</td><td>${p(100 - fn)} = ${pe(ex * (100 - fn) / 100)}</td><td>${p(fn)} = ${pe(ex * fn / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Therapist cancels after the customer paid</td><td>100%, kept <b>${n("refund_hold_min", 120)} min</b> so the customer can rebook instantly, then auto refund</td><td>refund fee ${n("refund_fee_pct", 2.5)}% (+ ${pe(n("apology_amount", 100))} apology voucher if a strike)</td><td>Charged to the therapist's wallet</td></tr>
+        </tbody></table><p class="small muted">Customers cancelling cash bookings must do it ${n("cancel_hours", 3)}+ hours before the start (otherwise call the therapist).</p></div>
+      <div class="card"><h3>3. Therapist money</h3><ul class="small" style="line-height:1.7;padding-left:18px">
+        <li>Mira Wellness commission: <b>${p(comm)}</b> of the price (example ${pe(cm)} on ${pe(ex)}; therapist keeps ${pe(ex - cm)}).</li>
+        <li><b>Cash booking</b>: the commission is taken from the therapist's wallet when completed. The wallet must have at least <b>${pe(n("wallet_min_balance", 200))}</b> to accept cash bookings.</li>
+        <li><b>GCash booking</b>: the therapist's earning goes into the wallet when completed.</li>
+        <li>Withdrawals: minimum <b>${pe(n("withdraw_min", 500))}</b>, sent to the therapist's GCash by admin. Top-up fee ${n("topup_fee_pct", 2.5)}% (paid by the therapist).</li>
+        <li>Welcome free credit: ${pe(n("welcome_credit", 200))} (pays commission only, expires after ${n("welcome_credit_days", 30)} days).</li></ul></div>
+      <div class="card"><h3>4. Therapist reliability</h3><ul class="small" style="line-height:1.7;padding-left:18px">
+        <li>Cancelling an accepted booking: more than 24 h before = warning, within 24 h = <b>1 strike</b>, within 3 h or on the way = <b>2 strikes</b>.</li>
+        <li>In ${n("strike_window_days", 30)} days: ${n("strike_s1_points", 3)} strikes = suspended ${n("strike_s1_days", 3)} days · ${n("strike_s2_points", 5)} = ${n("strike_s2_days", 14)} days · ${n("strike_hold_points", 7)} = account on hold.</li>
+        <li>Travel time between bookings: ${n("travel_same_min", 60)} min same city, ${n("travel_diff_min", 90)} min other city, ${n("travel_rush_min", 120)} min in rush hour (${esc(s.rush_hours || "7-10,16-20")}).</li>
+        <li>Therapist promos: max ${n("promo_max_pct", 30)}% discount (the therapist pays it).</li></ul></div>
+      <div class="card small muted">Rules shown are the current settings. Last checked: ${new Date().toLocaleDateString("en-PH", { dateStyle: "long" })}.</div>`;
   }
 
   // ---------- Reliability: online, strikes, suspensions ----------

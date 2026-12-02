@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.40";
+  MB.version = C.appVersion || "1.42";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -57,6 +57,37 @@
     mail: ln('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
     trash: ln('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   };
+  // more line icons + page header (used by the therapist app)
+  MB.ic = {
+    back: ln('<path d="M15 5l-7 7 7 7"/>'), chev: ln('<path d="M9 5l7 7-7 7"/>'),
+    user: ln('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>'),
+    phone: ln('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+    chat: ln('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
+    cal: ln('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    clock: ln('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    pin: ln('<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
+    note: ln('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'),
+    wallet: ln('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>'),
+    list: ln('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),
+    spa: ln('<path d="M12 4c2 2.5 2.6 5.5 0 9-2.6-3.5-2-6.5 0-9z"/><path d="M12 13c-1-3.2-3.6-5.3-7-5.6 0 3.8 3 6 7 5.6zM12 13c1-3.2 3.6-5.3 7-5.6 0 3.8-3 6-7 5.6z"/><path d="M4 17c2.5 2 5.2 3 8 3s5.5-1 8-3"/>'),
+    tag: ln('<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'),
+    help: ln('<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2-5 2"/>'),
+    shield: ln('<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>'),
+    doc: ln('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>'),
+    camera: ln('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+    gear: ln('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+    key: ln('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'),
+    out: ln('<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M15 8l5 4-5 4M20 12H9"/>'),
+    trash: ln('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+    plus: ln('<path d="M12 5v14M5 12h14"/>'),
+    gift: ln('<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-3-5 0 .6 1.7 3 1.7 5 0zM12 9c2-4 6-3 5 0-.6 1.7-3 1.7-5 0z"/>'),
+    star: ln('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>'),
+    bars: ln('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
+    mail: ln('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+    bell: ln('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+    check: ln('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  };
+  MB.pgHead = (title, back, right) => `<div class="pghead"><a class="pgback" href="${back}" aria-label="Back">${MB.ic.back}</a><h1>${MB.esc(title)}</h1>${right || ""}</div>`;
   // a card row: round green icon, title + subtitle, optional button on the right
   MB.setRow = (icon, title, sub, right, attrs) => `<div class="card set-row" ${attrs || ""}><span class="set-ic">${MB.li[icon] || ""}</span><div class="grow"><b>${title}</b>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>${right || ""}</div>`;
   MB.DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
