@@ -7,7 +7,7 @@
 <meta name="description" content="Mira Wellness cancellation fees, no-show rules and refunds.">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.40">
+<link rel="stylesheet" href="style.css?v=1.41">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -33,9 +33,9 @@
 <thead><tr><th>When you cancel</th><th>Fee</th><th>Refund to you</th></tr></thead>
 <tbody>
 <tr><td>Before the therapist accepts the booking</td><td>None</td><td><b>100%</b></td></tr>
-<tr><td>After the therapist accepts, before they are on the way</td><td>20% of the total</td><td>80%</td></tr>
-<tr><td>Therapist is already on the way or at your door</td><td>50% of the total</td><td>50%</td></tr>
-<tr><td>No-show: you are not at the address or do not answer for 15 minutes after the booking time</td><td>50% of the total</td><td>50%</td></tr>
+<tr><td>After the therapist accepts, before they are on the way</td><td><span data-s="cancel_fee_accepted_pct">20</span>% of the total</td><td><span data-s="cancel_fee_accepted_pct" data-inv="1">80</span>%</td></tr>
+<tr><td>Therapist is already on the way or at your door</td><td><span data-s="cancel_fee_onway_pct">50</span>% of the total</td><td><span data-s="cancel_fee_onway_pct" data-inv="1">50</span>%</td></tr>
+<tr><td>No-show: you are not at the address or do not answer for 15 minutes after the booking time</td><td><span data-s="noshow_fee_pct">50</span>% of the total</td><td><span data-s="noshow_fee_pct" data-inv="1">50</span>%</td></tr>
 </tbody></table>
 </div>
 <p class="small muted">Cancellation fees mainly compensate the therapist for their time and travel.</p>
@@ -83,5 +83,14 @@
 </div>
 <p class="center small doc-links"><a href="terms.html">Terms &amp; Conditions</a> · <a href="privacy.html">Privacy Policy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="./">Book a massage</a></p>
 </main>
+<script src="config.js?v=1.41"></script>
+<script>
+// show the live numbers from the admin settings (the written numbers are the fallback)
+(async () => { try { const C = self.MB_CONFIG || {}; if (!C.supabaseUrl) return;
+  const res = await fetch(C.supabaseUrl + "/rest/v1/rpc/mb_public_settings", { method: "POST", headers: { apikey: C.supabaseAnonKey, Authorization: "Bearer " + C.supabaseAnonKey, "Content-Type": "application/json" }, body: "{}" });
+  const st = await res.json();
+  document.querySelectorAll("[data-s]").forEach((el) => { const v = Number(st[el.dataset.s]); if (!isNaN(v) && st[el.dataset.s] != null) el.textContent = String(el.dataset.inv ? 100 - v : v); });
+} catch (e) {} })();
+</script>
 </body>
 </html>
