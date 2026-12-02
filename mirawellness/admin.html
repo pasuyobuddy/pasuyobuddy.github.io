@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.43">
+<link rel="stylesheet" href="style.css?v=1.44">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.43"></script>
-<script src="common.js?v=1.43"></script>
+<script src="config.js?v=1.44"></script>
+<script src="common.js?v=1.44"></script>
 <script>
 (function () {
   "use strict";
@@ -426,6 +426,8 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           <div class="row"><input data-k="${k}" value="${esc(s[k] || "")}" class="grow" inputmode="numeric"><button class="btn sm light" data-save2="${k}">Save</button></div>${h ? `<div class="hint">${esc(h)}</div>` : ""}`).join("")}
       </div>` : ""}
       <div class="card" id="relset"><h3>🚗 Travel time, ⚠️ strikes &amp; 📩 booking flow</h3>
+        <div class="row" style="margin:6px 0 10px"><span class="grow"><b>Show the commission note to therapists</b><div class="small muted">A small "Commission ${s.commission_pct || 20}%" note on their Services page.</div></span>
+          <label class="switch" style="margin:0"><input type="checkbox" id="cn-sw" ${s.show_commission_note === "0" ? "" : "checked"}><span></span></label></div>
         <div class="hint">Therapist answer time and customer payment time are in the first Settings card ("Therapist must accept within …" and "Unpaid GCash bookings are released after …").</div>
         ${[["travel_same_min", "Travel time, same city (minutes)", "60"], ["travel_diff_min", "Travel time, different city (minutes)", "90"], ["travel_rush_min", "Travel time in rush hour (minutes)", "120"],
            ["rush_hours", "Rush hours, weekdays (e.g. 7-10,16-20)", "7-10,16-20"],
@@ -441,6 +443,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <div class="hint">Cancel an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawGeo();
+    $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
       MB.busy(e.target, async () => { await MB.rpc("mb_admin_save_setting2", { p_key: k, p_value: $(`[data-k2="${k}"]`).value.trim() }); MB.toast("Saved ✅"); }).catch(() => {}); };
     $("#set").onclick = async (e) => {

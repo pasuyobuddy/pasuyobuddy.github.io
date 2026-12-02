@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.43">
+<link rel="stylesheet" href="style.css?v=1.44">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.43"></script>
-<script src="common.js?v=1.43"></script>
+<script src="config.js?v=1.44"></script>
+<script src="common.js?v=1.44"></script>
 <script>
 (function () {
   "use strict";
@@ -511,7 +511,8 @@
     const has = {}; S.t.services.forEach((s) => (has[s.type_id + "_" + s.duration_min] = s));
     view.innerHTML = `${statusBanner()}
       ${pgHead("Services & Prices", "#home")}
-      <div class="info-tip"><span>${IC.note}</span><span>Turn on the massages you offer and set your price. Customers pay this total; Mira Wellness's commission is taken from it.</span></div>
+      <div class="info-tip"><span>${IC.note}</span><span>Turn on the massages you offer and set your price. Customers pay this total.</span></div>
+      ${S.settings.show_commission_note !== "0" ? `<div class="comm-note"><b>%</b><span>Commission <b>${Number(S.settings.commission_pct ?? 20)}%</b> · taken from your wallet on cash bookings.</span></div>` : ""}
       <div id="svc">${S.types.map((t) => `<div class="card svc-t"><div class="row" style="margin-bottom:6px"><span class="ph" style="background-image:url(${esc(t.image_url || MB.typeImg(t.name))})"></span><div class="grow"><b style="font-size:17px;color:var(--brand-dark)">${tName(t.name)}</b><div class="small muted">${esc(t.description)}</div></div></div>
         ${[60, 90, 120].map((d) => { const s = has[t.id + "_" + d]; return `<div class="day-row" data-t="${t.id}" data-d="${d}">
           <label class="switch" style="margin:0"><input type="checkbox" ${s && s.active ? "checked" : ""}><span></span></label>
@@ -627,7 +628,7 @@
         <div class="wrow"><span class="ic">🎁</span><span class="grow"><b style="font-size:16px">Free credit</b>${w.free_expires_at ? ` <span class="small" style="color:var(--ok)">until ${MB.fmtDate(w.free_expires_at)}</span>` : ""}</span><b>${peso(w.free)}</b></div>
       </div>
       ${low ? `<div class="banner bad">You need at least <b>${peso(w.min_balance)}</b> available to accept cash bookings. Please top up.</div>`
-            : `<div class="info-pill"><span class="ic">%</span><div><b>Commission (${e.commission_pct}%)</b><br>On cash bookings it's taken from your wallet when you complete the massage (free credit first). GCash earnings and cancellation fees are added here.</div></div>`}
+            : ""}
       <div class="qa-grid">
         <button class="qa" id="w-top2" ${w.online ? "" : "disabled"}><span class="ico">⬆</span>Top Up Wallet</button>
         <button class="qa" id="w-wd"><span class="ico orange">💸</span>Withdraw Funds</button>
