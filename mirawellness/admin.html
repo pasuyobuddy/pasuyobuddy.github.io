@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.44">
+<link rel="stylesheet" href="style.css?v=1.45">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -26,14 +26,14 @@
 <main class="wrap">
   <div class="tabs hide" id="tabs">
     <button data-r="dash">Dashboard</button><button data-r="therapists">Therapists</button><button data-r="bookings">Bookings</button>
-    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="rules">Rules</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
+    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="disputes">Disputes<span id="dsp-n"></span></button><button data-r="rules">Rules</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
   </div>
   <div id="view"><div class="spinner"></div></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.44"></script>
-<script src="common.js?v=1.44"></script>
+<script src="config.js?v=1.45"></script>
+<script src="common.js?v=1.45"></script>
 <script>
 (function () {
   "use strict";
@@ -71,7 +71,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     view.innerHTML = `<div class="spinner"></div>`;
     try {
       view.onclick = null;
-      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, rules: pRules, reviews: pReviews, settings: pSettings }[r] || pDash)();
+      await ({ therapists: pTherapists, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, disputes: pDisputes, rules: pRules, reviews: pReviews, settings: pSettings }[r] || pDash)();
     } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p></div>`; }
   }
   window.addEventListener("hashchange", route);
@@ -434,13 +434,19 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["strike_window_days", "Strikes count for … days", "30"], ["strike_s1_points", "Strikes for 1st suspension", "3"], ["strike_s1_days", "1st suspension (days)", "3"],
            ["strike_s2_points", "Strikes for 2nd suspension", "5"], ["strike_s2_days", "2nd suspension (days)", "14"], ["strike_hold_points", "Strikes for account on hold", "7"],
            ["apology_amount", "Apology voucher for the customer (₱, paid by the therapist, 0 = off)", "100"], ["refund_fee_pct", "Refund fee charged to the therapist (%)", "2.5"],
-           ["cancel_fee_accepted_pct", "Customer cancels AFTER the therapist accepted: fee (% of the price)", "20"], ["cancel_fee_onway_pct", "Customer cancels when the therapist is ON THE WAY: fee (%)", "50"],
-           ["noshow_fee_pct", "Customer no-show fee (%)", "50"], ["fee_therapist_share_pct", "Therapist's share of those fees (%, Mira Wellness keeps the rest)", "80"],
+           ["cancel_early_hours", "Cancel tiers: 'early' means more than … hours before the start", "24"], ["cancel_fee_early_pct", "Customer cancels EARLY (more than the hours above): fee (%)", "0"],
+           ["cancel_fee_accepted_pct", "Customer cancels in the MIDDLE window (after the early window, until the late hours): fee (%)", "25"],
+           ["cancel_late_hours", "Cancel tiers: 'late' means less than … hours before the start", "3"], ["cancel_fee_late_pct", "Customer cancels LATE (less than the late hours): fee (%)", "50"],
+           ["cancel_fee_onway_pct", "Customer cancels when the therapist is ON THE WAY: fee (%)", "75"],
+           ["noshow_fee_pct", "Confirmed customer no-show fee (%)", "100"],
+           ["noshow_wait_min", "Therapist must wait … minutes after arriving before reporting a no-show", "15"], ["dispute_hours", "Customer can dispute a no-show claim for … hours (then auto decision)", "24"],
+           ["arrival_radius_m", "GPS check: arrival counts if within … metres of the customer's saved point", "150"],
+           ["customer_noshow_limit", "Pause a customer's new requests after … approved no-shows (60 days)", "2"], ["false_claim_strike_after", "Therapist strike after … rejected no-show claims (30 days, first ones get a warning)", "2"], ["fee_therapist_share_pct", "Therapist's share of those fees (%, Mira Wellness keeps the rest)", "80"],
            ["resend_min", "Customer can send a declined request to others within … minutes", "15"], ["open_request_min", "Open request (any therapist) stays open … minutes", "30"],
            ["refund_hold_min", "Therapist cancelled a paid booking: keep payment for rebooking … minutes, then auto refund", "120"],
            ["unpaid_limit", "Pause requests after … unpaid accepted bookings (30 days)", "3"]]
           .map(([k, l, dflt]) => `<label>${esc(l)}</label><div class="row"><input data-k2="${k}" value="${esc(s[k] ?? dflt)}" class="grow"><button class="btn sm light" data-save3="${k}">Save</button></div>`).join("")}
-        <div class="hint">Cancel an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
+        <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
@@ -488,10 +494,47 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   }
 
   // ---------- Rules sheet (live numbers) ----------
+  async function pDisputes() {
+    const d = await MB.rpc("mb_admin_disputes");
+    const open = d.disputes.filter((x) => x.status === "open"), done = d.disputes.filter((x) => x.status !== "open");
+    const dsp = $("#dsp-n"); if (dsp) dsp.textContent = open.length ? " (" + open.length + ")" : "";
+    const gmap = (la, lo) => `https://www.google.com/maps?q=${la},${lo}`;
+    const dist = (m) => m == null ? "no GPS" : m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
+    const card = (x) => { const a = x.arrival || {}, b = x.booking || {}, c = x.customer || {};
+      const tl = [...(x.contacts || []).map((k) => ({ at: k.at, t: `${k.by === "therapist" ? "Therapist" : "Customer"} ${k.kind === "call" ? "tapped Call" : k.kind === "sms" ? "tapped Text" : k.kind}` })),
+        ...(x.messages || []).map((m) => ({ at: m.at, t: `${m.by === "therapist" ? "Therapist" : "Customer"} wrote: “${esc(m.body)}”` }))].sort((p, q) => new Date(p.at) - new Date(q.at));
+      return `<div class="card" data-d="${x.id}"><div class="row"><b class="grow">#${b.id} · ${esc(b.type_name || "")} · ${peso(b.price)} ${b.payment_method === "gcash" ? "GCash" : "cash"}</b><span class="badge ${x.status === "open" ? "pending" : x.status === "approved" ? "ok" : "bad"}">${x.status === "open" ? "Open" : x.status === "approved" ? "Approved" : "Rejected"}${x.auto ? " (auto)" : ""}</span></div>
+        <div class="small muted">${MB.fmtWhen(b.start_at)} · ${esc(b.address || "")}, ${esc(b.area || "")}</div>
+        <div class="small" style="margin-top:6px">Therapist: <b>${esc(x.therapist || "")}</b> · Customer: <b>${esc(c.name || "")}</b> ${c.phone ? `(<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>)` : ""} · past approved no-shows: <b>${c.noshows || 0}</b></div>
+        <div class="small" style="margin-top:8px"><b>Evidence</b></div>
+        <ul class="small" style="padding-left:18px;margin:4px 0;line-height:1.6">
+          <li>Arrived: ${a.at ? MB.fmtWhen(a.at) : "<b style='color:var(--danger)'>never tapped arrived</b>"} · GPS: ${a.gps ? (a.ok === false ? `<b style="color:var(--danger)">${dist(a.distance_m)} from the address</b>` : a.distance_m != null ? `<b style="color:var(--ok)">${dist(a.distance_m)} from the address ✅</b>` : "saved, customer had no point") : "none"}
+            ${a.lat ? ` · <a href="${gmap(a.lat, a.lng)}" target="_blank" rel="noopener">therapist point</a>` : ""}${a.cust_lat ? ` · <a href="${gmap(a.cust_lat, a.cust_lng)}" target="_blank" rel="noopener">customer point</a>` : ""}</li>
+          <li>Claimed at ${MB.fmtWhen(x.claimed_at)}${x.status === "open" ? ` · auto decision after ${MB.fmtWhen(x.deadline)}` : ""}</li>
+          ${tl.length ? tl.map((e) => `<li>${MB.fmtTime(e.at)} · ${e.t}</li>`).join("") : "<li><b style='color:var(--danger)'>No contact attempts or messages</b></li>"}
+        </ul>
+        ${x.customer_note ? `<div class="banner info" style="margin:6px 0"><b>Customer says:</b> ${esc(x.customer_note)}</div>` : x.status === "open" ? `<div class="small muted">Customer has not replied yet.</div>` : ""}
+        ${x.admin_note ? `<div class="small muted">Admin note: ${esc(x.admin_note)}</div>` : ""}
+        ${x.status === "open" ? `<input class="dn" placeholder="Note (optional)" style="margin-top:6px"><div class="btn-row" style="margin-top:8px;flex-wrap:wrap">
+          <button class="btn sm" data-dec="approve">✅ Approve no-show</button><button class="btn sm light" data-dec="reject">↩️ Reject (refund)</button><button class="btn sm danger" data-dec="reject_strike">⚠️ Reject + strike</button></div>` : ""}</div>`; };
+    view.innerHTML = `<h1>Disputes &amp; no-shows</h1><p class="small muted">A therapist reported a no-show. The money is on hold. Look at the evidence and decide, or leave it: after the review time it decides itself.</p>
+      ${d.owed.length ? `<div class="card"><h3>💸 Customers who owe a no-show fee</h3>${d.owed.map((o) => `<div class="row" data-u="${o.id}"><span class="grow"><b>${esc(o.name || o.email)}</b> · ${esc(o.phone || "")}<br><span class="small">owes <b>${peso(o.owed)}</b></span></span><button class="btn sm light" data-clear="${o.id}">Mark as paid</button></div>`).join("")}<div class="hint">They cannot book until you press "Mark as paid" (after you collected the money). The therapist then gets their share.</div></div>` : ""}
+      <h3>Open (${open.length})</h3>${open.length ? open.map(card).join("") : `<div class="empty"><p>Nothing to review 🎉</p></div>`}
+      ${done.length ? `<h3>Decided (last 30 days)</h3>${done.map(card).join("")}` : ""}`;
+    view.onclick = async (e) => {
+      const cl = e.target.dataset.clear;
+      if (cl) { if (!(await MB.confirm("Customer paid?", "Only press this after you received the money. The customer can book again and the therapist is credited.", "Yes, paid"))) return; await MB.rpc("mb_admin_clear_owed", { p_user: cl }); MB.toast("Cleared ✅"); return pDisputes(); }
+      const dec = e.target.dataset.dec; if (!dec) return;
+      const el = e.target.closest("[data-d]"), note = el.querySelector(".dn").value.trim();
+      const msg = dec === "approve" ? "The cancellation fee applies and the therapist gets their share." : dec === "reject" ? "The customer is refunded in full. No penalty for the therapist (honest mistake)." : "The customer is refunded in full and the therapist gets a warning (or a strike if repeated).";
+      if (!(await MB.confirm("Confirm decision", msg, "Yes, decide"))) return;
+      await MB.rpc("mb_admin_decide_dispute", { p_id: Number(el.dataset.d), p_decision: dec, p_note: note }); MB.toast("Decision saved ✅"); pDisputes();
+    };
+  }
   async function pRules() {
     const d = await MB.rpc("mb_admin_settings"); const s = d.settings;
     const n = (k, df) => (s[k] !== undefined && s[k] !== "" ? Number(s[k]) : df), p = (v) => v + "%", pe = (v) => peso(v);
-    const comm = n("commission_pct", 20), fa = n("cancel_fee_accepted_pct", 20), fo = n("cancel_fee_onway_pct", 50), fn = n("noshow_fee_pct", 50), sh = n("fee_therapist_share_pct", 80);
+    const comm = n("commission_pct", 20), fa = n("cancel_fee_accepted_pct", 25), fo = n("cancel_fee_onway_pct", 75), fn = n("noshow_fee_pct", 100), fe = n("cancel_fee_early_pct", 0), fl = n("cancel_fee_late_pct", 50), eh = n("cancel_early_hours", 24), lh = n("cancel_late_hours", 3), sh = n("fee_therapist_share_pct", 80);
     const ex = 800, cm = Math.round(ex * comm / 100);
     view.innerHTML = `<div class="row"><h1 class="grow">Rules sheet</h1><button class="btn sm light" onclick="window.print()">🖨 Print / PDF</button></div>
       <p class="small muted">Always shows the live numbers from Settings. Check it before going live. Change numbers in <a href="#settings">Settings</a>.</p>
@@ -504,11 +547,21 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <div class="card" style="overflow-x:auto"><h3>2. Cancellations and money (example: ${pe(ex)} massage, paid by GCash)</h3>
         <table class="t"><thead><tr><th>Case</th><th>Customer gets back</th><th>Fee</th><th>Who gets the fee</th></tr></thead><tbody>
         <tr><td>Customer cancels before acceptance, or before paying</td><td>100%</td><td>none</td><td>-</td></tr>
-        <tr><td>Customer cancels after acceptance (paid, not on the way)</td><td>${p(100 - fa)} = ${pe(ex * (100 - fa) / 100)}</td><td>${p(fa)} = ${pe(ex * fa / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer cancels after acceptance, more than ${eh} h before the start</td><td>${p(100 - fe)} = ${pe(ex * (100 - fe) / 100)}</td><td>${p(fe)} = ${pe(ex * fe / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer cancels after acceptance, ${lh} to ${eh} h before the start</td><td>${p(100 - fa)} = ${pe(ex * (100 - fa) / 100)}</td><td>${p(fa)} = ${pe(ex * fa / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer cancels after acceptance, less than ${lh} h before the start</td><td>${p(100 - fl)} = ${pe(ex * (100 - fl) / 100)}</td><td>${p(fl)} = ${pe(ex * fl / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
         <tr><td>Customer cancels when the therapist is on the way</td><td>${p(100 - fo)} = ${pe(ex * (100 - fo) / 100)}</td><td>${p(fo)} = ${pe(ex * fo / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
-        <tr><td>Customer no-show (reported 15 min after the start time)</td><td>${p(100 - fn)} = ${pe(ex * (100 - fn) / 100)}</td><td>${p(fn)} = ${pe(ex * fn / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
+        <tr><td>Customer no-show (approved: therapist arrived, waited ${n("noshow_wait_min", 15)} min, tried to contact)</td><td>${p(100 - fn)} = ${pe(ex * (100 - fn) / 100)}</td><td>${p(fn)} = ${pe(ex * fn / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
         <tr><td>Therapist cancels after the customer paid</td><td>100%, kept <b>${n("refund_hold_min", 120)} min</b> so the customer can rebook instantly, then auto refund</td><td>refund fee ${n("refund_fee_pct", 2.5)}% (+ ${pe(n("apology_amount", 100))} apology voucher if a strike)</td><td>Charged to the therapist's wallet</td></tr>
         </tbody></table><p class="small muted">Customers cancelling cash bookings must do it ${n("cancel_hours", 3)}+ hours before the start (otherwise call the therapist).</p></div>
+      <div class="card"><h3>2b. Arrival and no-show review</h3><ul class="small" style="line-height:1.7;padding-left:18px">
+        <li>The therapist taps <b>I've arrived</b>. Their GPS point is saved <b>once</b> (no tracking) and the customer is told. If the customer saved a location, the distance is checked (<b>${n("arrival_radius_m", 150)} m</b>).</li>
+        <li>A no-show can be reported only after arrival + <b>${n("noshow_wait_min", 15)} min</b> wait + a contact attempt (chat, call or text) + GPS not far from the address.</li>
+        <li>The report <b>holds the money</b>. The customer is told and can dispute for <b>${n("dispute_hours", 24)} h</b>. Admin decides in <a href="#disputes">Disputes</a>: <b>Approve</b> (fee applies), <b>Reject</b> (full refund, no penalty), <b>Reject + strike</b> (bad-faith claim).</li>
+        <li>No dispute after ${n("dispute_hours", 24)} h: approved automatically if the evidence is good, otherwise refunded.</li>
+        <li>Wrong address given by the customer = customer's fault (no-show stands if the therapist was at that address and tried to reach them). Therapist not at the address, never tried to contact, or left after the customer replied = full refund.</li>
+        <li>False claims: a warning first, a strike from the ${n("false_claim_strike_after", 2)}nd rejected claim in 30 days.</li>
+        <li>Cash no-show: the part not collected becomes an <b>unpaid amount</b> on the customer account; they can't book until it is cleared (then the therapist gets their share). ${n("customer_noshow_limit", 2)} approved no-shows in 60 days pause the customer's new requests.</li></ul></div>
       <div class="card"><h3>3. Therapist money</h3><ul class="small" style="line-height:1.7;padding-left:18px">
         <li>Mira Wellness commission: <b>${p(comm)}</b> of the price (example ${pe(cm)} on ${pe(ex)}; therapist keeps ${pe(ex - cm)}).</li>
         <li><b>Cash booking</b>: the commission is taken from the therapist's wallet when completed. The wallet must have at least <b>${pe(n("wallet_min_balance", 200))}</b> to accept cash bookings.</li>

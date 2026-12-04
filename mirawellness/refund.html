@@ -7,7 +7,7 @@
 <meta name="description" content="Mira Wellness cancellation fees, no-show rules and refunds.">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.44">
+<link rel="stylesheet" href="style.css?v=1.45">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -33,12 +33,24 @@
 <thead><tr><th>When you cancel</th><th>Fee</th><th>Refund to you</th></tr></thead>
 <tbody>
 <tr><td>Before the therapist accepts the booking</td><td>None</td><td><b>100%</b></td></tr>
-<tr><td>After the therapist accepts, before they are on the way</td><td><span data-s="cancel_fee_accepted_pct">20</span>% of the total</td><td><span data-s="cancel_fee_accepted_pct" data-inv="1">80</span>%</td></tr>
-<tr><td>Therapist is already on the way or at your door</td><td><span data-s="cancel_fee_onway_pct">50</span>% of the total</td><td><span data-s="cancel_fee_onway_pct" data-inv="1">50</span>%</td></tr>
-<tr><td>No-show: you are not at the address or do not answer for 15 minutes after the booking time</td><td><span data-s="noshow_fee_pct">50</span>% of the total</td><td><span data-s="noshow_fee_pct" data-inv="1">50</span>%</td></tr>
+<tr><td>After the therapist accepts: more than <span data-s="cancel_early_hours">24</span> hours before the start</td><td><span data-s="cancel_fee_early_pct">0</span>% of the total</td><td><span data-s="cancel_fee_early_pct" data-inv="1">100</span>%</td></tr>
+<tr><td>After the therapist accepts: <span data-s="cancel_late_hours">3</span> to <span data-s="cancel_early_hours">24</span> hours before the start</td><td><span data-s="cancel_fee_accepted_pct">25</span>% of the total</td><td><span data-s="cancel_fee_accepted_pct" data-inv="1">75</span>%</td></tr>
+<tr><td>After the therapist accepts: less than <span data-s="cancel_late_hours">3</span> hours before the start</td><td><span data-s="cancel_fee_late_pct">50</span>% of the total</td><td><span data-s="cancel_fee_late_pct" data-inv="1">50</span>%</td></tr>
+<tr><td>Therapist is already on the way or at your door</td><td><span data-s="cancel_fee_onway_pct">75</span>% of the total</td><td><span data-s="cancel_fee_onway_pct" data-inv="1">25</span>%</td></tr>
+<tr><td>Confirmed no-show (see below)</td><td><span data-s="noshow_fee_pct">100</span>% of the total</td><td><span data-s="noshow_fee_pct" data-inv="1">0</span>%</td></tr>
 </tbody></table>
 </div>
 <p class="small muted">Cancellation fees mainly compensate the therapist for their time and travel.</p>
+
+<h3>How a no-show is confirmed</h3>
+<ul>
+<li>When your therapist arrives they tap <b>"I've arrived"</b> in the app. We save their location <b>once</b> (we do not track them) and tell you.</li>
+<li>They must wait <b><span data-s="noshow_wait_min">15</span> minutes</b> and try to reach you (chat, call or text) before they can report a no-show. They must also be at your address.</li>
+<li>If they report a no-show, your payment is <b>held</b> and you get a message. You have <b><span data-s="dispute_hours">24</span> hours</b> to dispute it. Our team looks at the evidence (arrival time and location, contact attempts, chat messages, your reply) and decides.</li>
+<li>If the therapist was not at the address, did not try to contact you, or left after you replied, you get a <b>full refund</b>. If you gave a wrong address, it is treated as a no-show when the therapist was at that address and tried to reach you.</li>
+<li>If you pay in cash, an approved no-show fee becomes an unpaid amount on your account. You can book again after you settle it.</li>
+<li>Repeated approved no-shows can pause new requests on your account.</li>
+</ul>
 
 <h2>2. If the therapist cancels, is late or does not arrive</h2>
 <ul>
@@ -83,7 +95,7 @@
 </div>
 <p class="center small doc-links"><a href="terms.html">Terms &amp; Conditions</a> · <a href="privacy.html">Privacy Policy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="./">Book a massage</a></p>
 </main>
-<script src="config.js?v=1.44"></script>
+<script src="config.js?v=1.45"></script>
 <script>
 // show the live numbers from the admin settings (the written numbers are the fallback)
 (async () => { try { const C = self.MB_CONFIG || {}; if (!C.supabaseUrl) return;
