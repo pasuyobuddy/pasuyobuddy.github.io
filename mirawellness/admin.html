@@ -727,7 +727,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const box = $("#testers"); if (!box) return;
     try { list = list || await MB.rpc("mb_admin_testers", {}, { quiet: true }); }
     catch (e) { box.innerHTML = `<h3>🧪 App testers</h3><div class="small muted">Run SQL v1.31 to collect testers.</div>`; return; }
-    const link = "https://pasuyobuddy.com/mirawellness/tester.html";
+    const link = "https://pasuyobuddy.com/mirawellness/therapist-batch.html";
     box.innerHTML = `<h3>🧪 App testers (${list.length})</h3>
       <div class="hint">Share this sign-up page: <b>${link}</b>. Then copy the emails into Google Play Console > Testing > Closed testing > Testers.</div>
       <div class="btn-row" style="margin:8px 0"><button class="btn sm light" data-tcopylink>Copy sign-up link</button><button class="btn sm" data-tcopy>Copy all emails</button></div>
