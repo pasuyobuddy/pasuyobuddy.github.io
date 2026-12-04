@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.47">
+<link rel="stylesheet" href="style.css?v=1.48">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.47"></script>
-<script src="common.js?v=1.47"></script>
+<script src="config.js?v=1.48"></script>
+<script src="common.js?v=1.48"></script>
 <script>
 (function () {
   "use strict";
@@ -889,7 +889,10 @@
         MB.closeModal(); MB.toast("Password changed ✅");
       });
     };
-    const rl = $("#t-rel"); if (rl) rl.onclick = async () => { const rel = S.rel || await loadRel(); if (rel) showRel(rel); };
+    const rl = $("#t-rel"); if (rl) rl.onclick = async () => {
+      try { const rel = S.rel || await loadRel(); if (rel) return showRel(rel); } catch (e) { console.error(e); }
+      MB.modal("Reliability & rules", `<p class="small muted">Your strike record could not load right now. Here are the rules:</p>${rulesHtml(null)}`);
+    };
     $("#t-out").onclick = () => MB.logout();
   }
 
