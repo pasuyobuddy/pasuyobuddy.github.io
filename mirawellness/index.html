@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.46">
+<link rel="stylesheet" href="style.css?v=1.47">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.46"></script>
-<script src="common.js?v=1.46"></script>
+<script src="config.js?v=1.47"></script>
+<script src="common.js?v=1.47"></script>
 <script>
 (function () {
   "use strict";
@@ -504,6 +504,7 @@
         <button class="svc ${S.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash${S.settings.online_payments === "test" ? ' <span class="badge warn">TEST</span>' : ""}<div class="small muted" style="font-weight:400">Pay after your therapist accepts. Full refund if the therapist can't come.</div></span></button>
         <button class="svc ${S.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400" id="cash-desc"></div></span></button></div>` : ""}
       <div class="payinfo"><span class="ic">${AI.shield}</span><div class="small" id="pay-note"></div></div>
+      <div class="small muted" style="margin:8px 4px">📞 For your safety, all messages stay in the app chat. If your therapist can't find your address, they may call you, so please keep your phone on.</div>
       <button class="btn block pill-lg" id="confirm"></button>`;
     const pb = $("#paybox"); if (pb) pb.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; S.pay = b.dataset.pay; $$("#paybox .svc").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
     $("#confirm").onclick = (e) => MB.busy(e.target, confirmBooking);
@@ -779,6 +780,7 @@
             ? `💵 ${peso(b.price)}: ${b.paid_at ? `deposit ${peso(b.deposit_amount)} paid ✅ · ${peso(b.price - b.deposit_amount)} cash` : b.status === "awaiting_payment" ? `<b>deposit ${peso(b.deposit_amount)} not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : `deposit ${peso(b.deposit_amount)} not paid`}`
             : `💵 ${peso(b.price)} cash${b.payment_status === "paid" ? " · paid" : ""}`}</div>
         ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ Refund ${peso(b.refund_amount)}: ${b.refund_status === "sent" ? "sent to your GCash ✅" : b.refund_status === "failed" ? "delayed, we're fixing it" : "processing"}${Number(b.cancel_fee) > 0 ? ` · cancellation fee ${peso(b.cancel_fee)}` : ""}</div>` : ""}
+        ${["confirmed", "on_the_way"].includes(b.status) && !b.arrived_at ? `<div class="small muted" style="margin:6px 0">💬 Use the chat to talk to your therapist. 📞 If they can't find your location, they may call you, so please keep your phone on.</div>` : ""}
         ${b.arrived_at && ["confirmed", "on_the_way"].includes(b.status) ? `<div class="banner ok state">📍 ${esc(b.therapist ? b.therapist.name : "Your therapist")} arrived at ${MB.fmtTime(b.arrived_at)}. Please be ready.</div>` : ""}
         ${b.noshow_status === "claimed" ? `<div class="banner state">⚠️ ${esc(b.therapist ? b.therapist.name : "Your therapist")} says you were not at the address. ${b.dispute && b.dispute.disputed ? "We got your reply and admin is reviewing it." : `If this is wrong, tell us before <b>${b.dispute ? MB.fmtWhen(b.dispute.deadline) : "24 hours"}</b>. Your payment is on hold.`}
             ${b.dispute && !b.dispute.disputed ? `<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-a="dispute">I was there / Dispute</button></div>` : ""}</div>` : ""}
@@ -786,7 +788,6 @@
         ${b.noshow_status === "rejected" ? `<div class="banner ok state">✅ We reviewed it. You were not charged and your payment is being refunded.</div>` : ""}
         ${b.status === "cancelled" || b.status === "declined" ? `<div class="small muted">${b.cancel_reason ? "Reason: " + esc(b.cancel_reason) : ""}</div>` : ""}
         <div class="btn-row" style="margin-top:10px">
-          ${b.therapist && b.therapist.phone ? `<a class="btn sm light" href="tel:${esc(b.therapist.phone)}">📞 Call</a><a class="btn sm light" href="sms:${esc(b.therapist.phone)}">💬 Text</a>` : ""}
           ${MB.chatButton(b, unread)}
           ${b.status === "awaiting_payment" ? `<button class="btn sm gold" data-a="pay">💙 Pay now</button>` : ""}
           ${["awaiting_payment", "pending", "confirmed"].includes(b.status) || (b.status === "on_the_way" && b.paid_at) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}

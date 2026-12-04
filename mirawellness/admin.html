@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.46">
+<link rel="stylesheet" href="style.css?v=1.47">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.46"></script>
-<script src="common.js?v=1.46"></script>
+<script src="config.js?v=1.47"></script>
+<script src="common.js?v=1.47"></script>
 <script>
 (function () {
   "use strict";
@@ -193,11 +193,11 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <h2>All customers</h2>
       <div class="row"><input id="cs" placeholder="Search name, phone or email" value="${esc(cSearch)}" class="grow"><button class="btn" id="cs-b">Search</button></div>
       <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Name</th><th>Contact</th><th>Bookings</th><th>Joined</th><th>Terms</th><th></th></tr></thead><tbody>
-      ${list.map((c) => `<tr data-id="${c.id}"><td>${esc(c.full_name || "—")}${c.verified ? ' <span class="badge ok" title="Verified: details locked">🔒 verified</span>' : ""}${c.address ? `<div class="small muted">${esc(c.address)}${c.area ? ", " + esc(c.area) : ""}</div>` : ""}${c.is_therapist ? ' <span class="badge">therapist</span>' : ""}${c.blocked ? ' <span class="badge bad">blocked</span>' : ""}</td>
+      ${list.map((c) => `<tr data-id="${c.id}"><td>${esc(c.full_name || "—")}${c.verified ? ' <span class="badge ok" title="Verified: details locked">🔒 verified</span>' : ""}${c.address ? `<div class="small muted">${esc(c.address)}${c.area ? ", " + esc(c.area) : ""}</div>` : ""}${c.is_therapist ? ' <span class="badge">therapist</span>' : ""}${c.blocked ? ' <span class="badge bad">blocked</span>' : ""}${c.paused_until ? ` <span class="badge pending">⏸ paused until ${MB.fmtWhen(c.paused_until)}</span>` : ""}${Number(c.unpaid) > 0 ? ` <span class="badge" title="Accepted but unpaid bookings counted now">${c.unpaid} unpaid</span>` : ""}${Number(c.owed) > 0 ? ` <span class="badge bad">owes ₱${Math.round(c.owed)}</span>` : ""}</td>
         <td class="small">${esc(c.phone)}<br>${esc(c.email)}</td><td>${c.bookings}${c.cancelled ? `<div class="small muted">${c.cancelled} cancelled</div>` : ""}</td>
         <td class="small">${MB.fmtDate(c.created_at)}</td>
         <td class="small">${c.terms_accepted_at ? "✅ " + MB.fmtDate(c.terms_accepted_at) : c.terms_accepted_at === null ? '<span class="badge bad">Not yet</span>' : "—"}</td>
-        <td><button class="btn sm light" data-ed="1">Edit</button> <button class="btn sm ${c.blocked ? "light" : "danger"}" data-b="${c.blocked ? 0 : 1}">${c.blocked ? "Unblock" : "Block"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No customers.</td></tr>`}
+        <td><button class="btn sm light" data-ed="1">Edit</button> ${c.paused_until || Number(c.unpaid) > 0 || Number(c.noshows) > 0 ? `<button class="btn sm gold" data-unp="1">Unpause</button> ` : ""}<button class="btn sm ${c.blocked ? "light" : "danger"}" data-b="${c.blocked ? 0 : 1}">${c.blocked ? "Unblock" : "Block"}</button></td></tr>`).join("") || `<tr><td colspan="6" class="center muted">No customers.</td></tr>`}
       </tbody></table></div>`;
     const go = () => { cSearch = $("#cs").value.trim(); route(); };
     $("#cs-b").onclick = go; $("#cs").onkeydown = (e) => { if (e.key === "Enter") go(); };
@@ -223,6 +223,11 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           MB.closeModal(); MB.toast("Saved ✅"); route();
         });
         return;
+      }
+      if (e.target.dataset.unp) {
+        const uid = e.target.closest("[data-id]").dataset.id;
+        if (!(await MB.confirm("Unpause this customer?", "This ends the pause and clears their unpaid-booking and no-show count so they can book again right away.", "Yes, unpause"))) return;
+        await MB.rpc("mb_admin_unpause", { p_user: uid }); MB.toast("Unpaused ✅ The customer was told."); return route();
       }
       const b = e.target.dataset.b; if (b == null) return;
       const id = e.target.closest("[data-id]").dataset.id;
@@ -439,6 +444,8 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["cancel_late_hours", "Cancel tiers: 'late' means less than … hours before the start", "3"], ["cancel_fee_late_pct", "Customer cancels LATE (less than the late hours): fee (%)", "50"],
            ["cancel_fee_onway_pct", "Customer cancels when the therapist is ON THE WAY: fee (%)", "75"],
            ["noshow_fee_pct", "Confirmed customer no-show fee (%)", "100"],
+           ["unpaid_pause_1_min", "Unpaid accepted bookings (limit above): 1st pause lasts … minutes", "30"], ["unpaid_pause_2_min", "2nd pause lasts … minutes", "60"], ["unpaid_pause_3_min", "3rd pause and after lasts … minutes (1440 = 1 day)", "1440"],
+           ["unpaid_pause_reset_days", "Pause count starts again after … days without a new pause", "30"], ["noshow_pause_days", "Repeated no-shows: pause lasts … days", "7"],
            ["noshow_wait_min", "Therapist must wait … minutes after arriving before reporting a no-show", "15"], ["dispute_hours", "Customer can dispute a no-show claim for … hours (then auto decision)", "24"],
            ["arrival_radius_m", "GPS check: arrival counts if within … metres of the customer's saved point", "150"],
            ["customer_noshow_limit", "Pause a customer's new requests after … approved no-shows (60 days)", "2"], ["false_claim_strike_after", "Therapist strike after … rejected no-show claims (30 days, first ones get a warning)", "2"], ["fee_therapist_share_pct", "Therapist's share of those fees (%, Mira Wellness keeps the rest)", "80"],
@@ -562,6 +569,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <li>The report <b>holds the money</b>. The customer is told and can dispute for <b>${n("dispute_hours", 24)} h</b>. Admin decides in <a href="#disputes">Disputes</a>: <b>Approve</b> (fee applies), <b>Reject</b> (full refund, no penalty), <b>Reject + strike</b> (bad-faith claim).</li>
         <li>No dispute after ${n("dispute_hours", 24)} h: approved automatically if the evidence is good, otherwise refunded.</li>
         <li>Wrong address given by the customer = customer's fault (no-show stands if the therapist was at that address and tried to reach them). Therapist not at the address, never tried to contact, or left after the customer replied = full refund.</li>
+        <li><b>Unpaid accepted bookings:</b> after ${n("unpaid_limit", 3)} unpaid accepted bookings the customer is paused <b>${n("unpaid_pause_1_min", 30)} min</b>, then <b>${n("unpaid_pause_2_min", 60)} min</b>, then <b>${n("unpaid_pause_3_min", 1440)} min</b> on the 3rd time and after. Each pause ends by itself (Admin can unpause in Customers). Repeated approved no-shows pause the customer for ${n("noshow_pause_days", 7)} days.</li>
         <li>False claims: a warning first, a strike from the ${n("false_claim_strike_after", 2)}nd rejected claim in 30 days.</li>
         <li>Cash no-show: the part not collected becomes an <b>unpaid amount</b> on the customer account; they can't book until it is cleared (then the therapist gets their share). ${n("customer_noshow_limit", 2)} approved no-shows in 60 days pause the customer's new requests.</li></ul></div>
       <div class="card"><h3>3. Therapist money</h3><ul class="small" style="line-height:1.7;padding-left:18px">
