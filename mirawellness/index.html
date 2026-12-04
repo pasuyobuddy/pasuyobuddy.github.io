@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.44">
+<link rel="stylesheet" href="style.css?v=1.45">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.44"></script>
-<script src="common.js?v=1.44"></script>
+<script src="config.js?v=1.45"></script>
+<script src="common.js?v=1.45"></script>
 <script>
 (function () {
   "use strict";
@@ -454,6 +454,8 @@
         <select id="b-area">${MB.cityOptions(area0)}</select>
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
+        <button class="btn sm light" id="b-gps" type="button" style="margin-top:8px">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
+        <div class="small muted">Optional. Helps your therapist find you and shows they arrived at the right place. Saved once, never tracked.</div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div>
@@ -465,6 +467,9 @@
       <button class="btn block pill-lg" id="b-next">Continue</button>`;
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
+    $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
+      navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); },
+        () => { btn.textContent = "📍 Use my current location"; MB.toast("We couldn't get your location. You can skip this.", true); }, { enableHighAccuracy: true, timeout: 10000 }); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
     $("#b-next").onclick = () => {
@@ -473,7 +478,7 @@
       if (addr.length < 8) return MB.toast("Please enter your full address.", true);
       if (!area) return MB.toast("Please choose your city.", true);
       if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
-      S.form = { addr, area, phone, notes: $("#b-notes").value.trim(), fav: !!($("#b-fav") && $("#b-fav").checked), favLabel: $("#b-fav-l") ? $("#b-fav-l").value : "" };
+      S.form = { lat: (S.form || {}).lat, lng: (S.form || {}).lng, addr, area, phone, notes: $("#b-notes").value.trim(), fav: !!($("#b-fav") && $("#b-fav").checked), favLabel: $("#b-fav-l") ? $("#b-fav-l").value : "" };
       location.hash = "book/confirm";
     };
     if (S.quoteFor !== S.sel.id) S.quote = null;
@@ -556,7 +561,7 @@
       </div>
       <div class="total-row"><b>Total</b><b class="price">${peso(fin)}</b></div>
       ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:6px">🎉 You save ${peso(q.discount)}</div>` : ""}
-      ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}`;
+      ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}${tiersHtml()}`;
     const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = "Confirm Booking";
     const n = $("#pay-note"); if (n) n.innerHTML = `<b>No payment now.</b> ${esc(t.display_name)} has ${S.settings.accept_min || 15} minutes to accept. ` + (S.pay === "gcash"
       ? `Then you pay ${peso(fin)} by GCash within ${S.settings.pay_minutes || 15} minutes to confirm. <a href="refund.html">Refund rules</a>`
@@ -593,6 +598,7 @@
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
       const b = await MB.rpc("mb_create_booking_v3", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "" });
       S.code = ""; S.quote = null;
+      if (F.lat && F.lng) await MB.rpc("mb_set_booking_location", { p_booking: b.id, p_lat: F.lat, p_lng: F.lng }, { quiet: true }).catch(() => {});
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
       if (F.fav) await MB.rpc("mb_save_place", { p_label: F.favLabel, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
       S.form = null;
@@ -675,7 +681,23 @@
     const c = $("#pf-cancel"); if (c) c.onclick = (e) => MB.busy(e.target, async () => { await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: "" }); MB.toast("Booking cancelled."); location.hash = "bookings"; });
   }
   // what the customer gets back if they cancel now (Refund & Cancellation Policy)
-  function refundPct(b) { const f = Number(S.settings.cancel_fee_accepted_pct ?? 20), o = Number(S.settings.cancel_fee_onway_pct ?? 50); return b.status === "confirmed" ? 100 - f : b.status === "on_the_way" ? 100 - o : 100; }
+  function feeTiers() {
+    const g = (k, d) => Number(S.settings[k] ?? d);
+    return { eh: g("cancel_early_hours", 24), lh: g("cancel_late_hours", 3), early: g("cancel_fee_early_pct", 0), mid: g("cancel_fee_accepted_pct", 25), late: g("cancel_fee_late_pct", 50), way: g("cancel_fee_onway_pct", 75), ns: g("noshow_fee_pct", 100) };
+  }
+  function refundPct(b) {
+    const t = feeTiers();
+    if (b.status === "on_the_way") return 100 - t.way;
+    if (b.status !== "confirmed") return 100;
+    const h = (new Date(b.start_at).getTime() - Date.now()) / 36e5;
+    return 100 - (h > t.eh ? t.early : h > t.lh ? t.mid : t.late);
+  }
+  function tiersHtml() {
+    const t = feeTiers(), row = (a, b) => `<div class="r"><span class="k" style="width:auto;flex:1">${a}</span><span class="v" style="flex:none"><b>${b}</b></span></div>`;
+    return `<details class="lr-fold" style="margin-top:12px;border-top:1px solid var(--line,#eee);padding-top:10px"><summary><b>Cancellation policy</b> <span class="small muted">· free to cancel early</span></summary><div class="sum-rows" style="margin-top:8px">
+      ${row("More than " + t.eh + " hours before", t.early ? t.early + "% fee" : "Free")}${row(t.lh + " to " + t.eh + " hours before", t.mid + "% fee")}${row("Less than " + t.lh + " hours before", t.late + "% fee")}${row("Therapist already on the way", t.way + "% fee")}${row("No-show (therapist waited at your address)", t.ns + "% fee")}
+      <div class="small muted" style="margin-top:6px">Cancel before your therapist accepts: always free.</div></div></details>`;
+  }
 
   // ---------- My bookings ----------
   let bookTab = "up";
@@ -748,6 +770,11 @@
             ? `💵 ${peso(b.price)}: ${b.paid_at ? `deposit ${peso(b.deposit_amount)} paid ✅ · ${peso(b.price - b.deposit_amount)} cash` : b.status === "awaiting_payment" ? `<b>deposit ${peso(b.deposit_amount)} not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : `deposit ${peso(b.deposit_amount)} not paid`}`
             : `💵 ${peso(b.price)} cash${b.payment_status === "paid" ? " · paid" : ""}`}</div>
         ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ Refund ${peso(b.refund_amount)}: ${b.refund_status === "sent" ? "sent to your GCash ✅" : b.refund_status === "failed" ? "delayed, we're fixing it" : "processing"}${Number(b.cancel_fee) > 0 ? ` · cancellation fee ${peso(b.cancel_fee)}` : ""}</div>` : ""}
+        ${b.arrived_at && ["confirmed", "on_the_way"].includes(b.status) ? `<div class="banner ok state">📍 ${esc(b.therapist ? b.therapist.name : "Your therapist")} arrived at ${MB.fmtTime(b.arrived_at)}. Please be ready.</div>` : ""}
+        ${b.noshow_status === "claimed" ? `<div class="banner state">⚠️ ${esc(b.therapist ? b.therapist.name : "Your therapist")} says you were not at the address. ${b.dispute && b.dispute.disputed ? "We got your reply and admin is reviewing it." : `If this is wrong, tell us before <b>${b.dispute ? MB.fmtWhen(b.dispute.deadline) : "24 hours"}</b>. Your payment is on hold.`}
+            ${b.dispute && !b.dispute.disputed ? `<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-a="dispute">I was there / Dispute</button></div>` : ""}</div>` : ""}
+        ${b.noshow_status === "approved" ? `<div class="banner bad state">No-show confirmed. A ${feeTiers().ns}% fee applied.</div>` : ""}
+        ${b.noshow_status === "rejected" ? `<div class="banner ok state">✅ We reviewed it. You were not charged and your payment is being refunded.</div>` : ""}
         ${b.status === "cancelled" || b.status === "declined" ? `<div class="small muted">${b.cancel_reason ? "Reason: " + esc(b.cancel_reason) : ""}</div>` : ""}
         <div class="btn-row" style="margin-top:10px">
           ${b.therapist && b.therapist.phone ? `<a class="btn sm light" href="tel:${esc(b.therapist.phone)}">📞 Call</a><a class="btn sm light" href="sms:${esc(b.therapist.phone)}">💬 Text</a>` : ""}
@@ -771,6 +798,12 @@
       if (a === "refundnow") { if (!(await MB.confirm("Refund to GCash?", "The full amount goes back to the GCash you paid with (usually within 24 hours).", "Yes, refund"))) return;
         try { await MB.rpc("mb_refund_now", { p_booking: id }); MB.toast("Refund sent ↩️"); } catch (x) {} return pageBookings(); }
       if (a === "resend") return resendFlow(bk);
+      if (a === "dispute") {
+        const body = MB.modal("Tell us what happened", `<p class="small muted">Say where you were and if the therapist contacted you. Admin will read this with the therapist's evidence.</p><textarea id="dp-n" placeholder="e.g. I was at home, nobody called or knocked"></textarea><button class="btn block" id="dp-go" style="margin-top:12px">Send</button>`);
+        $("#dp-go", body).onclick = (ev) => MB.busy(ev.target, async () => { const n = $("#dp-n", body).value.trim(); if (n.length < 5) return MB.toast("Please write a few words.", true);
+          await MB.rpc("mb_dispute_noshow", { p_booking: id, p_note: n }); MB.closeModal(); MB.toast("Sent. Admin will review it."); pageBookings(); });
+        return;
+      }
       if (a === "cancel") {
         const pct = refundPct(bk), paid = !!bk.paid_at, base = onlinePart(bk);
         const fee = Math.min(base, bk.price * (100 - pct) / 100);

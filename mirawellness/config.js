@@ -16,7 +16,7 @@
 //      "Key pair"               -> vapidKey
 // =====================================================================
 self.MB_CONFIG = {
-  appVersion: "1.44",
+  appVersion: "1.45",
   // Login options shown on the login page. Turn on only after they are set up in Supabase > Authentication > Providers.
   googleLogin: false,
   phoneLogin: false,
