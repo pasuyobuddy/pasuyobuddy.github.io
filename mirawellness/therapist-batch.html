@@ -7,7 +7,7 @@
 <meta name="description" content="Help us test the Mira Wellness Android app before launch.">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.50">
+<link rel="stylesheet" href="style.css?v=1.51">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -23,11 +23,9 @@
     <label>Your name</label><input id="n" required maxlength="80" autocomplete="name" placeholder="e.g. Maria Santos">
     <label>Gmail address <span class="muted" style="font-weight:500">(the one on your Android phone's Google Play)</span></label>
     <input id="e" type="email" required maxlength="120" autocomplete="email" inputmode="email" placeholder="you@gmail.com">
-    <label>Mobile number <span class="muted" style="font-weight:500">(optional)</span></label><input id="p" type="tel" maxlength="30" autocomplete="tel" placeholder="09xx xxx xxxx">
-    <label>Phone model <span class="muted" style="font-weight:500">(optional, e.g. Samsung A14)</span></label><input id="d" maxlength="60">
     <label class="terms-check" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600"><input type="checkbox" id="ok" required><span>I have an <b>Android phone</b> and I will keep the app installed for the 14 days of testing.</span></label>
     <button class="btn block gold" id="go" type="submit" style="margin-top:14px">Sign me up</button>
-    <div class="small muted" style="margin-top:8px">We only use your details to add you to the test list and to contact you about testing. See our <a href="privacy.html">Privacy Policy</a>.</div>
+    <div class="small muted" style="margin-top:8px">We only use your name and email to add you to the test list and to contact you about testing. See our <a href="privacy.html">Privacy Policy</a>.</div>
   </form>
 </div>
 
@@ -42,8 +40,8 @@
 <p class="small muted">iPhone users: you can use the app in your browser at <a href="./">pasuyobuddy.com/mirawellness</a>. The Google Play test is for Android.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.50"></script>
-<script src="common.js?v=1.50"></script>
+<script src="config.js?v=1.51"></script>
+<script src="common.js?v=1.51"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -52,7 +50,7 @@
     const em = $("#e").value.trim().toLowerCase();
     if (!/@(gmail|googlemail)\.com$/.test(em) && !confirm("This does not look like a Gmail address. Google Play only accepts Google accounts. Continue anyway?")) return;
     await MB.busy($("#go"), async () => {
-      try { await MB.rpc("mb_tester_signup", { p_name: $("#n").value, p_email: em, p_phone: $("#p").value, p_device: $("#d").value }, { quiet: true }); }
+      try { await MB.rpc("mb_tester_signup", { p_name: $("#n").value, p_email: em, p_phone: "", p_device: "" }, { quiet: true }); }
       catch (err) { return MB.toast(MB.errMsg(err), true); }
       $("#box").innerHTML = `<div style="text-align:center;padding:10px"><div style="font-size:42px">🎉</div><h2 style="margin:6px 0">Thank you!</h2>
         <p>You are on the list. We will add <b>${em.replace(/[<>&"]/g, "")}</b> to the Google Play testers and send you the link soon. Please check your messages and email.</p></div>`;
