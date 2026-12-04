@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.50">
+<link rel="stylesheet" href="style.css?v=1.51">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.50"></script>
-<script src="common.js?v=1.50"></script>
+<script src="config.js?v=1.51"></script>
+<script src="common.js?v=1.51"></script>
 <script>
 (function () {
   "use strict";
@@ -732,7 +732,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <div class="hint">Share this sign-up page: <b>${link}</b>. Then copy the emails into Google Play Console > Testing > Closed testing > Testers.</div>
       <div class="btn-row" style="margin:8px 0"><button class="btn sm light" data-tcopylink>Copy sign-up link</button><button class="btn sm" data-tcopy>Copy all emails</button></div>
       ${list.map((x) => `<div class="list-item small" data-tid="${x.id}"><div class="row"><span class="grow"><b>${esc(x.name)}</b> · ${esc(x.email)}</span><span class="badge ${x.status === "added" ? "ok" : "pending"}">${x.status === "added" ? "added" : "new"}</span></div>
-        <div class="muted">${MB.fmtDate(x.created_at)}${x.phone ? " · " + esc(x.phone) : ""}${x.device ? " · " + esc(x.device) : ""}</div>
+        <div class="muted">${MB.fmtDate(x.created_at)}</div>
         <div class="btn-row" style="margin-top:6px">${x.status === "added" ? `<button class="btn sm light" data-ta="new">Mark as new</button>` : `<button class="btn sm" data-ta="added">Mark as added</button>`}<button class="btn sm danger" data-ta="remove">Remove</button></div></div>`).join("") || `<div class="small muted">Nobody yet.</div>`}`;
     box.onclick = async (e) => {
       const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); MB.toast(m); } catch (er) { MB.toast("Could not copy. Select it by hand.", true); } };
