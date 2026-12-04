@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.48">
+<link rel="stylesheet" href="style.css?v=1.49">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.48"></script>
-<script src="common.js?v=1.48"></script>
+<script src="config.js?v=1.49"></script>
+<script src="common.js?v=1.49"></script>
 <script>
 (function () {
   "use strict";
@@ -99,6 +99,7 @@
   function pageLogin() {
     $("#nav").classList.add("hide");
     view.innerHTML = `<div class="hero2" style="--hero-img:url(img/shiatsu.jpg)"><div class="txt"><h1>Earn with Mira Wellness 🌿</h1><div class="line"></div><p>Set your own prices and schedule. Get home bookings in Metro Manila.</p></div></div>
+      ${(() => { if (S.kicked === undefined) { S.kicked = false; try { S.kicked = localStorage.getItem("mb_kicked") === "1"; } catch (e) {} } const k = S.kicked; return k ? `<div class="banner bad" style="margin-bottom:10px">🔒 You were logged out because your account was opened on another phone. Log in again to use it here.</div>` : ""; })()}
       <div class="card" id="auth"></div>
       <div class="card small"><b>How it works</b><ol style="padding-left:18px;margin:6px 0 0">
         <li>Create an account and fill in your profile.</li><li>Upload a valid ID (and certificate if you have one).</li>
@@ -106,13 +107,31 @@
         <li>Customer pays you cash. You pay Mira Wellness the small commission.</li></ol></div>
       ${MB.setRow("spa", "Customer mode", "Looking for a massage? Book one here", `<button class="btn sm light" data-to-cust>Switch</button>`)}
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">v${MB.version}</div>`;
-    MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { S.me = null; await route(); MB.enablePush(false); } });
+    MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { try { localStorage.removeItem("mb_kicked"); } catch (e) {} S.me = null; await MB.getSession(); await deviceGuard(true); await route(); MB.enablePush(false); } });
   }
 
   // ---------- Home ----------
   async function loadBookings() { if (!S.bookings) S.bookings = await MB.rpc("mb_my_bookings", { p_as: "therapist" }); return S.bookings; }
   // ---------- online / offline, strikes, rules ----------
   const RULES_VERSION = "2026-12-01";
+  // one phone at a time: logging in on a new phone logs the old one out
+  async function deviceGuard(fresh) {
+    if (!MB.session || S.devBusy) return; S.devBusy = true;
+    try {
+      let dev = null, flag = "mb_dev_ok_" + MB.session.user.id;
+      try { dev = localStorage.getItem("mb_device"); if (!dev) { dev = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)); localStorage.setItem("mb_device", dev); } } catch (e) {}
+      if (!dev) return;
+      const r = await MB.rpc("mb_device_check", { p_device: dev }, { quiet: true });
+      let mine = false; try { mine = localStorage.getItem(flag) === dev; } catch (e) {}
+      if (r === "ok") { try { localStorage.setItem(flag, dev); } catch (e) {} }
+      else if (r === "none" || !mine || fresh) { await MB.rpc("mb_device_claim", { p_device: dev }, { quiet: true }); try { localStorage.setItem(flag, dev); } catch (e) {} }
+      else {
+        try { localStorage.removeItem(flag); localStorage.setItem("mb_kicked", "1"); } catch (e) {}
+        try { await MB.sb.auth.signOut(); } catch (e) {}
+        location.hash = ""; location.reload();
+      }
+    } catch (e) {} finally { S.devBusy = false; }
+  }
   async function loadRel() { try { S.rel = await MB.rpc("mb_my_reliability", {}, { quiet: true }); } catch (e) { S.rel = null; } return S.rel; }
   const whenTxt = (x) => new Date(x).toLocaleString("en-PH", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
   function relCard(rel) {
@@ -145,6 +164,26 @@
       };
     };
     const more = $("#rel-more"); if (more) more.onclick = (e) => { e.preventDefault(); showRel(S.rel); };
+  }
+  async function showReferral() {
+    let d; try { d = await MB.rpc("mb_my_referral", {}); } catch (e) { return; }
+    const peso0 = (n) => "₱" + Number(n).toLocaleString("en-PH");
+    const stTxt = { waiting: "⏳ waiting for first booking", rewarded: "✅ rewarded", cancelled: "✖ cancelled" };
+    const body = MB.modal("Refer a therapist 🤝", d.on === false ? `<p class="small muted">Referral rewards are paused right now.</p>` : `
+      <p class="small">Invite a therapist. When they finish ${d.bookings === 1 ? "their first booking" : "their first " + d.bookings + " bookings"} you get <b>${peso0(d.reward)}</b> free wallet credit (use it within ${d.days} days).</p>
+      <div class="card" style="text-align:center;margin:10px 0"><div class="small muted">Your code</div><div id="rf-code" style="font-size:30px;font-weight:800;letter-spacing:4px;color:var(--brand)">${esc(d.code)}</div>
+        <button class="btn sm" id="rf-share" style="margin-top:8px">Share my code</button></div>
+      <p class="small muted">They type this code when they apply in the Mira Wellness Therapist app.</p>
+      ${Number(d.earned) > 0 ? `<p class="small"><b>Earned so far: ${peso0(d.earned)}</b></p>` : ""}
+      ${d.list.length ? d.list.map((x) => `<div class="list-item small"><b>${esc(x.name)}</b> · ${stTxt[x.status] || x.status}${x.status === "rewarded" ? " " + peso0(x.amount) : ""}</div>`).join("") : `<p class="small muted">No referrals yet.</p>`}
+      ${d.can_enter ? `<hr><label>Did someone invite you? Type their code</label><div class="row"><input id="rf-in" class="grow" maxlength="12" style="text-transform:uppercase"><button class="btn sm light" id="rf-use">Add</button></div>` : ""}`);
+    const sh = $("#rf-share", body); if (sh) sh.onclick = async () => {
+      const msg = `Join me as a massage therapist on Mira Wellness 🌿 Use my referral code ${d.code} when you apply: https://pasuyobuddy.com/mirawellness/therapist.html`;
+      try { if (navigator.share) return await navigator.share({ text: msg }); await navigator.clipboard.writeText(msg); MB.toast("Copied ✅ Paste it in a message."); } catch (e) {}
+    };
+    const us = $("#rf-use", body); if (us) us.onclick = (e) => MB.busy(e.target, async () => {
+      const x = await MB.rpc("mb_use_referral", { p_code: $("#rf-in", body).value }); MB.closeModal(); MB.toast("Code accepted ✅ " + x.referrer + " invited you.");
+    }).catch(() => {});
   }
   function showRel(rel) {
     const t = rel.travel || {};
@@ -788,6 +827,7 @@
         <label>6. Massage certificate / TESDA (optional)</label>
         ${docBox("cert", t.has_cert_doc, "Certificate uploaded", "📜", "Tap to upload")}
       </div></details>
+      ${isNew ? `<div class="card"><label style="margin-top:0">Referral code <span class="muted" style="font-weight:500">(Optional)</span></label><input id="t-refcode" maxlength="12" autocapitalize="characters" placeholder="From the therapist who invited you" style="text-transform:uppercase"></div>` : ""}
       <div class="card">
         <label class="row" style="margin:0;align-items:flex-start;gap:12px;font-weight:600;cursor:pointer">
           <input type="checkbox" id="t-terms" style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--brand)" ${t.terms_accepted ? "checked disabled" : ""}>
@@ -802,6 +842,7 @@
           ${MB.pushSupported() ? `<div class="lr"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Phone notifications</b><div class="small muted">New bookings and reminders</div></div><label class="switch" style="margin:0"><input type="checkbox" id="t-push" ${Notification.permission === "granted" ? "checked" : ""}><span></span></label></div>` : ""}
           <button class="lr" type="button" data-to-cust><span class="lr-ic">${IC.spa}</span><div class="grow"><b>Customer mode</b><div class="small muted">Book a massage for yourself. Same login.</div></div><span class="chev">${IC.chev}</span></button>
           <button class="lr" type="button" id="t-pw"><span class="lr-ic">${IC.key}</span><div class="grow"><b>Change Password</b><div class="small muted">Update your account password.</div></div><span class="chev">${IC.chev}</span></button>
+          ${!isNew && t.status === "approved" ? `<button class="lr" type="button" id="t-refer"><span class="lr-ic">🤝</span><div class="grow"><b>Refer a therapist</b><div class="small muted">Share your code and earn free credit.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
           <button class="lr" type="button" id="t-rel"><span class="lr-ic">${IC.shield}</span><div class="grow"><b>Reliability &amp; rules</b><div class="small muted">Strikes, cancellation and travel rules.</div></div><span class="chev">${IC.chev}</span></button>
           <a class="lr danger" href="delete-account.html"><span class="lr-ic">${IC.trash}</span><div class="grow"><b>Delete Account</b><div class="small muted">Permanently remove your account and data.</div></div></a>
         </div></div></details>
@@ -854,6 +895,8 @@
         else { showErr(MB.errMsg(err)); return; }
       }
       if (S.saveAreas) await S.saveAreas();
+      const rc = $("#t-refcode");
+      if (isNew && rc && rc.value.trim()) { try { const x = await MB.rpc("mb_use_referral", { p_code: rc.value.trim() }, { quiet: true }); MB.toast("Referral code accepted ✅ " + x.referrer + " invited you."); } catch (err) { MB.toast(MB.errMsg(err) + " You can add it later in Profile > Refer a therapist.", true); } }
       MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
@@ -889,6 +932,7 @@
         MB.closeModal(); MB.toast("Password changed ✅");
       });
     };
+    const rf = $("#t-refer"); if (rf) rf.onclick = () => showReferral();
     const rl = $("#t-rel"); if (rl) rl.onclick = async () => {
       try { const rel = S.rel || await loadRel(); if (rel) return showRel(rel); } catch (e) { console.error(e); }
       MB.modal("Reliability & rules", `<p class="small muted">Your strike record could not load right now. Here are the rules:</p>${rulesHtml(null)}`);
@@ -909,9 +953,10 @@
         S.types = types || []; S.settings = settings || {}; MB.setTypeImages(S.types);
       } catch (e) {}
       MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { S.me = null; S.t = null; } });
-      if (MB.session) MB.enablePush(false);
-      MB.onResume(() => refresh(true));
+      if (MB.session) { MB.enablePush(false); deviceGuard(); }
+      MB.onResume(() => { deviceGuard(); refresh(true); });
       // check for new requests every minute, only while the app is open on screen
+      setInterval(() => { if (document.visibilityState === "visible" && MB.session) deviceGuard(); }, 60000);
       setInterval(() => { if (document.visibilityState === "visible" && MB.session && S.t) refresh(/^#(home|bookings)?$/.test(location.hash || "#home") && !document.getElementById("mb-modal")); }, 60000);
     }
     route();
