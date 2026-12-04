@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.45">
+<link rel="stylesheet" href="style.css?v=1.46">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.45"></script>
-<script src="common.js?v=1.45"></script>
+<script src="config.js?v=1.46"></script>
+<script src="common.js?v=1.46"></script>
 <script>
 (function () {
   "use strict";
@@ -447,7 +447,9 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["unpaid_limit", "Pause requests after … unpaid accepted bookings (30 days)", "3"]]
           .map(([k, l, dflt]) => `<label>${esc(l)}</label><div class="row"><input data-k2="${k}" value="${esc(s[k] ?? dflt)}" class="grow"><button class="btn sm light" data-save3="${k}">Save</button></div>`).join("")}
         <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
+      <div class="card" id="addon-card"><h3>✨ Add-on services</h3><div class="spinner"></div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
+    drawAddons();
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
@@ -689,6 +691,28 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   }
 
   // ---------- Countries & cities (Settings) ----------
+  async function drawAddons(list) {
+    const box = $("#addon-card"); if (!box) return;
+    try { list = list || await MB.rpc("mb_admin_addons", {}, { quiet: true }); }
+    catch (e) { box.innerHTML = `<h3>✨ Add-on services</h3><div class="small muted">Run SQL v1.27 to use add-ons.</div>`; return; }
+    box.innerHTML = `<h3>✨ Add-on services</h3>
+      <div class="hint">Extras customers can add to a massage. Each therapist turns on the ones they offer and sets their own price. The "suggested price" is only a starting point. A switched-off add-on disappears from the app.</div>
+      ${list.map((a) => `<div class="row" data-ad="${a.id}" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+        <input class="ad-i" value="${esc(a.icon)}" style="width:52px;text-align:center"><input class="ad-n grow" value="${esc(a.name)}" style="min-width:120px">
+        <span class="muted">₱</span><input class="ad-p" type="number" value="${Number(a.suggest)}" style="width:80px">
+        <label class="switch" style="margin:0"><input type="checkbox" class="ad-a" ${a.active ? "checked" : ""}><span></span></label>
+        <button class="btn sm light" data-adsave="${a.id}">Save</button>
+        <div class="small muted" style="width:100%">${a.therapists} therapist${a.therapists === 1 ? "" : "s"} offer it · used in ${a.used} completed booking${a.used === 1 ? "" : "s"}</div></div>`).join("")}
+      <div class="row" id="ad-new" style="gap:6px;margin-top:14px;flex-wrap:wrap"><b style="width:100%">Add a new one</b>
+        <input class="ad-i" value="✨" style="width:52px;text-align:center"><input class="ad-n grow" placeholder="Name, e.g. Back scrub" style="min-width:120px">
+        <span class="muted">₱</span><input class="ad-p" type="number" placeholder="150" style="width:80px"><button class="btn sm" data-adnew="1">Add</button></div>`;
+    box.onclick = async (e) => {
+      const id = e.target.dataset.adsave, isNew = e.target.dataset.adnew; if (!id && !isNew) return;
+      const row = e.target.closest(".row");
+      const args = { p_id: id ? Number(id) : null, p_name: $(".ad-n", row).value.trim(), p_icon: $(".ad-i", row).value.trim(), p_suggest: Number($(".ad-p", row).value), p_active: id ? $(".ad-a", row).checked : true };
+      await MB.busy(e.target, async () => { const l = await MB.rpc("mb_admin_save_addon", args); MB.toast(id ? "Saved ✅" : "Add-on added ✅"); drawAddons(l); });
+    };
+  }
   async function drawGeo(d) {
     const box = $("#geo"); if (!box) return;
     try { d = d || await MB.rpc("mb_admin_cities", {}, { quiet: true }); }

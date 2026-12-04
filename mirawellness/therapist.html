@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.45">
+<link rel="stylesheet" href="style.css?v=1.46">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.45"></script>
-<script src="common.js?v=1.45"></script>
+<script src="config.js?v=1.46"></script>
+<script src="common.js?v=1.46"></script>
 <script>
 (function () {
   "use strict";
@@ -253,6 +253,7 @@
       <div class="ir"><span class="i">${IC.user}</span><span>${esc(c.name || "Customer")}</span></div>
       <div class="ir"><span class="i">${IC.cal}</span><span><b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</span></div>
       <div class="ir"><span class="i">${IC.pin}</span><span>${esc(b.address)}${b.area ? ", " + esc(b.area) : ""} · <a href="${mapLink(b.address + ", " + b.area)}" target="_blank" rel="noopener">Map</a></span></div>
+      ${b.addons && b.addons.length ? `<div class="ir"><span class="i">✨</span><span><b>Add-ons:</b> ${b.addons.map((a) => esc(a.name)).join(", ")}</span></div>` : ""}
       <div class="ir"><span class="i">${IC.wallet}</span><span>${payLine(b)}</span></div>
       ${b.notes ? `<div class="ir"><span class="i">${IC.note}</span><span>${esc(b.notes)}</span></div>` : ""}
       ${b.status === "awaiting_payment" ? `<div class="banner" style="margin:6px 0">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
@@ -382,6 +383,7 @@
         ${Number(b.therapist_fee_share) > 0 ? `<div class="r"><span>Cancellation fee (your share)</span><b>${peso(b.therapist_fee_share)}</b></div>` : ""}
         <div class="r big"><span>Your earnings (after fee)</span><span>${peso(earn)}</span></div>
         ${!gcash ? `<div class="small muted" style="margin-top:6px">Commission ${peso(b.commission)} is taken from your wallet when completed.</div>` : ""}</div>
+      ${b.addons && b.addons.length ? `<div class="card"><div class="blk-h" style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><span class="lr-ic" style="width:36px;height:36px">✨</span><b>Add-ons</b></div>${b.addons.map((a) => `<div class="small" style="display:flex;justify-content:space-between;padding:3px 0"><span>${a.icon} ${esc(a.name)}</span><b>+${peso(a.price)}</b></div>`).join("")}<div class="small muted">Bring what you need for these.</div></div>` : ""}
       <div class="card"><div class="blk-h" style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><span class="lr-ic" style="width:36px;height:36px">${IC.note}</span><b>Notes</b></div><div class="small">${b.notes ? esc(b.notes) : "No special request."}</div></div>
       ${b.status === "awaiting_payment" ? `<div class="banner">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
       ${b.status === "pending" ? `<div class="acts bk" data-id="${b.id}" style="display:flex;gap:10px"><button class="btn outline" style="flex:1" data-a="declined">Decline</button><button class="btn pill-lg" style="flex:1;min-height:52px" data-a="confirmed">Accept</button></div>` : ""}
@@ -542,7 +544,28 @@
           <label class="switch" style="margin:0"><input type="checkbox" ${s && s.active ? "checked" : ""}><span></span></label>
           <span class="grow">${d} min</span><span class="muted">₱</span><input type="number" inputmode="numeric" min="100" step="50" style="width:110px" value="${s ? Number(s.price) : ""}" placeholder="${d === 60 ? 800 : d === 90 ? 1100 : 1400}"></div>`; }).join("")}
       </div>`).join("")}</div>
-      <button class="btn block gold" id="sv-save">Save services</button>`;
+      <button class="btn block gold" id="sv-save">Save services</button>
+      <div class="card" id="addons-card" style="margin-top:16px"><h3 style="margin:0 0 4px">✨ Add-on services</h3>
+        <div class="small muted" style="margin-bottom:8px">Extras customers can add to a booking (like hot stone). Turn on what you offer and set <b>your own</b> price. The price is added to the booking total.</div>
+        <div id="ad-list"><div class="spinner"></div></div><button class="btn block gold hide" id="ad-save" style="margin-top:10px">Save add-ons</button></div>`;
+    MB.rpc("mb_my_addons", {}, { quiet: true }).then((list) => {
+      const box = $("#ad-list"); if (!box) return;
+      if (!list.length) { box.innerHTML = `<div class="small muted">No add-ons available yet.</div>`; return; }
+      box.innerHTML = list.map((a) => `<div class="day-row" data-ad="${a.id}" data-on="${a.enabled ? 1 : 0}" data-pr="${Number(a.price)}">
+        <label class="switch" style="margin:0"><input type="checkbox" ${a.enabled ? "checked" : ""}><span></span></label>
+        <span class="grow">${a.icon} ${esc(a.name)}</span><span class="muted">₱</span><input type="number" inputmode="numeric" min="20" step="10" style="width:100px" value="${Number(a.price)}"></div>`).join("");
+      $("#ad-save").classList.remove("hide");
+      $("#ad-save").onclick = (e) => MB.busy(e.target, async () => {
+        let n = 0;
+        for (const r of $$("#ad-list .day-row")) {
+          const on = $("input[type=checkbox]", r).checked, price = Number($("input[type=number]", r).value);
+          if (on === (r.dataset.on === "1") && (price === Number(r.dataset.pr) || !on)) continue;
+          if (on && !(price >= 20 && price <= 3000)) return MB.toast("Add-on price must be ₱20 to ₱3,000.", true);
+          await MB.rpc("mb_save_my_addon", { p_addon: Number(r.dataset.ad), p_price: price, p_enabled: on }); n++;
+        }
+        MB.toast(n ? "Add-ons saved ✅" : "No changes."); pageServices();
+      });
+    }).catch(() => { const box = $("#ad-list"); if (box) box.innerHTML = `<div class="small muted">Add-ons are not ready yet.</div>`; });
     $("#sv-save").onclick = (e) => MB.busy(e.target, async () => {
       let n = 0;
       for (const r of $$("#svc .day-row")) {

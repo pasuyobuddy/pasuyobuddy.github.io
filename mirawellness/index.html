@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.45">
+<link rel="stylesheet" href="style.css?v=1.46">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.45"></script>
-<script src="common.js?v=1.45"></script>
+<script src="config.js?v=1.46"></script>
+<script src="common.js?v=1.46"></script>
 <script>
 (function () {
   "use strict";
@@ -410,7 +410,7 @@
     $("#svcs").onclick = (e) => {
       const b = e.target.closest("[data-s]"); if (!b) return;
       const s = t.services.find((x) => String(x.id) === b.dataset.s);
-      S.sel = Object.assign({ therapist_id: t.id }, s); S.slot = null;
+      S.sel = Object.assign({ therapist_id: t.id }, s); S.slot = null; S.addonSel = [];
       $$(".svc").forEach((x) => x.classList.toggle("on", x === b));
       $("#sel-sum").classList.remove("hide"); $("#sel-name").textContent = `${s.type_name} · ${s.duration_min} min`; $("#sel-amt").textContent = peso(offPrice(offerFor(t.id, s.id), s.price));
       const g = $("#go-book"); g.disabled = false; g.textContent = "📅 Choose date & time";
@@ -435,6 +435,8 @@
     const t = S.therapist, s = S.sel, me = S.me || {}, F = S.form = S.form || {};
     const nDays = Number(S.settings.booking_days || 14);
     if (!S.date) S.date = MB.manilaDate(0);
+    S.addonList = await MB.rpc("mb_therapist_addons", { p_therapist: t.id }, { quiet: true }).catch(() => []);
+    S.addonSel = (S.addonSel || []).filter((id) => S.addonList.some((a) => a.id === id));
     const addr0 = F.addr != null ? F.addr : (me.address || ""), area0 = F.area || me.area || t.area, phone0 = F.phone != null ? F.phone : (me.phone || "");
     view.innerHTML = `${pgHead("Booking Details", "#t/" + t.id)}${stepper(2)}
       <div class="card"><h3 style="margin:0 0 10px">Order Summary</h3><div class="order"><span class="ph" style="background-image:url(${MB.typeImg(s.type_name)})"></span>
@@ -459,6 +461,9 @@
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div>
+      ${S.addonList.length ? `<div class="card"><div class="blk-h"><span class="ic">✨</span><b>Add-ons <span class="muted" style="font-weight:500">(Optional)</span></b></div><div id="addons">
+        ${S.addonList.map((a) => `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line,#eee);margin:0"><input type="checkbox" data-ad="${a.id}" ${S.addonSel.includes(a.id) ? "checked" : ""}><span class="grow">${a.icon} ${esc(a.name)}</span><b>+${peso(a.price)}</b></label>`).join("")}</div>
+        <div class="small muted">Added to your total. Tell your therapist if you have any allergy.</div></div>` : ""}
       <div class="card"><div class="blk-h"><span class="ic">${AI.note}</span><b>Special Request <span class="muted" style="font-weight:500">(Optional)</span></b></div>
         <textarea id="b-notes" placeholder="e.g., female therapist, gate code, pressure preference, pain areas">${esc(F.notes || "")}</textarea></div>
       <div class="card code-box"><label for="b-code" style="margin-top:0">🎟️ Voucher or promo code</label>
@@ -470,6 +475,7 @@
     $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
       navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); },
         () => { btn.textContent = "📍 Use my current location"; MB.toast("We couldn't get your location. You can skip this.", true); }, { enableHighAccuracy: true, timeout: 10000 }); };
+    const adBox = $("#addons"); if (adBox) adBox.onchange = () => { S.addonSel = $$("#addons input:checked").map((x) => Number(x.dataset.ad)); getQuote(false); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
     $("#b-next").onclick = () => {
@@ -545,7 +551,8 @@
   function drawSummary() {
     const el = $("#summary"); if (!el) return;
     const F = S.form || {}, s = S.sel, t = S.therapist;
-    const q = S.quote, fin = q ? Number(q.price) : Number(s.price);
+    const q = S.quote, picked = (q && q.addons) ? q.addons : (S.addonList || []).filter((a) => (S.addonSel || []).includes(a.id));
+    const fin = q ? Number(q.price) : Number(s.price) + picked.reduce((n, a) => n + Number(a.price), 0);
     const dep = S.pay === "cash" ? depositFor(fin) : 0;
     const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash after acceptance, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Pay your therapist after the massage.";
     const off = (n, lbl) => Number(n) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1;color:var(--danger)">${lbl}</span><span class="v" style="color:var(--danger);flex:none">−${peso(n)}</span></div>` : "";
@@ -555,6 +562,7 @@
         <div class="r"><span class="ic">${AI.cal}</span><span class="k">Date</span><span class="v">${MB.fmtDate(S.slot)}</span></div>
         <div class="r"><span class="ic">${AI.clock}</span><span class="k">Time</span><span class="v">${MB.fmtTime(S.slot)}</span></div>
         <div class="r"><span class="ic">${AI.pin}</span><span class="k">Location</span><span class="v">${esc(F.addr)}, ${esc(F.area)}</span></div>
+        ${picked.map((a) => `<div class="r"><span class="ic" style="font-size:15px">${a.icon}</span><span class="k" style="width:auto;flex:1">${esc(a.name)}</span><span class="v" style="flex:none">+${peso(a.price)}</span></div>`).join("")}
         ${F.notes ? `<div class="r"><span class="ic">${AI.note}</span><span class="k">Request</span><span class="v">${esc(F.notes)}</span></div>` : ""}
         ${q && Number(q.discount) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1">Price</span><span class="v" style="flex:none">${peso(q.list_price)}</span></div>
           ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
@@ -570,7 +578,7 @@
   }
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
-    const q = await MB.rpc("mb_quote", { p_service: sel.id, p_code: S.code || "" }, { quiet: true }).catch(() => null);
+    const q = await MB.rpc("mb_quote_v2", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [] }, { quiet: true }).catch(() => null);
     if (S.sel !== sel) return;
     S.quote = q; S.quoteFor = sel.id;
     const m = $("#b-code-msg");
@@ -596,8 +604,8 @@
     }
     try {
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
-      const b = await MB.rpc("mb_create_booking_v3", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "" });
-      S.code = ""; S.quote = null;
+      const b = await MB.rpc("mb_create_booking_v4", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "", p_addons: S.addonSel || [] });
+      S.code = ""; S.quote = null; S.addonSel = [];
       if (F.lat && F.lng) await MB.rpc("mb_set_booking_location", { p_booking: b.id, p_lat: F.lat, p_lng: F.lng }, { quiet: true }).catch(() => {});
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
       if (F.fav) await MB.rpc("mb_save_place", { p_label: F.favLabel, p_address: addr, p_area: area }, { quiet: true }).catch(() => {});
@@ -758,6 +766,7 @@
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
         <div class="bk-row"><span class="i">📍</span>${esc(b.address)}</div>
+        ${b.addons && b.addons.length ? `<div class="bk-row"><span class="i">✨</span>${b.addons.map((a) => esc(a.name)).join(", ")}</div>` : ""}
         ${b.status === "pending" ? `<div class="banner info state">📩 Waiting for ${esc(b.therapist ? b.therapist.name : "your therapist")} to accept · <b><span data-cd="${b.accept_deadline}"></span> left</b>. ${b.payment_method === "gcash" || Number(b.deposit_amount) > 0 ? "You pay only after acceptance." : ""}</div>` : ""}
         ${b.status === "awaiting_payment" && b.accepted_at ? `<div class="banner ok state">✅ ${esc(b.therapist ? b.therapist.name : "Your therapist")} accepted! Pay within <b><span data-cd="${b.pay_deadline}"></span></b> to confirm.</div>` : ""}
         ${b.can_resend && b.status !== "cancelled" ? `<div class="banner state">😞 ${esc(b.therapist ? b.therapist.name : "The therapist")} can't take this booking.<br><b>Send it to other free therapists in ${esc(b.area)}?</b>
