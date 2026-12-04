@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.48";
+  MB.version = C.appVersion || "1.49";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -242,6 +242,7 @@
   };
   MB.logout = async () => {
     try { if (MB._pushToken) await MB.rpc("mb_delete_push_token", { p_token: MB._pushToken }, { quiet: true }); } catch (e) {}
+    try { Object.keys(localStorage).filter((k) => k.indexOf("mb_dev_ok_") === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
     await MB.sb.auth.signOut(); location.hash = ""; location.reload();
   };
 
