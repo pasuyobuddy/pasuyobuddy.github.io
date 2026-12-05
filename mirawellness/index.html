@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.51">
+<link rel="stylesheet" href="style.css?v=1.54">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.51"></script>
-<script src="common.js?v=1.51"></script>
+<script src="config.js?v=1.54"></script>
+<script src="common.js?v=1.54"></script>
 <script>
 (function () {
   "use strict";
@@ -43,7 +43,7 @@
   $("#n-bookings").innerHTML = MB.icons.cal + "Bookings";
   $("#n-account").innerHTML = MB.icons.user + "Account";
   const bell = $("#bell");
-  const setUnread = (n) => { bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
+  const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
   MB.onPushWhileOpen = () => { refreshMe(); if (location.hash === "#bookings") route(); };
 
@@ -762,7 +762,7 @@
       : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No past bookings yet.</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
     el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
-        <div class="row"><img class="bk-thumb" src="${esc(MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
+        <div class="row"><img class="bk-thumb" src="${esc((b.therapist && b.therapist.photo_url) || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow"><span class="bk-state">${MB.badge(b.status)}</span><b style="display:block;font-size:17px;color:var(--brand-dark)">${esc(b.type_name)} Massage</b><div class="small muted">${b.duration_min} min · ${esc(b.therapist ? b.therapist.name : "")}</div></div></div>
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
@@ -945,6 +945,7 @@
       <div class="lrs">
         ${row(AI.user, esc(me.full_name || "My profile"), [me.phone, me.area].filter(Boolean).map(esc).join(" · ") + (lock ? " · 🔒 verified" : "") || "Tap to add your details", undefined, 'href="#account/profile"', "a")}
         ${row(AI.star, "Favorite Places", "Save frequently used addresses (office, condo, family).", undefined, 'href="#account/places"', "a")}
+        ${row(AI.bell, "Alert sound", "Chime and voice when the app is open", `<label class="switch" style="margin:0"><input type="checkbox" id="a-snd" ${MB.soundOn() ? "checked" : ""}><span></span></label>`)}
         ${MB.pushSupported() ? row(AI.bell, "Notifications", "Booking updates and reminders", `<label class="switch" style="margin:0"><input type="checkbox" id="a-notif" ${granted ? "checked" : ""}><span></span></label>`) : ""}
         ${row(AI.gear, "Settings", "Therapist mode, password and more.", undefined, 'href="#account/settings"', "a")}
         ${row(AI.shield, "Privacy &amp; Policies", "Terms, Privacy, Refund &amp; Cancellation.", undefined, 'id="a-pol"', "button")}
@@ -953,6 +954,7 @@
       <button class="btn block logout" id="p-out">${AI.out} Log Out</button>
       ${me.is_admin ? `<div class="card center small" style="margin-top:12px"><a href="admin.html">Open Admin</a></div>` : ""}
       <div class="ver">Mira Wellness v${MB.version}</div>`;
+    const sn = $("#a-snd"); if (sn) sn.onchange = () => { try { localStorage.setItem("mb_sound", sn.checked ? "1" : "0"); } catch (e) {} if (sn.checked) MB.ding(); };
     const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };
     $("#a-pol").onclick = () => MB.modal("Privacy & Policies", `<div class="lrs"><a class="lr" href="terms.html"><span class="lr-ic">${AI.note}</span><div class="grow"><b>Terms &amp; Conditions</b></div><span class="chev">${AI.chev}</span></a>
       <a class="lr" href="privacy.html"><span class="lr-ic">${AI.shield}</span><div class="grow"><b>Privacy Policy</b></div><span class="chev">${AI.chev}</span></a>
@@ -1011,6 +1013,7 @@
       ${row(MB.li.therapist, "Therapist Mode", "Give massages and earn with Mira Wellness. Same login.", undefined, 'id="a-ther"', "button")}
       ${row(AI.key, "Change Password", "Update your account password.", undefined, 'id="a-pw"', "button")}
       ${row(AI.trash, "Delete Account", "Permanently remove your account and data.", undefined, 'href="delete-account.html"', "a", "danger")}</div>`;
+    const sn = $("#a-snd"); if (sn) sn.onchange = () => { try { localStorage.setItem("mb_sound", sn.checked ? "1" : "0"); } catch (e) {} if (sn.checked) MB.ding(); };
     const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };
     $("#a-ther").onclick = () => MB.switchTo("therapist");
     $("#a-pw").onclick = () => {
@@ -1062,6 +1065,7 @@
       loadOffers();
       await refreshMe();
       MB.enablePush(false);
+      setInterval(() => { if (document.visibilityState === "visible" && MB.session && S.me) refreshMe(); }, 45000);
       MB.onResume(() => { refreshMe(); if (/^#(bookings)?$/.test(location.hash) || location.hash === "") route(); });
     }
     route();
