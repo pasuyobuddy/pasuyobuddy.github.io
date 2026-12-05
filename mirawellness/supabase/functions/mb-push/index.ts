@@ -80,7 +80,8 @@ Deno.serve(async (req) => {
           notification: { title: n.title, body: n.body },
           data: { link },
           webpush: {
-            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id },
+            headers: { Urgency: "high", TTL: "3600" },
+            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id, vibrate: [300, 150, 300, 150, 500], requireInteraction: true },
             fcm_options: { link },
           },
           android: { priority: "high", notification: { sound: "default" } },
