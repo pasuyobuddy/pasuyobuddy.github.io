@@ -1,0 +1,8 @@
+{
+  "appId": "com.pasuyolabs.massage",
+  "appName": "Mira Wellness",
+  "webDir": "www",
+  "server": { "url": "https://pasuyobuddy.com/mirawellness/", "allowNavigation": ["pasuyobuddy.com", "*.supabase.co", "checkout.paymongo.com", "*.paymongo.com", "*.gcash.com", "*.google.com", "*.googleapis.com"] },
+  "android": { "allowMixedContent": false },
+  "plugins": { "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] } }
+}

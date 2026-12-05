@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.54";
+  MB.version = C.appVersion || "1.55";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -709,7 +709,63 @@
     timer = setInterval(() => { if (!document.getElementById("mb-modal")) return clearInterval(timer); load(false); }, 4000);
   };
 
-  MB.pushSupported = () => !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
+  // ---------- native Android app (Capacitor): loud alert channel, battery + alarm setup ----------
+  MB.isNative = () => { try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); } catch (e) { return false; } };
+  const plug = (n) => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]; } catch (e) { return null; } };
+  MB.pushSupported = () => MB.isNative() || !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
+  MB.nativePerm = async () => { const P = plug("PushNotifications"); if (!P) return "denied"; try { return (await P.checkPermissions()).receive; } catch (e) { return "denied"; } };
+  MB.enableNativePush = async (ask) => {
+    const P = plug("PushNotifications"); if (!P || !MB.session) return false;
+    try {
+      let perm = (await P.checkPermissions()).receive;
+      if (perm !== "granted" && ask) perm = (await P.requestPermissions()).receive;
+      if (perm !== "granted") { if (!ask && !localStorage.getItem("mb_setup_done")) setTimeout(() => MB.alertSetup(true), 1500); return false; }
+      if (!MB._nativeBound) {
+        MB._nativeBound = true;
+        P.addListener("registration", (t) => { MB._pushToken = t.value; MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: "android-native" }, { quiet: true }).catch(() => {}); });
+        P.addListener("pushNotificationReceived", (n) => { MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+        P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = new URL(l, location.href).href; } catch (e) {} } });
+      }
+      await P.register();
+      if (!localStorage.getItem("mb_setup_done")) setTimeout(() => MB.alertSetup(true), 1500);
+      return true;
+    } catch (e) { return false; }
+  };
+  // "Alerts & battery" check-up: every switch that decides whether a booking can wake the phone
+  MB.alertSetup = async (auto) => {
+    const A = plug("MiraAlert"); if (!A) return;
+    const body = MB.modal("🔔 Loud booking alerts", `<div class="spinner"></div>`);
+    const draw = async () => {
+      let s; try { s = await A.status(); } catch (e) { s = {}; }
+      const perm = await MB.nativePerm(); const okN = perm === "granted" && s.notifications !== false;
+      const row = (ok, ic, t, d, btns) => `<div class="card" style="padding:12px;margin:8px 0;${ok ? "border-left:4px solid var(--brand)" : "border-left:4px solid #d9822b"}"><div class="row"><b class="grow">${ic} ${t}</b><span class="small">${ok ? "✅ On" : "⚠️ Needs setup"}</span></div><div class="small muted" style="margin:4px 0 8px">${d}</div><div class="btn-row">${btns}</div></div>`;
+      body.innerHTML = `<p class="small">Turn these on so a new booking <b>rings loudly even when your screen is off</b>. It takes 1 minute.</p>
+        ${row(okN, "🔔", "1. Allow notifications", "Without this the phone cannot tell you about bookings.", `<button class="btn sm" data-sa="perm">${okN ? "Settings" : "Allow notifications"}</button>`)}
+        ${row(s.channel !== false, "🔊", "2. Loud alert sound", "Plays the Mira Wellness alert at alarm volume. Tap Test to hear it. Keep the sound on \"Urgent\".", `<button class="btn sm" data-sa="test">▶ Test alert</button><button class="btn sm light" data-sa="chan">Sound settings</button>`)}
+        ${row(!!s.battery, "🔋", "3. Battery: don't restrict", "Your phone may put Mira Wellness to sleep to save battery and you could miss a booking. Find <b>Mira Wellness</b> in the list and choose <b>Don't optimize</b> (or Unrestricted).", `<button class="btn sm" data-sa="batt">Open battery settings</button><button class="btn sm light" data-sa="app">App battery &amp; settings</button>`)}
+        ${row(!!s.dnd, "🌙", "4. Ring even in Do Not Disturb (optional)", "Allow Mira Wellness to sound even when the phone is on Do Not Disturb.", `<button class="btn sm" data-sa="dnd">Allow</button>`)}
+        ${s.fullScreen === false ? row(false, "📱", "5. Show on lock screen", "Let alerts appear over the lock screen.", `<button class="btn sm" data-sa="fs">Allow</button>`) : ""}
+        <button class="btn block gold" id="sa-done" style="margin-top:10px">Done</button>`;
+    };
+    await draw();
+    body.addEventListener("click", async (e) => {
+      const k = e.target.dataset && e.target.dataset.sa;
+      if (e.target.id === "sa-done") { try { localStorage.setItem("mb_setup_done", "1"); } catch (er) {} MB.closeModal(); return; }
+      if (!k) return;
+      try {
+        if (k === "perm") { const p = await MB.nativePerm(); if (p === "denied" || p === "granted") { await A.openNotificationSettings(); } else { await MB.enableNativePush(true); await draw(); } if (p === "prompt" || p === "prompt-with-rationale") await draw(); }
+        else if (k === "test") await A.testAlert();
+        else if (k === "chan") await A.openChannelSettings();
+        else if (k === "batt") await A.openBattery();
+        else if (k === "app") await A.openAppSettings();
+        else if (k === "dnd") await A.openDnd();
+        else if (k === "fs") await A.openFullScreen();
+      } catch (er) { MB.toast("Could not open that setting. Open your phone Settings > Apps > Mira Wellness.", true); }
+    });
+    // come back from the phone settings: refresh the ticks
+    const back = () => { if (document.visibilityState === "visible" && document.getElementById("sa-done")) draw(); };
+    document.addEventListener("visibilitychange", back);
+  };
   MB._swReg = null;
   MB.registerSW = async () => {
     if (!("serviceWorker" in navigator)) return null;
@@ -719,6 +775,7 @@
   const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   // ask=true: show the phone's permission popup. ask=false: only refresh the token if already allowed.
   MB.enablePush = async (ask) => {
+    if (MB.isNative()) return MB.enableNativePush(ask);
     if (!MB.pushSupported() || !MB.session) return false;
     try {
       if (Notification.permission === "denied") { if (ask) MB.toast("Notifications are blocked. Allow them in your browser settings.", true); return false; }
