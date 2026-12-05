@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.52";
+  MB.version = C.appVersion || "1.53";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -490,6 +490,31 @@
     return path;
   };
 
+  // ---------- alert sound: a chime + the voice "Mira, Mira Wellness" + vibration (when the app is open) ----------
+  MB.soundOn = () => { try { return localStorage.getItem("mb_sound") !== "0"; } catch (e) { return true; } };
+  let audioCtx = null, lastDing = 0;
+  const wakeAudio = () => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!audioCtx && AC) audioCtx = new AC(); if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {} };
+  ["touchstart", "click", "keydown"].forEach((ev) => window.addEventListener(ev, wakeAudio, { passive: true }));
+  MB.ding = () => {
+    if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
+    try {
+      wakeAudio();
+      if (audioCtx && audioCtx.state === "running") {
+        [[659, 0], [880, 0.22], [1175, 0.44], [880, 0.8], [1175, 1.02]].forEach(([f, t]) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t0 = audioCtx.currentTime + t;
+          o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+          o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.5);
+        });
+      }
+    } catch (e) {}
+    try {
+      if (window.speechSynthesis) setTimeout(() => { const u = new SpeechSynthesisUtterance("Mira, Mira Wellness"); u.rate = 0.95; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u); }, 1500);
+    } catch (e) {}
+  };
+  // call with the unread count each time it is refreshed: rings when it goes up
+  MB.noteUnread = (n) => { const prev = MB._unreadSeen; MB._unreadSeen = Number(n) || 0; if (prev != null && MB._unreadSeen > prev) MB.ding(); };
+
   // ---------- notifications (in-app bell + phone push via Firebase) ----------
   MB.openNotifications = async (onChange) => {
     const body = MB.modal("Notifications", `<div class="spinner"></div>`);
@@ -713,7 +738,7 @@
       MB._pushToken = token;
       await MB.rpc("mb_save_push_token", { p_token: token, p_platform: /Android/i.test(navigator.userAgent) ? "android" : /iPhone|iPad/i.test(navigator.userAgent) ? "ios" : "web" }, { quiet: true });
       // when the app is open, show the alert as a toast instead
-      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
       if (ask) MB.toast("Notifications are on ✅");
       return true;
     } catch (e) { if (ask) MB.toast("Could not turn on notifications: " + MB.errMsg(e), true); return false; }
