@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.51">
+<link rel="stylesheet" href="style.css?v=1.52">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.51"></script>
-<script src="common.js?v=1.51"></script>
+<script src="config.js?v=1.52"></script>
+<script src="common.js?v=1.52"></script>
 <script>
 (function () {
   "use strict";
@@ -762,7 +762,7 @@
       : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No past bookings yet.</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
     el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
-        <div class="row"><img class="bk-thumb" src="${esc(MB.typeImg(b.type_name))}" alt="" onerror="this.src=MB.PLACEHOLDER">
+        <div class="row"><img class="bk-thumb" src="${esc((b.therapist && b.therapist.photo_url) || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow"><span class="bk-state">${MB.badge(b.status)}</span><b style="display:block;font-size:17px;color:var(--brand-dark)">${esc(b.type_name)} Massage</b><div class="small muted">${b.duration_min} min · ${esc(b.therapist ? b.therapist.name : "")}</div></div></div>
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
