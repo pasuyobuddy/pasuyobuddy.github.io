@@ -70,11 +70,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:80
 .login .card{width:380px;display:flex;flex-direction:column;gap:14px;padding:28px}
 .split{display:flex;gap:18px;align-items:flex-start}
 .detail{width:380px;flex-shrink:0;display:flex;flex-direction:column;gap:10px;position:sticky;top:88px}
+/* details panel scrolls on its own (mouse over it scrolls the details, not the list) */
+.detail{align-self:flex-start;max-height:calc(100vh - 100px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
+.detail>*{flex-shrink:0}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px}
 .kv span:first-child{color:var(--muted)}
 .kv span:last-child{font-weight:700;text-align:right}
 .empty{padding:32px;text-align:center;color:var(--muted);font-weight:700}
 @media (max-width:900px){.app{flex-direction:column}.side{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap}.brand{padding:0 8px}.split{flex-direction:column}.detail{width:100%;position:static}.content{padding:16px}.top{padding:0 16px}}
+@media (max-width:900px){.detail{max-height:none;overflow:visible}}
 </style>
 <style>/* required styles */
 
