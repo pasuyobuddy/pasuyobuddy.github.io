@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.68">
+<link rel="stylesheet" href="style.css?v=1.69">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.68"></script>
-<script src="common.js?v=1.68"></script>
+<script src="config.js?v=1.69"></script>
+<script src="common.js?v=1.69"></script>
 <script>
 (function () {
   "use strict";
@@ -251,9 +251,6 @@
         <div><b class="n">${list.filter((x) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(x.status)).length}</b><span>Upcoming</span></div>
         <a href="#earnings" style="text-decoration:none;color:inherit"><b class="n" style="display:block">${earn ? peso(earn.today.net) : "–"}</b><span>Earned Today</span></a></div></div>
       ${relCard(rel)}${walletBanner()}
-      ${W ? `<div class="wallet-card sm"><div class="row"><div class="grow"><div class="lbl">👛 Available balance</div><div class="amt">${peso(Math.max(0, W.available))}</div></div>
-          <a class="pill gold" href="#earnings/withdraw" style="text-decoration:none">Withdraw ›</a></div>
-          <div class="row small" style="opacity:.9;margin-top:4px"><span class="grow">🎁 Free credit ${peso(W.free)}${W.free_expires_at ? ` · until ${MB.fmtDate(W.free_expires_at)}` : ""}</span><span>7 days: <b>${earn ? peso(earn.week.net) : "–"}</b></span></div></div>` : ""}
       <div class="tiles3" style="grid-template-columns:repeat(2,1fr)">
         <a class="tile" href="#promos"><span class="ti">${IC.tag}</span><b>Promos</b></a>
         <a class="tile" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ti">${IC.help}</span><b>Support</b></a>
