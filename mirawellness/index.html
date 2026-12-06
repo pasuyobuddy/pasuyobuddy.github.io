@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.69">
+<link rel="stylesheet" href="style.css?v=1.70">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.69"></script>
-<script src="common.js?v=1.69"></script>
+<script src="config.js?v=1.70"></script>
+<script src="common.js?v=1.70"></script>
 <script>
 (function () {
   "use strict";
@@ -755,7 +755,7 @@
     const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
     const now = Date.now();
     let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
-    const up = all.filter((b) => (MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3).reverse();
+    const up = all.filter((b) => ["on_the_way", "in_progress"].includes(b.status) || ((MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3)).reverse();   // a massage that is on the way or in progress is never "past"
     const past = all.filter((b) => !up.includes(b));
     const list = bookTab === "up" ? up : past;
     const el = $("#blist");
