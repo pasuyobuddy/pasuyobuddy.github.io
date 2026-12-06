@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.58";
+  MB.version = C.appVersion || "1.60";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -582,7 +582,7 @@
         ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" name="mw-loi-${k}" type="${t}" autocomplete="off" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
       </div>
       <div class="card"><h3>2. Read the letter</h3>
-        <div class="small" style="line-height:1.58">
+        <div class="small" style="line-height:1.60">
           <p style="margin:6px 0 8px"><b>To: The Management, Mira Wellness</b><br>Subject: Intent to join Mira Wellness as an independent home-service massage therapist</p>
           <p>I, the undersigned, of legal age, respectfully express my intent to join Mira Wellness as an independent home-service massage therapist (partner). In applying, I declare and agree that:</p>
           <ol style="padding-left:20px;margin:0">${MB.LOI_POINTS.map((p) => `<li style="margin-bottom:8px">${MB.esc(p)}</li>`).join("")}</ol>
