@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.55";
+  MB.version = C.appVersion || "1.56";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -498,6 +498,17 @@
   MB.ding = () => {
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
     try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
+    // the real "Mira Mira Wellness" recording; the old chime + voice is the fallback if the phone blocks it
+    try {
+      if (!MB._alertAudio) { MB._alertAudio = new Audio("mira-alert.mp3?v=" + MB.version); MB._alertAudio.preload = "auto"; }
+      const au = MB._alertAudio; au.currentTime = 0; au.volume = 1;
+      const pr = au.play();
+      if (pr && pr.then) { pr.catch(() => MB._dingFallback()); return; }
+      return;
+    } catch (e) {}
+    MB._dingFallback();
+  };
+  MB._dingFallback = () => {
     try {
       wakeAudio();
       if (audioCtx && audioCtx.state === "running") {
@@ -571,7 +582,7 @@
         ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" name="mw-loi-${k}" type="${t}" autocomplete="off" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
       </div>
       <div class="card"><h3>2. Read the letter</h3>
-        <div class="small" style="line-height:1.55">
+        <div class="small" style="line-height:1.56">
           <p style="margin:6px 0 8px"><b>To: The Management, Mira Wellness</b><br>Subject: Intent to join Mira Wellness as an independent home-service massage therapist</p>
           <p>I, the undersigned, of legal age, respectfully express my intent to join Mira Wellness as an independent home-service massage therapist (partner). In applying, I declare and agree that:</p>
           <ol style="padding-left:20px;margin:0">${MB.LOI_POINTS.map((p) => `<li style="margin-bottom:8px">${MB.esc(p)}</li>`).join("")}</ol>
