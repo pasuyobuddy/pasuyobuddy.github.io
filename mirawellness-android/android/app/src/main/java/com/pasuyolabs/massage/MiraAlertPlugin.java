@@ -53,7 +53,6 @@ public class MiraAlertPlugin extends Plugin {
     }
     o.put("channel", channelOk);
     boolean fs = true;
-    if (Build.VERSION.SDK_INT >= 34 && nm != null) fs = nm.canUseFullScreenIntent();
     o.put("fullScreen", fs);
     o.put("sdk", Build.VERSION.SDK_INT);
     call.resolve(o);
