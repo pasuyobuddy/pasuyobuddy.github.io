@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.60">
+<link rel="stylesheet" href="style.css?v=1.61">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.60"></script>
-<script src="common.js?v=1.60"></script>
+<script src="config.js?v=1.61"></script>
+<script src="common.js?v=1.61"></script>
 <script>
 (function () {
   "use strict";
@@ -73,7 +73,9 @@
   };
 
   // ---------- router ----------
+  let routeSeq = 0;
   async function route() {
+    const mySeq = ++routeSeq;   // a page that finishes loading after you moved on must not draw over the new page
     window.scrollTo(0, 0);
     view.onclick = null; view.onchange = null;
     if (!MB.configured) { view.innerHTML = MB.setupBanner(); return; }
@@ -92,7 +94,7 @@
       if (r === "earnings") return await pageEarnings();
       if (r === "profile") return pageProfile(false);
       return await pageHome();
-    } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; }
+    } catch (e) { if (mySeq !== routeSeq) return; view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; }
   }
   window.addEventListener("hashchange", route);
 

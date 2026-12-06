@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.60";
+  MB.version = C.appVersion || "1.61";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -582,7 +582,7 @@
         ${MB.LOI_FIELDS.map(([k, l, t, req]) => `<label for="loi_${k}">${MB.esc(l)}${req ? "" : ' <span class="muted">(optional)</span>'}</label><input id="loi_${k}" name="mw-loi-${k}" type="${t}" autocomplete="off" value="${MB.esc((prefill || {})[k] || "")}">`).join("")}
       </div>
       <div class="card"><h3>2. Read the letter</h3>
-        <div class="small" style="line-height:1.60">
+        <div class="small" style="line-height:1.61">
           <p style="margin:6px 0 8px"><b>To: The Management, Mira Wellness</b><br>Subject: Intent to join Mira Wellness as an independent home-service massage therapist</p>
           <p>I, the undersigned, of legal age, respectfully express my intent to join Mira Wellness as an independent home-service massage therapist (partner). In applying, I declare and agree that:</p>
           <ol style="padding-left:20px;margin:0">${MB.LOI_POINTS.map((p) => `<li style="margin-bottom:8px">${MB.esc(p)}</li>`).join("")}</ol>
@@ -724,7 +724,17 @@
   MB.isNative = () => { try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); } catch (e) { return false; } };
   const plug = (n) => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]; } catch (e) { return null; } };
   MB.pushSupported = () => MB.isNative() || !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
-  MB.nativePerm = async () => { const P = plug("PushNotifications"); if (!P) return "denied"; try { return (await P.checkPermissions()).receive; } catch (e) { return "denied"; } };
+  // The Android WebView has no Notification object (the web pages read Notification.permission), so give it a stand-in.
+  // It mirrors the phone's real notification permission, remembered from last time and refreshed here.
+  if (typeof window.Notification === "undefined") {
+    const N = function () {};
+    let last = "default"; try { last = localStorage.getItem("mb_nperm") || "default"; } catch (e) {}
+    N.permission = last; N.requestPermission = async () => N.permission; N.__mira = true;
+    window.Notification = N;
+  }
+  const syncNotifPerm = (p) => { try { const v = p === "granted" ? "granted" : p === "denied" ? "denied" : "default"; if (window.Notification && window.Notification.__mira) window.Notification.permission = v; localStorage.setItem("mb_nperm", v); } catch (e) {} };
+  MB.nativePerm = async () => { const P = plug("PushNotifications"); if (!P) return "denied"; try { const r = (await P.checkPermissions()).receive; if (MB.isNative()) syncNotifPerm(r); return r; } catch (e) { return "denied"; } };
+  if (MB.isNative()) setTimeout(() => MB.nativePerm(), 0);   // keep the stand-in in step with the phone's setting
   MB.enableNativePush = async (ask) => {
     const P = plug("PushNotifications"); if (!P || !MB.session) return false;
     try {
