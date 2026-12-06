@@ -704,7 +704,12 @@
           : `<div class="banner">⏳ We haven't received the payment yet. If you paid, it will show here in a minute (pull down to refresh).</div>`;
       });
     }
-    if (sub === "topupfail") { history.replaceState(null, "", "#earnings"); note = `<div class="banner bad">Top-up not completed. No money was taken. You can try again.</div>`; }
+    if (sub === "topupfail") {
+      history.replaceState(null, "", "#earnings");
+      const ft = tid && w.topups.find((x) => String(x.id) === tid);
+      note = ft && ft.status === "paid" ? `<div class="banner ok">✅ <b>Top-up received!</b> ${peso(ft.amount)} was added to your wallet.</div>`
+        : `<div class="banner info">Top-up not completed yet. If you already paid, it will show in your wallet in a minute (pull down to refresh). If not, no money was taken and you can try again.</div>`;
+    }
     const low = Number(w.available) < Number(w.min_balance);
     const pend = w.withdrawals.filter((x) => x.status === "requested");
     view.innerHTML = `${pgHead("Earnings", "#home")}<div id="w-note">${note}</div>
