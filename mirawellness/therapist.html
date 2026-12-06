@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.63">
+<link rel="stylesheet" href="style.css?v=1.64">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.63"></script>
-<script src="common.js?v=1.63"></script>
+<script src="config.js?v=1.64"></script>
+<script src="common.js?v=1.64"></script>
 <script>
 (function () {
   "use strict";
@@ -583,7 +583,7 @@
         <div class="hint">Customers in these cities will also see you. Tap to select or unselect.</div>`;
   function wireAreas() {
     const A2 = new Set();
-    const drawAreas = () => $$("#t-areas2 [data-ar]").forEach((x) => { const off = x.dataset.ar === $("#t-area").value; x.classList.toggle("on", A2.has(x.dataset.ar) && !off); x.disabled = off; });
+    const drawAreas = () => $$("#t-areas2 [data-ar]").forEach((x) => { const off = x.dataset.ar === $("#t-area").value; x.classList.toggle("on", off || A2.has(x.dataset.ar)); x.classList.toggle("main", off); x.disabled = off; x.title = off ? "Your main city is always on" : ""; });
     $("#t-areas2").onclick = (e) => { const x = e.target.closest("[data-ar]"); if (!x || x.disabled) return; A2.has(x.dataset.ar) ? A2.delete(x.dataset.ar) : A2.add(x.dataset.ar); drawAreas(); };
     $("#t-area").addEventListener("change", drawAreas);
     if (S.t) MB.rpc("mb_my_service_areas", {}, { quiet: true }).then((l) => { (l || []).forEach((x) => A2.add(x)); drawAreas(); }).catch(() => {});

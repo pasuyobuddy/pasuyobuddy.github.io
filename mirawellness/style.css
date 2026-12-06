@@ -127,6 +127,8 @@ textarea { min-height: 80px; resize: vertical; }
 }
 .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 0 0 3px var(--ring); }
 .chip:disabled { opacity: .4; }
+.chip.main:disabled { opacity: 1; cursor: default; }
+.chip.main::after { content: " ✓ main"; font-size: 11px; font-weight: 800; opacity: .85; }
 .date-chip { border-radius: 16px; padding: 8px 12px; text-align: center; line-height: 1.2; min-width: 62px; }
 .date-chip b { display: block; font-size: 18px; }
 select.filt { min-width: 0; font-size: 13.5px; min-height: 46px; padding: 10px 22px 10px 8px; background-position: right 7px center; background-size: 11px 7px; }
