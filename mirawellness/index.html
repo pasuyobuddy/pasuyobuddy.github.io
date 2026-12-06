@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.70">
+<link rel="stylesheet" href="style.css?v=1.71">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.70"></script>
-<script src="common.js?v=1.70"></script>
+<script src="config.js?v=1.71"></script>
+<script src="common.js?v=1.71"></script>
 <script>
 (function () {
   "use strict";
@@ -800,6 +800,7 @@
           ${MB.chatButton(b, unread)}
           ${b.status === "awaiting_payment" ? `<button class="btn sm gold" data-a="pay">💙 Pay now</button>` : ""}
           ${["awaiting_payment", "pending", "confirmed"].includes(b.status) || (b.status === "on_the_way" && b.paid_at) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}
+          ${b.status === "in_progress" || (["confirmed", "on_the_way"].includes(b.status) && new Date(b.end_at).getTime() < now) ? `<button class="btn sm" data-a="done">✅ Massage done</button>` : ""}
           ${b.status === "completed" && !b.reviewed ? `<button class="btn sm gold" data-a="rate">⭐ Rate</button>` : ""}
           ${!MB.ACTIVE.includes(b.status) && b.therapist ? `<a class="btn sm ghost again" href="#t/${b.therapist.id}">${MB.icons.cal.replace("<svg", '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px"')}Book Again</a>` : ""}
         </div>
@@ -832,6 +833,11 @@
           : bk.status === "awaiting_payment" ? "This booking is not paid yet." : "Your therapist will be told right away.";
         if (!(await MB.confirm("Cancel booking?", msg, "Yes, cancel", true))) return;
         await MB.rpc("mb_cancel_booking", { p_booking: id, p_reason: "" }); MB.toast("Booking cancelled."); pageBookings();
+      }
+      if (a === "done") {
+        if (!(await MB.confirm("Massage done?", "Tap yes only if you received your massage. Your therapist will be told and you can rate them.", "Yes, it's done"))) return;
+        try { await MB.rpc("mb_customer_complete", { p_booking: id }); } catch (x) { return; }
+        MB.toast("Thank you! ✅"); await pageBookings(); return rate(id);
       }
       if (a === "rate") rate(id);
     };
