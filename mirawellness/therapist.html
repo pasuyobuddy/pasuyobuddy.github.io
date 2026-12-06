@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.64">
+<link rel="stylesheet" href="style.css?v=1.65">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.64"></script>
-<script src="common.js?v=1.64"></script>
+<script src="config.js?v=1.65"></script>
+<script src="common.js?v=1.65"></script>
 <script>
 (function () {
   "use strict";
@@ -576,19 +576,21 @@
   }
 
   const areaVal = (t) => ($("#t-area") ? $("#t-area").value : "") || (t && t.area) || "";
-  const areaHtml = (t) => `
+  const mainHtml = (t) => `
         <label>Main area (city)</label><select id="t-area">${MB.cityOptions(t.area)}</select><button type="button" class="linkbtn small" id="t-newcity">+ My city is not listed</button>
+        <div class="hint">This is your default service city. Customers here always see you.</div>`;
+  const otherHtml = () => `
         <label>Other cities you also go to <span class="muted">(optional)</span></label>
         <div id="t-areas2">${(() => { const g = MB.cityGroups(); return g.map((x) => `${g.length > 1 ? `<div class="small muted" style="margin:8px 0 4px;font-weight:700">${esc(x.label)}</div>` : ""}<div class="chips wrapchips">${x.cities.map((a) => `<button type="button" class="chip" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div>`).join(""); })()}</div>
         <div class="hint">Customers in these cities will also see you. Tap to select or unselect.</div>`;
   function wireAreas() {
     const A2 = new Set();
-    const drawAreas = () => $$("#t-areas2 [data-ar]").forEach((x) => { const off = x.dataset.ar === $("#t-area").value; x.classList.toggle("on", off || A2.has(x.dataset.ar)); x.classList.toggle("main", off); x.disabled = off; x.title = off ? "Your main city is always on" : ""; });
-    $("#t-areas2").onclick = (e) => { const x = e.target.closest("[data-ar]"); if (!x || x.disabled) return; A2.has(x.dataset.ar) ? A2.delete(x.dataset.ar) : A2.add(x.dataset.ar); drawAreas(); };
-    $("#t-area").addEventListener("change", drawAreas);
+    const drawAreas = () => $$("#t-areas2 [data-ar]").forEach((x) => { const off = x.dataset.ar === areaVal(S.t); x.classList.toggle("on", off || A2.has(x.dataset.ar)); x.classList.toggle("main", off); x.disabled = off; x.title = off ? "Your main city is always on" : ""; });
+    if ($("#t-areas2")) $("#t-areas2").onclick = (e) => { const x = e.target.closest("[data-ar]"); if (!x || x.disabled) return; A2.has(x.dataset.ar) ? A2.delete(x.dataset.ar) : A2.add(x.dataset.ar); drawAreas(); };
+    if ($("#t-area")) $("#t-area").addEventListener("change", drawAreas);
     if (S.t) MB.rpc("mb_my_service_areas", {}, { quiet: true }).then((l) => { (l || []).forEach((x) => A2.add(x)); drawAreas(); }).catch(() => {});
     drawAreas();
-    $("#t-newcity").onclick = () => {
+    if ($("#t-newcity")) $("#t-newcity").onclick = () => {
       const body = MB.modal("Add your city", `<p class="small muted">Type the city or municipality you work in. The admin will check it and add it to the app.</p>
         <label>City / municipality</label><input id="nc-n" placeholder="e.g. Bacoor, Cebu City">
         <label>Province / region</label><input id="nc-r" placeholder="e.g. Cavite, Cebu">
@@ -601,7 +603,7 @@
       });
     };
     S.areas2 = () => A2;
-    S.saveAreas = () => MB.rpc("mb_set_service_areas", { p_areas: [...A2].filter((x) => x !== $("#t-area").value) }, { quiet: true }).catch(() => {});
+    S.saveAreas = () => MB.rpc("mb_set_service_areas", { p_areas: [...A2].filter((x) => x !== areaVal(S.t)) }, { quiet: true }).catch(() => {});
   }
 
   function pageServices() {
@@ -620,8 +622,9 @@
       <details class="card lr-fold" id="addons-card"><summary><span class="lr-ic">✨</span><div class="grow"><b>Add-on services</b><div class="small muted">Hot stone, cupping, oil and more</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <div class="small muted" style="margin:12px 0 8px">Extras customers can add to a booking (like hot stone). Turn on what you offer and set <b>your own</b> price. The price is added to the booking total.</div>
         <div id="ad-list"><div class="spinner"></div></div><button class="btn block gold hide" id="ad-save" style="margin-top:10px">Save add-ons</button></div></details>
-      <details class="card lr-fold" id="area-card"><summary><span class="lr-ic">📍</span><div class="grow"><b>Service area</b><div class="small muted" id="area-sum">${esc(S.t.area || "Choose where you work")}</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
-        ${areaHtml(S.t)}
+      <details class="card lr-fold" id="area-card"><summary><span class="lr-ic">📍</span><div class="grow"><b>Service area</b><div class="small muted" id="area-sum">Default: ${esc(S.t.area || "—")}</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
+        <div class="small muted" style="margin:12px 0 0">📍 Your default service city is <b>${esc(S.t.area)}</b> (change it in <a href="#profile">Profile</a>). Add other cities you also go to:</div>
+        ${otherHtml()}
         <button class="btn block gold" id="area-save" style="margin-top:12px">Save service area</button></div></details>`;
     MB.rpc("mb_my_addons", {}, { quiet: true }).then((list) => {
       const box = $("#ad-list"); if (!box) return;
@@ -654,11 +657,7 @@
     });
     wireAreas();
     $("#area-save").onclick = (e) => MB.busy(e.target, async () => {
-      const t = S.t, area = areaVal(t);
-      if (!area) return MB.toast("Please choose your main area.", true);
-      S.t = await MB.rpc("mb_save_therapist", { p_display_name: t.display_name, p_gender: t.gender || "female", p_area: area, p_experience: Number(t.experience_years) || 0,
-        p_bio: t.bio || "", p_photo_url: t.photo_url || "", p_photos: t.photos || [], p_id_doc: "", p_cert_doc: "", p_phone: t.phone || (S.me && S.me.phone) || "" });
-      await MB.rpc("mb_set_service_areas", { p_areas: [...S.areas2()].filter((x) => x !== area) });
+      await MB.rpc("mb_set_service_areas", { p_areas: [...S.areas2()].filter((x) => x !== S.t.area) });
       MB.toast("Service area saved ✅"); pageServices();
     });
   }
@@ -851,7 +850,7 @@
           <option value="female" ${t.gender === "female" ? "selected" : ""}>Female</option><option value="male" ${t.gender === "male" ? "selected" : ""}>Male</option><option value="other" ${t.gender === "other" ? "selected" : ""}>Other</option></select></div>
           <div class="grow"><label>Years in service</label><select id="t-exp">${expOpts}</select></div></div>
         <div class="hint">How long you have been working as a massage therapist.</div>
-        ${isNew ? areaHtml(t) : `<div class="hint" style="margin-top:12px">📍 Your service area is now in <a href="#services">Services</a>.</div>`}
+        ${mainHtml(t)}${isNew ? otherHtml() : `<div class="hint" style="margin-top:8px">📍 Other cities you go to are in <a href="#services">Services</a> › Service area.</div>`}
       </div></details>
       <details class="card lr-fold" ${op}><summary><span class="lr-ic">${IC.note}</span><div class="grow"><b>About Me</b><div class="small muted">Your professional introduction</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <label>About you</label><textarea id="t-bio" placeholder="Your training, specialties, what customers can expect…">${esc(t.bio)}</textarea>
@@ -952,7 +951,7 @@
       MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
-    if (isNew) wireAreas();
+    wireAreas();
     const ta = $("#t-alerts"); if (ta) ta.onclick = () => MB.alertSetup(false);
     const ts = $("#t-snd"); if (ts) ts.onchange = () => { try { localStorage.setItem("mb_sound", ts.checked ? "1" : "0"); } catch (e) {} if (ts.checked) MB.ding(); };
     const tp = $("#t-push"); if (tp) tp.onchange = async () => { if (tp.checked) { const ok = await MB.enablePush(true); if (!ok) tp.checked = false; } else { tp.checked = true; MB.toast("To turn notifications off, use your phone's browser settings."); } };
