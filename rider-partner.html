@@ -63,25 +63,27 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:20px 0 36px}
     </div>
   </div>
 
-  <div class="card" id="regCard" style="border:2px solid var(--yellow)">
-    <h2>&#9997; Step 1: I-register ang Gmail mo</h2>
-    <p class="small" style="margin:0;color:var(--muted);font-size:14px">Kailangan namin ang Gmail mo para mabigyan ka ng access sa <b>PasuyoBuddy Rider app</b> sa Google Play.</p>
+  <div class="card" style="border:2px solid var(--yellow)">
+    <h2>&#128241; Step 1: I-install ang PasuyoBuddy Rider app</h2>
+    <a class="btn y" href="https://play.google.com/store/apps/details?id=com.pasuyobuddy.rider" target="_blank" rel="noopener">&#11015; Install from Google Play</a>
+    <div class="note" style="margin-bottom:0">&#9888;&#65039; <b>Hindi mo ma-install</b> o sabi ng Play Store ay <b>"not found"</b>? I-register sa ibaba ang <b>Gmail na naka-login sa Play Store mo</b> at <b>magre-reply kami sa loob ng 24 hours</b> na may link para ma-install mo ang app.</div>
+  </div>
+
+  <div class="card" id="regCard">
+    <h2>&#9997; Hindi ma-install? I-register ang Gmail na naka-login sa Play Store mo</h2>
     <label for="t_name">Pangalan mo</label>
     <input id="t_name" type="text" autocomplete="name" placeholder="Juan Dela Cruz">
-    <label for="t_email">Gmail mo (yung naka-sign in sa Play Store)</label>
+    <label for="t_email">Gmail na naka-login sa Play Store mo</label>
     <input id="t_email" type="email" inputmode="email" autocomplete="email" placeholder="yourname@gmail.com">
-    <div class="note">&#9888;&#65039; Gamitin ang <b>parehong Gmail na naka-sign in sa Play Store</b> ng Android phone mo. Buksan ang Play Store &rarr; pindutin ang profile picture mo para makita ito.</div>
-    <button class="btn r" id="t_send" type="button">Register ako bilang Rider Partner</button>
+    <div class="note" style="border:2px solid #E5A700">&#9888;&#65039; <b>IMPORTANTE:</b> Ilagay lang ang <b>Gmail na naka-login sa Play Store</b> ng Android phone mo. <b>Kapag ibang email ang ilagay mo, hindi mo ma-i-install ang app.</b><br><br><b>Paano makita:</b> Buksan ang <b>Play Store</b> &rarr; pindutin ang <b>profile picture</b> mo sa kanan sa taas &rarr; nandoon ang Gmail mo.</div>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin:4px 0 0"><input id="t_ok" type="checkbox" style="width:22px;height:22px;flex:none;margin:2px 0 0"> Oo, ito ang Gmail na naka-login sa Play Store ko.</label>
+    <button class="btn r" id="t_send" type="button">Register ang Gmail ko</button>
     <div class="msg" id="t_msg" role="status"></div>
   </div>
 
   <div class="card">
-    <h2>Ano ang susunod?</h2>
-    <div class="step"><div class="num">2</div><div><p><b>Hintayin ang email namin</b> (within 24 hours).</p><p class="small">May link ito para sa early access ng PasuyoBuddy Rider app. Buksan ito <b>isang beses</b> sa phone mo at pindutin ang button para sumali.</p></div></div>
-    <div class="step"><div class="num">3</div><div><p><b>I-install ang PasuyoBuddy Rider app</b></p>
-      <a class="btn y" href="https://play.google.com/store/apps/details?id=com.pasuyobuddy.rider" target="_blank" rel="noopener">&#11015; Install from Google Play</a>
-      <p class="small" style="margin-top:6px">Sabi ng Play Store ay <b>"not found"</b>? Buksan muna ang link sa email namin, tapos balikan ito.</p></div></div>
-    <div class="step"><div class="num">4</div><div><p><b>Mag-apply sa app</b>: gumawa ng account, pindutin ang <b>Become a rider</b>, at i-upload ang:</p>
+    <h2>Pagka-install ng app</h2>
+    <div class="step"><div class="num">2</div><div><p><b>Mag-apply sa app</b>: gumawa ng account, pindutin ang <b>Become a rider</b>, at i-upload ang:</p>
       <ul class="req">
         <li>Driver's license</li>
         <li>OR / CR ng motor</li>
@@ -91,8 +93,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:20px 0 36px}
         <li>Letter of intent (pipirmahan mo sa app)</li>
         <li><i>Kung hindi sa'yo nakapangalan ang motor:</i> authorization letter (o Deed of Sale), ID ng may-ari, at selfie ng may-ari na hawak ang ID</li>
       </ul></div></div>
-    <div class="step"><div class="num">5</div><div><p><b>Hintayin ang approval</b>, tapos simulan na ang pag-deliver! &#127881;</p><p class="small">May invite code ka galing sa kaibigan? Ilagay ito sa <b>"Invited by another rider?"</b> bago ka ma-approve.</p></div></div>
-    <div class="note" style="margin-bottom:0">&#128161; Ayaw mong maghintay? Puwede ka nang mag-apply sa website ngayon: <a href="rider.html"><b>pasuyobuddy.com/rider.html</b></a>. Gamitin lang ang parehong account kapag na-install mo na ang app.</div>
+    <div class="step"><div class="num">3</div><div><p><b>Hintayin ang approval</b>, tapos simulan na ang pag-deliver! &#127881;</p><p class="small">May invite code ka galing sa kaibigan? Ilagay ito sa <b>"Invited by another rider?"</b> bago ka ma-approve.</p></div></div>
   </div>
 
   <div class="card">
@@ -116,16 +117,17 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:20px 0 36px}
     var em = document.getElementById("t_email").value.trim(), nm = document.getElementById("t_name").value.trim();
     if (nm.length < 2) { say("Pakilagay ang pangalan mo.", false); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { say("Pakilagay ang tamang Gmail.", false); return; }
+    if (!document.getElementById("t_ok").checked) { say("I-check muna ang Play Store mo at i-tick ang box na ito ang Gmail na naka-login doon.", false); return; }
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       var r = await fetch(URL_, { method: "POST", headers: { "apikey": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_email: em, p_name: (nm + " (Rider partner)").slice(0, 80) }) });
       var j = await r.json().catch(function () { return null; });
       if (!r.ok) throw new Error((j && j.message) || "May problema. Pakisubukan ulit.");
-      say(j === "already" ? "Naka-register na ang Gmail na ito. Hintayin lang ang email namin." : "Registered ka na! \u{1F389} Magpapadala kami ng email sa loob ng 24 hours. Gawin mo pagkatapos ang Steps 2 hanggang 5.", true);
+      say(j === "already" ? "Naka-register na ang Gmail na ito. Hintayin lang ang email namin." : "Registered ka na! \u{1F389} Magre-reply kami sa loob ng 24 hours. Buksan ang link sa email namin, tapos pindutin ulit ang Install from Google Play.", true);
       try { localStorage.setItem("pb_partner_reg", "1"); } catch (e) {}
       document.getElementById("t_email").value = "";
     } catch (e) { say(e.message || "Walang connection. Pakisubukan ulit.", false); }
-    btn.disabled = false; btn.textContent = "Register ako bilang Rider Partner";
+    btn.disabled = false; btn.textContent = "Register ang Gmail ko";
   });
 })();
 </script>
