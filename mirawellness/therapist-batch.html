@@ -3,45 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Become a tester – Mira Wellness</title>
-<meta name="description" content="Help us test the Mira Wellness Android app before launch.">
+<title>Become a Partner Therapist – Mira Wellness</title>
+<meta name="description" content="Join Mira Wellness as a partner therapist.">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.54">
+<link rel="stylesheet" href="style.css?v=1.55">
 </head>
 <body>
 <header class="top"><div class="top-in">
   <a class="logo" href="./"><span class="mark"><img src="icon-192.png" alt=""></span><span>Mira Wellness<small>Massage &amp; Wellness</small></span></a>
 </div></header>
 <main class="wrap doc">
-<h1>Become an app tester 🧪</h1>
+<h1>Be a Partner 💆</h1>
 <p class="muted small">Mira Wellness – home service massage app by PasuyoLabs</p>
-<p>We are getting the Mira Wellness Android app ready for Google Play. Before it goes public, Google asks us to test it with real people for 14 days. <b>Will you help?</b> It is free and takes about 2 minutes to sign up.</p>
+<p>We are getting the Mira Wellness Android app ready for Google Play and we are inviting partner therapists to join first. <b>Want to be a partner?</b> It is free and takes about 2 minutes to sign up.</p>
 
 <div class="card" id="box">
   <form id="f">
     <label>Your name</label><input id="n" required maxlength="80" autocomplete="name" placeholder="e.g. Maria Santos">
     <label>Gmail address <span class="muted" style="font-weight:500">(the one on your Android phone's Google Play)</span></label>
     <input id="e" type="email" required maxlength="120" autocomplete="email" inputmode="email" placeholder="you@gmail.com">
-    <label class="terms-check" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600"><input type="checkbox" id="ok" required><span>I have an <b>Android phone</b> and I will keep the app installed for the 14 days of testing.</span></label>
+    <label class="terms-check" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600"><input type="checkbox" id="ok" required><span>I have an <b>Android phone</b> and I will keep the app installed for the first 14 days.</span></label>
     <button class="btn block gold" id="go" type="submit" style="margin-top:14px">Sign me up</button>
-    <div class="small muted" style="margin-top:8px">We only use your name and email to add you to the test list and to contact you about testing. See our <a href="privacy.html">Privacy Policy</a>.</div>
+    <div class="small muted" style="margin-top:8px">We only use your name and email to add you to the partner list and to contact you. See our <a href="privacy.html">Privacy Policy</a>.</div>
   </form>
 </div>
 
 <h2>What happens next</h2>
 <ol>
 <li>You sign up here.</li>
-<li>We add your Gmail to the Google Play testers list and message you the link.</li>
-<li>Tap the link, then <b>Become a tester</b>, then <b>Download it on Google Play</b>.</li>
-<li>Open the app and use it: look at therapists, try a booking, tell us anything confusing.</li>
+<li>We add your Gmail to the Google Play partner list and message you the link.</li>
+<li>Tap the link, then <b>Accept invitation</b>, then <b>Download it on Google Play</b>.</li>
+<li>Open the app, set up your profile and try it. Tell us anything confusing.</li>
 <li>Please keep it installed for <b>14 days</b>. Thank you! 💚</li>
 </ol>
-<p class="small muted">iPhone users: you can use the app in your browser at <a href="./">pasuyobuddy.com/mirawellness</a>. The Google Play test is for Android.</p>
+<p class="small muted">iPhone users: you can use the app in your browser at <a href="./">pasuyobuddy.com/mirawellness</a>. The Google Play app is for Android.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.54"></script>
-<script src="common.js?v=1.54"></script>
+<script src="config.js?v=1.55"></script>
+<script src="common.js?v=1.55"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -53,7 +53,7 @@
       try { await MB.rpc("mb_tester_signup", { p_name: $("#n").value, p_email: em, p_phone: "", p_device: "" }, { quiet: true }); }
       catch (err) { return MB.toast(MB.errMsg(err), true); }
       $("#box").innerHTML = `<div style="text-align:center;padding:10px"><div style="font-size:42px">🎉</div><h2 style="margin:6px 0">Thank you!</h2>
-        <p>You are on the list. We will add <b>${em.replace(/[<>&"]/g, "")}</b> to the Google Play testers and send you the link soon. Please check your messages and email.</p></div>`;
+        <p>You are on the list. We will add <b>${em.replace(/[<>&"]/g, "")}</b> to the Google Play partner list and send you the link soon. Please check your messages and email.</p></div>`;
     });
   };
 })();
