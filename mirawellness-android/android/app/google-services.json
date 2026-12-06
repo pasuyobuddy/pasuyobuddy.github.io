@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "128507808042",
+    "project_id": "massagebuddy",
+    "storage_bucket": "massagebuddy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:128507808042:android:d27e7452d374dfc3973653",
+        "android_client_info": {
+          "package_name": "com.pasuyolabs.massage"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHUZ-YvB0hWRXQF-H4DAt8a6avCkcRrKU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
