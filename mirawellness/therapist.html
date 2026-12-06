@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.66">
+<link rel="stylesheet" href="style.css?v=1.67">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.66"></script>
-<script src="common.js?v=1.66"></script>
+<script src="config.js?v=1.67"></script>
+<script src="common.js?v=1.67"></script>
 <script>
 (function () {
   "use strict";
@@ -148,6 +148,7 @@
   function relCard(rel) {
     if (!rel) return "";
     const off = rel.offline_until, sus = rel.suspended_until, forever = off && new Date(off).getFullYear() > 9000;
+    if (!off && !sus) return "";   // online: nothing to show (the switch is at the top); the card only appears when offline or suspended
     const st = sus ? ["sus", "⛔ Suspended", `No new bookings until ${whenTxt(sus)} (too many cancellations).`]
       : off ? ["off", "⚫ Offline", forever ? "Customers can't book you. Turn on when you're ready." : `Back online automatically ${whenTxt(off)}.`]
       : ["on", "🟢 Online", "Customers can book you."];
