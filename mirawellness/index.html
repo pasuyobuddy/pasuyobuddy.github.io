@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.61">
+<link rel="stylesheet" href="style.css?v=1.62">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.61"></script>
-<script src="common.js?v=1.61"></script>
+<script src="config.js?v=1.62"></script>
+<script src="common.js?v=1.62"></script>
 <script>
 (function () {
   "use strict";
@@ -448,7 +448,8 @@
           return `<button class="chip date-chip ${S.date === d ? "on" : ""}" data-d="${d}">${i === 0 ? "Today" : i === 1 ? "Tmrw" : p.dow}<b>${p.day}</b>${p.mon}</button>`;
         }).join("")}</div></div>
       <div class="card"><div class="blk-h"><span class="ic">${AI.clock}</span><b>Preferred Time</b></div><div id="slots"><div class="spinner"></div></div></div>
-      <div class="card"><div class="blk-h"><span class="ic">${AI.pin}</span><b>Service Location</b></div>
+      <div class="card"><div class="blk-h" id="loc-h" role="button" tabindex="0" style="cursor:pointer;margin-bottom:${addr0 && phone0 ? 0 : 10}px"><span class="ic">${AI.pin}</span><div class="grow" style="min-width:0"><b>Service Location</b><div class="small muted" id="loc-sum" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><span id="loc-chev" style="font-size:18px;color:var(--brand-dark)">${addr0 && phone0 ? "▾" : "▴"}</span></div>
+      <div id="loc-body" class="${addr0 && phone0 ? "hide" : ""}">
         <div class="addr-pick" id="addr-pick"></div>
         <label for="b-addr">Booking address</label>
         <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(addr0)}</textarea>
@@ -460,7 +461,7 @@
         <div class="small muted">Optional. Helps your therapist find you and shows they arrived at the right place. Saved once, never tracked.</div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
-        ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div>
+        ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div></div>
       ${S.addonList.length ? `<div class="card"><div class="blk-h"><span class="ic">✨</span><b>Add-ons <span class="muted" style="font-weight:500">(Optional)</span></b></div><div id="addons">
         ${S.addonList.map((a) => `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line,#eee);margin:0"><input type="checkbox" data-ad="${a.id}" ${S.addonSel.includes(a.id) ? "checked" : ""}><span class="grow">${a.icon} ${esc(a.name)}</span><b>+${peso(a.price)}</b></label>`).join("")}</div>
         <div class="small muted">Added to your total. Tell your therapist if you have any allergy.</div></div>` : ""}
@@ -478,7 +479,15 @@
     const adBox = $("#addons"); if (adBox) adBox.onchange = () => { S.addonSel = $$("#addons input:checked").map((x) => Number(x.dataset.ad)); getQuote(false); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
+    // Service Location folds away once it is filled in, so the page is not so long
+    const locSum = () => { const ad = $("#b-addr").value.trim(), ar = $("#b-area").value, ph = $("#b-phone").value.trim(); $("#loc-sum").textContent = ad ? `${ad}, ${ar}${ph ? " · " + ph : ""}` : "Tap to add your address"; };
+    const locToggle = (open) => { const body = $("#loc-body"), o = open == null ? body.classList.contains("hide") : open; body.classList.toggle("hide", !o); $("#loc-chev").textContent = o ? "▴" : "▾"; $("#loc-h").style.marginBottom = o ? "10px" : "0"; $("#loc-sum").classList.toggle("hide", o); };
+    $("#loc-h").onclick = () => locToggle(); $("#loc-h").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); locToggle(); } };
+    ["#b-addr", "#b-area", "#b-phone"].forEach((q) => { $(q).addEventListener("input", locSum); $(q).addEventListener("change", locSum); });
+    $("#addr-pick").addEventListener("click", () => setTimeout(locSum, 0));
+    locSum(); locToggle(!(addr0 && phone0));
     $("#b-next").onclick = () => {
+      { const _a = $("#b-addr").value.trim(), _p = $("#b-phone").value.replace(/\D/g, ""); if (_a.length < 8 || !$("#b-area").value || _p.length < 10) locToggle(true); }
       if (!S.slot) return MB.toast("Please choose a time.", true);
       const addr = $("#b-addr").value.trim(), area = $("#b-area").value, phone = $("#b-phone").value.trim();
       if (addr.length < 8) return MB.toast("Please enter your full address.", true);
