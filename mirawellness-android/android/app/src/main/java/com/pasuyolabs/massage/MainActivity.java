@@ -7,6 +7,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 
+import android.graphics.Color;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -17,6 +23,14 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(MiraAlertPlugin.class);
     super.onCreate(savedInstanceState);
     createAlertChannel(this);
+    // Android 15+ draws apps edge to edge: keep the page below the status bar and above the gesture bar
+    final View root = findViewById(android.R.id.content);
+    root.setBackgroundColor(Color.parseColor("#0F5A45"));
+    ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+      Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+      v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+      return WindowInsetsCompat.CONSUMED;
+    });
   }
 
   /** The loud booking-alert channel: custom sound, alarm volume, long vibration, shown on the lock screen. */
