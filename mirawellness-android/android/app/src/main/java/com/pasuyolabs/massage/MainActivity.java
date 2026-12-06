@@ -10,7 +10,7 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-  public static final String ALERT_CHANNEL = "mira_alerts";
+  public static final String ALERT_CHANNEL = "mira_alerts2";
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
