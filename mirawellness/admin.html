@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.65">
+<link rel="stylesheet" href="style.css?v=1.66">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.65"></script>
-<script src="common.js?v=1.65"></script>
+<script src="config.js?v=1.66"></script>
+<script src="common.js?v=1.66"></script>
 <script>
 (function () {
   "use strict";
@@ -137,9 +137,14 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <p style="white-space:pre-line">${esc(t.bio) || '<span class="muted">No bio.</span>'}</p>
       ${t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="">`).join("")}</div>` : ""}
       <p class="small">Years in service: <b>${Number(t.experience_years) >= 20 ? "20+" : Number(t.experience_years) || "Less than 1"} ${Number(t.experience_years) === 1 ? "year" : "years"}</b> · Terms accepted: <b>${t.terms_accepted_at ? MB.fmtDate(t.terms_accepted_at) : "not yet"}</b></p>
+      <div class="card" style="margin:12px 0;background:#FFF8E6"><b>🆘 Safety info (private)</b><div id="d-safety" class="small" style="margin-top:6px"><div class="spinner"></div></div></div>
       ${[["id", "1. Valid ID", t.id_doc_path], ["nbi", "2. NBI Clearance", t.nbi_doc_path], ["selfie", "3. Selfie holding ID", t.selfie_doc_path],
          ["loi", "4. Signed Letter of Intent", t.loi_doc_path], ["barangay", "5. Barangay Clearance (optional)", t.barangay_doc_path], ["cert", "6. Certificate (optional)", t.cert_doc_path]]
         .map(([k, label, path]) => `<h3 style="margin-top:14px">${label}</h3><div id="d-${k}" class="small ${path ? "muted" : ""}">${path ? "Loading…" : '<span class="badge bad">Not uploaded</span>'}</div>`).join("")}`);
+    MB.rpc("mb_admin_therapist_safety", { p_id: t.id }, { quiet: true }).then((x) => {
+      const tel = (n) => `<a href="tel:${esc(String(n).replace(/[^\d+]/g, ""))}">${esc(n)}</a>`;
+      $("#d-safety", body).innerHTML = x && x.home_address ? `🏠 Home: ${esc(x.home_address)}<br>👤 Emergency: <b>${esc(x.emergency_name)}</b>${x.emergency_relation ? " (" + esc(x.emergency_relation) + ")" : ""} · 📞 ${tel(x.emergency_phone)}` : `<span class="badge bad">Not provided yet</span>`;
+    }).catch(() => { $("#d-safety", body).innerHTML = `<span class="muted">Not available yet (run the v1.33 database update).</span>`; });
     const show = async (path, el) => {
       if (!path) return;
       const { data, error } = await MB.sb.storage.from("mb-docs").createSignedUrl(path, 600);

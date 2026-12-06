@@ -9,12 +9,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.65">
+<link rel="stylesheet" href="style.css?v=1.66">
 </head>
 <body>
 <header class="top"><div class="top-in">
   <a class="logo" href="#home"><span class="mark"></span><span>Mira Wellness<small>Therapist</small></span></a>
   <span class="sp"></span>
+  <span class="top-on hide" id="top-on"><small id="top-lbl">Online</small><label class="switch" style="margin:0"><input type="checkbox" id="on-sw" aria-label="Online or offline"><span></span></label></span>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
   <a class="icon-btn hide" id="prof-btn" href="#profile" aria-label="My profile"></a>
 </div></header>
@@ -30,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.65"></script>
-<script src="common.js?v=1.65"></script>
+<script src="config.js?v=1.66"></script>
+<script src="common.js?v=1.66"></script>
 <script>
 (function () {
   "use strict";
@@ -82,6 +83,7 @@
     if (!MB.session) return pageLogin();
     if (!S.me) { view.innerHTML = `<div class="spinner"></div>`; try { await loadAll(); } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; } }
     if (!S.t) return pageProfile(true);
+    if (S.rel === undefined) loadRel(); else drawTopOn();
     const r = location.hash.replace(/^#/, "").split("/")[0] || "home";
     $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === r));
     try {
@@ -134,7 +136,14 @@
       }
     } catch (e) {} finally { S.devBusy = false; }
   }
-  async function loadRel() { try { S.rel = await MB.rpc("mb_my_reliability", {}, { quiet: true }); } catch (e) { S.rel = null; } return S.rel; }
+  async function loadRel() { try { S.rel = await MB.rpc("mb_my_reliability", {}, { quiet: true }); } catch (e) { S.rel = null; } drawTopOn(); return S.rel; }
+  function drawTopOn() {
+    const box = $("#top-on"), sw = $("#on-sw"), r = S.rel;
+    if (!box) return;
+    if (!r || !S.t || S.t.status !== "approved" || r.suspended_until) { box.classList.add("hide"); return; }
+    const off = !!r.offline_until;
+    box.classList.remove("hide"); sw.checked = !off; $("#top-lbl").textContent = off ? "Offline" : "Online"; box.classList.toggle("is-off", off);
+  }
   const whenTxt = (x) => new Date(x).toLocaleString("en-PH", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
   function relCard(rel) {
     if (!rel) return "";
@@ -142,13 +151,13 @@
     const st = sus ? ["sus", "⛔ Suspended", `No new bookings until ${whenTxt(sus)} (too many cancellations).`]
       : off ? ["off", "⚫ Offline", forever ? "Customers can't book you. Turn on when you're ready." : `Back online automatically ${whenTxt(off)}.`]
       : ["on", "🟢 Online", "Customers can book you."];
-    return `<div class="card online-card ${st[0]}"><div class="row"><div class="grow"><b style="font-size:18px">${st[1]}</b><div class="small">${st[2]}</div></div>
-        ${sus ? "" : `<label class="switch big" style="margin:0"><input type="checkbox" id="on-sw" ${off ? "" : "checked"}><span></span></label>`}</div>
+    return `<div class="card online-card ${st[0]}"><div class="row"><div class="grow"><b style="font-size:18px">${st[1]}</b><div class="small">${st[2]}${sus ? "" : " <span class=\"muted\">Use the switch at the top.</span>"}</div></div>
+        </div>
       <div class="small rel-line">Reliability <b>${rel.reliability}%</b> · ${rel.points ? `<b style="color:var(--danger)">${rel.points} strike${rel.points > 1 ? "s" : ""}</b> (${rel.s1_points} = ${rel.s1_days} days suspended)` : "no strikes ✅"} · <a href="#" id="rel-more">details</a></div></div>`;
   }
-  function bindRel() {
-    const sw = $("#on-sw"); if (sw) sw.onchange = async () => {
-      if (sw.checked) { await MB.rpc("mb_set_offline", { p_until: null }).catch(() => {}); MB.toast("You're online 🟢"); return route(); }
+  $("#on-sw").onchange = async () => {
+    const sw = $("#on-sw");
+      if (sw.checked) { await MB.rpc("mb_set_offline", { p_until: null }).catch(() => {}); MB.toast("You're online 🟢"); await loadRel(); return route(); }
       sw.checked = true;
       const body = MB.modal("Go offline", `<p class="small muted">Offline = customers can't book you. Your accepted bookings stay, please still do them.<br><b>Going offline is better than cancelling: no strike!</b></p>
         <button class="btn block light" data-off="today">Offline for today</button>
@@ -162,9 +171,10 @@
         if (k === "hours") until = new Date(Date.now() + 3 * 3600e3).toISOString();
         if (k === "ever") until = "infinity";
         if (k === "date") { const d = $("#off-d", body).value; if (!d) return MB.toast("Please choose a date.", true); until = d + "T00:00:00+08:00"; }
-        try { await MB.rpc("mb_set_offline", { p_until: until }); MB.closeModal(); MB.toast("You're offline ⚫"); route(); } catch (x) {}
+        try { await MB.rpc("mb_set_offline", { p_until: until }); MB.closeModal(); MB.toast("You're offline ⚫"); await loadRel(); route(); } catch (x) {}
       };
-    };
+  };
+  function bindRel() {
     const more = $("#rel-more"); if (more) more.onclick = (e) => { e.preventDefault(); showRel(S.rel); };
   }
   async function showReferral() {
@@ -220,7 +230,7 @@
 
   async function pageHome() {
     view.innerHTML = `${statusBanner()}<div class="hero2"><div class="txt"><div class="small" style="color:#0F5132;font-weight:600">Welcome back,</div><h1>${esc((S.t.display_name || "").split(" ")[0])}! 👋</h1><div class="line"></div><p>Relax · Heal · Earn</p></div></div><div id="h"><div class="spinner"></div></div>`;
-    const [list, earn, unread, , rel] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet(), loadRel()]);
+    const [list, earn, unread, , rel, sf] = await Promise.all([loadBookings(), MB.rpc("mb_my_earnings", {}, { quiet: true }).catch(() => null), MB.loadUnread(), loadWallet(), loadRel(), MB.rpc("mb_my_safety", {}, { quiet: true }).catch(() => null)]);
     S.unread = unread;
     const now = Date.now(), today = MB.manilaDate(0);
     const req = list.filter((b) => b.status === "pending");
@@ -230,6 +240,7 @@
       [S.t.services.some((s) => s.active), "Add your massage services and prices", "#services"],
       [S.t.availability.length > 0, "Set your weekly working hours", "#schedule"],
       [!!S.t.photo_url, "Add a profile photo", "#profile"],
+      [!sf || sf.complete !== false, "Add your home address and emergency contact (private)", "#profile"],
     ];
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
@@ -852,6 +863,14 @@
         <div class="hint">How long you have been working as a massage therapist.</div>
         ${mainHtml(t)}${isNew ? otherHtml() : `<div class="hint" style="margin-top:8px">📍 Other cities you go to are in <a href="#services">Services</a> › Service area.</div>`}
       </div></details>
+      <details class="card lr-fold" id="safety-card" ${op}><summary><span class="lr-ic">${IC.shield}</span><div class="grow"><b>Safety &amp; Emergency Contact</b><div class="small muted">Home address and who we call in an emergency</div></div><span id="sf-badge"></span><span class="chev">${IC.chev}</span></summary><div class="fold-body">
+        <p class="small muted" style="margin:12px 0 0">🔒 Private. Only Mira Wellness admin can see this. Customers never see it. We use it only if there is an accident, theft or safety report.</p>
+        <label>Your home address</label><textarea id="sf-addr" rows="2" placeholder="House no., street, barangay, city"></textarea>
+        <label>Emergency contact person</label><input id="sf-name" placeholder="Full name">
+        <div class="row"><div class="grow"><label>Their mobile number</label><input id="sf-phone" type="tel" placeholder="0917 123 4567"></div>
+          <div class="grow"><label>Relationship</label><input id="sf-rel" placeholder="Mother, spouse, sister…"></div></div>
+        ${isNew ? "" : `<button class="btn block gold" id="sf-save" style="margin-top:14px">Save safety info</button>`}
+      </div></details>
       <details class="card lr-fold" ${op}><summary><span class="lr-ic">${IC.note}</span><div class="grow"><b>About Me</b><div class="small muted">Your professional introduction</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <label>About you</label><textarea id="t-bio" placeholder="Your training, specialties, what customers can expect…">${esc(t.bio)}</textarea>
       </div></details>
@@ -930,6 +949,7 @@
       if (!t.has_nbi_doc && !F.nbi) need.push("NBI Clearance");
       if (!t.has_selfie_doc && !F.selfie) need.push("selfie with ID");
       if (!t.has_loi_doc && !F.loi) need.push("sign the Letter of Intent");
+      if (isNew && (!$("#sf-addr").value.trim() || !$("#sf-name").value.trim() || !$("#sf-phone").value.trim())) need.push("home address and emergency contact");
       if (!t.terms_accepted && !$("#t-terms").checked) need.push("agree to the Terms & Privacy Policy");
       if (need.length) { showErr("Please complete: " + need.join(", ") + "."); return MB.toast("Please complete: " + need.join(", ") + ".", true); }
       try {
@@ -945,12 +965,17 @@
         if (/mb_save_therapist_docs|schema cache|does not exist/i.test(err.message || "")) MB.toast("Profile saved. Document upload is not active yet: admin needs to run the v1.10 database update.", true);
         else { showErr(MB.errMsg(err)); return; }
       }
+      if (isNew) { try { await MB.rpc("mb_save_my_safety", sfVals(), { quiet: true }); } catch (err) { if (!/mb_save_my_safety|schema cache|does not exist/i.test(err.message || "")) { showErr(MB.errMsg(err)); return; } } }
       if (isNew && S.saveAreas) await S.saveAreas();
       const rc = $("#t-refcode");
       if (isNew && rc && rc.value.trim()) { try { const x = await MB.rpc("mb_use_referral", { p_code: rc.value.trim() }, { quiet: true }); MB.toast("Referral code accepted ✅ " + x.referrer + " invited you."); } catch (err) { MB.toast(MB.errMsg(err) + " You can add it later in Profile > Refer a therapist.", true); } }
       MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
+    const sfBadge = (ok) => { const b = $("#sf-badge"); if (b) b.innerHTML = ok ? `<span class="badge ok">✓</span>` : `<span class="badge bad">⚠️ missing</span>`; };
+    const sfVals = () => ({ p_address: $("#sf-addr").value, p_name: $("#sf-name").value, p_phone: $("#sf-phone").value, p_relation: $("#sf-rel").value });
+    if (!isNew) MB.rpc("mb_my_safety", {}, { quiet: true }).then((x) => { if (!x) return; $("#sf-addr").value = x.home_address || ""; $("#sf-name").value = x.emergency_name || ""; $("#sf-phone").value = x.emergency_phone || ""; $("#sf-rel").value = x.emergency_relation || ""; sfBadge(x.complete); const c = $("#safety-card"); if (c && !x.complete) c.open = true; }).catch(() => {});
+    const sfs = $("#sf-save"); if (sfs) sfs.onclick = (e) => MB.busy(e.target, async () => { const x = await MB.rpc("mb_save_my_safety", sfVals()); sfBadge(x.complete); MB.toast("Safety info saved ✅"); });
     wireAreas();
     const ta = $("#t-alerts"); if (ta) ta.onclick = () => MB.alertSetup(false);
     const ts = $("#t-snd"); if (ts) ts.onchange = () => { try { localStorage.setItem("mb_sound", ts.checked ? "1" : "0"); } catch (e) {} if (ts.checked) MB.ding(); };
