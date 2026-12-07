@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.71">
+<link rel="stylesheet" href="style.css?v=1.72">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.71"></script>
-<script src="common.js?v=1.71"></script>
+<script src="config.js?v=1.72"></script>
+<script src="common.js?v=1.72"></script>
 <script>
 (function () {
   "use strict";
@@ -300,6 +300,7 @@
       <div class="ir"><span class="i">${IC.cal}</span><span><b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</span></div>
       <div class="ir"><span class="i">${IC.pin}</span><span>${esc(b.address)}${b.area ? ", " + esc(b.area) : ""} · <a href="${mapLink(b.address + ", " + b.area)}" target="_blank" rel="noopener">Map</a></span></div>
       ${b.addons && b.addons.length ? `<div class="ir"><span class="i">✨</span><span><b>Add-ons:</b> ${b.addons.map((a) => esc(a.name)).join(", ")}</span></div>` : ""}
+      ${Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Travel fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
       <div class="ir"><span class="i">${IC.wallet}</span><span>${payLine(b)}</span></div>
       ${b.notes ? `<div class="ir"><span class="i">${IC.note}</span><span>${esc(b.notes)}</span></div>` : ""}
       ${b.status === "awaiting_payment" ? `<div class="banner" style="margin:6px 0">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
@@ -628,6 +629,10 @@
         <div class="small muted" style="margin:12px 0 8px">Extras customers can add to a booking (like hot stone). Turn on what you offer and set <b>your own</b> price. The price is added to the booking total.</div>
         <div id="ad-list"><div class="spinner"></div></div><button class="btn block gold hide" id="ad-save" style="margin-top:10px">Save add-ons</button></div></details>
       <details class="card lr-fold" id="area-card"><summary><span class="lr-ic">📍</span><div class="grow"><b>Service area</b><div class="small muted" id="area-sum">Default: ${esc(S.t.area || "—")}</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
+        <div class="card" id="base-box" style="margin:12px 0 0;background:#F4FAF6"><b>📍 Base location (for travel fees)</b>
+          <div class="small muted" id="base-st" style="margin:4px 0 8px">Checking…</div>
+          <button class="btn sm light" id="base-btn" type="button">Use my current location</button>
+          <div class="small muted" style="margin-top:6px">Stand at your home or where you usually start. Customers never see it. The app uses it to work out the travel fee: you keep 100% of it.</div></div>
         <div class="small muted" style="margin:12px 0 0">📍 Your default service city is <b>${esc(S.t.area)}</b> (change it in <a href="#profile">Profile</a>). Add other cities you also go to:</div>
         ${otherHtml()}
         <button class="btn block gold" id="area-save" style="margin-top:12px">Save service area</button></div></details>`;
@@ -661,6 +666,15 @@
       MB.toast(n ? "Services saved ✅" : "No changes."); pageServices();
     });
     wireAreas();
+    const baseSt = (x) => { const e = $("#base-st"); if (!e) return; e.innerHTML = !x || x.on === false ? "Travel fees are off right now." : x.set ? "✅ Saved. Tap again to update it." : "⚠️ Not set yet. Customers are not charged a travel fee until you set it."; };
+    MB.rpc("mb_my_base", {}, { quiet: true }).then(baseSt).catch(() => { const bb = $("#base-box"); if (bb) bb.classList.add("hide"); });
+    $("#base-btn").onclick = (e) => MB.busy(e.target, () => new Promise((res) => {
+      if (!navigator.geolocation) { MB.toast("Your phone can't share its location here.", true); return res(); }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        try { await MB.rpc("mb_set_my_base", { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }); baseSt({ set: true, on: true }); MB.toast("Base location saved ✅"); } catch (x) {}
+        res();
+      }, () => { MB.toast("Please allow location access, then try again.", true); res(); }, { enableHighAccuracy: true, timeout: 15000 });
+    }));
     $("#area-save").onclick = (e) => MB.busy(e.target, async () => {
       await MB.rpc("mb_set_service_areas", { p_areas: [...S.areas2()].filter((x) => x !== S.t.area) });
       MB.toast("Service area saved ✅"); pageServices();

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.71">
+<link rel="stylesheet" href="style.css?v=1.72">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.71"></script>
-<script src="common.js?v=1.71"></script>
+<script src="config.js?v=1.72"></script>
+<script src="common.js?v=1.72"></script>
 <script>
 (function () {
   "use strict";
@@ -458,7 +458,7 @@
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
         <button class="btn sm light" id="b-gps" type="button" style="margin-top:8px">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
-        <div class="small muted">Optional. Helps your therapist find you and shows they arrived at the right place. Saved once, never tracked.</div>
+        <div class="small muted">Optional. Helps your therapist find you, calculates the travel fee by distance, and shows they arrived at the right place. Saved once, never tracked.</div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div></div>
@@ -576,7 +576,10 @@
         ${F.notes ? `<div class="r"><span class="ic">${AI.note}</span><span class="k">Request</span><span class="v">${esc(F.notes)}</span></div>` : ""}
         ${q && Number(q.discount) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1">Price</span><span class="v" style="flex:none">${peso(q.list_price)}</span></div>
           ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
+        ${q && Number(q.travel_fee) > 0 ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee (${Number(q.travel_km)} km)</span><span class="v" style="flex:none">+${peso(q.travel_fee)}</span></div>` : ""}
       </div>
+      ${q && q.travel_too_far ? `<div class="banner bad" style="margin-top:8px">📍 ${esc(t.display_name)} is too far from your location (${Number(q.travel_km)} km). Please choose a therapist closer to you.</div>` : ""}
+      ${q && q.travel_needs_gps ? `<div class="banner info" style="margin-top:8px">🚗 ${esc(t.display_name)} charges a travel fee by distance. Go back and tap <b>Use my current location</b> to see the exact fee.</div>` : ""}
       <div class="total-row"><b>Total</b><b class="price">${peso(fin)}</b></div>
       ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:6px">🎉 You save ${peso(q.discount)}</div>` : ""}
       ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}${tiersHtml()}`;
@@ -588,7 +591,9 @@
   }
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
-    const q = await MB.rpc("mb_quote_v2", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [] }, { quiet: true }).catch(() => null);
+    const FL = S.form || {};
+    let q = await MB.rpc("mb_quote_v3", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null }, { quiet: true }).catch(() => null);
+    if (!q) q = await MB.rpc("mb_quote_v2", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [] }, { quiet: true }).catch(() => null);
     if (S.sel !== sel) return;
     S.quote = q; S.quoteFor = sel.id;
     const m = $("#b-code-msg");
@@ -600,6 +605,7 @@
   }
   async function confirmBooking() {
     const F = S.form || {};
+    if (S.quote && S.quote.travel_too_far) return MB.toast("This therapist is too far from your location. Please choose a closer therapist.", true);
     if (!S.slot) { location.hash = "book"; return MB.toast("Please choose a time.", true); }
     const addr = F.addr, area = F.area, phone = F.phone, notes = F.notes || "";
     if (!addr || addr.length < 8 || !area || !phone) { location.hash = "book"; return MB.toast("Please fill in your booking details.", true); }
@@ -614,7 +620,7 @@
     }
     try {
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
-      const b = await MB.rpc("mb_create_booking_v4", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "", p_addons: S.addonSel || [] });
+      const b = await MB.rpc("mb_create_booking_v5", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "", p_addons: S.addonSel || [], p_lat: F.lat || null, p_lng: F.lng || null });
       S.code = ""; S.quote = null; S.addonSel = [];
       if (F.lat && F.lng) await MB.rpc("mb_set_booking_location", { p_booking: b.id, p_lat: F.lat, p_lng: F.lng }, { quiet: true }).catch(() => {});
       try { if (area) { localStorage.setItem("mb_area", area); S.filters.area = area; } } catch (x) {}
