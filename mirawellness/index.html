@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.73">
+<link rel="stylesheet" href="style.css?v=1.74">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.73"></script>
-<script src="common.js?v=1.73"></script>
+<script src="config.js?v=1.74"></script>
+<script src="common.js?v=1.74"></script>
 <script>
 (function () {
   "use strict";
@@ -471,7 +471,7 @@
         <div class="row"><input id="b-code" class="grow" placeholder="e.g. WELCOME100" value="${esc(S.code || "")}" autocapitalize="characters"><button class="btn sm" id="b-code-go" type="button">Apply</button></div>
         <div class="small" id="b-code-msg"></div></div>
       <button class="btn block pill-lg" id="b-next">Continue</button>`;
-    $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; S.date = b.dataset.d; S.slot = null;
+    $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b || b.disabled) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
     $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
       navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); },
@@ -540,9 +540,29 @@
     addr.oninput = paint; area.onchange = () => { paint(); S.slot = null; (S.onAreaChange || loadSlots)(); };
     paint();
   }
+  async function paintDays(ar) {
+    const box = $("#dates"); if (!box || !S.therapist || !S.sel) return;
+    const key = [S.therapist.id, S.sel.duration_min, ar || ""].join("|");
+    try {
+      if (S.dayKey !== key) { S.dayList = await MB.rpc("mb_day_status", { p_therapist: S.therapist.id, p_duration: S.sel.duration_min, p_area: ar }, { quiet: true }); S.dayKey = key; }
+    } catch (e) { return; }
+    const m = {}; (S.dayList || []).forEach((x) => { m[x.d] = x.s; });
+    const lbl = { off: "Day off", away: "Away", full: "Full" };
+    $$("#dates .date-chip").forEach((b) => {
+      const st = m[b.dataset.d] || "ok";
+      b.querySelectorAll(".dl").forEach((o) => { o.textContent = ""; o.hidden = true; });
+      b.disabled = st !== "ok"; b.classList.toggle("dead", st !== "ok");
+      if (st !== "ok") { let sp = b.querySelector(".dl"); if (!sp) { sp = document.createElement("small"); sp.className = "dl"; b.appendChild(sp); } sp.hidden = false; sp.textContent = lbl[st] || ""; }
+    });
+    if (m[S.date] && m[S.date] !== "ok") {
+      const nx = (S.dayList || []).find((x) => x.s === "ok");
+      if (nx) { S.date = nx.d; S.slot = null; $$("#dates .chip").forEach((x) => x.classList.toggle("on", x.dataset.d === S.date)); const on = $("#dates .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" }); }
+    }
+  }
   async function loadSlots() {
     const el = $("#slots"); el.innerHTML = `<div class="spinner"></div>`;
     const ar = ($("#b-area") && $("#b-area").value) || S.filters.area || null;
+    await paintDays(ar);
     const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar });
     if (!slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free times on this day. Please pick another date.</div>`; drawSummary(); return; }
     el.innerHTML = `<div class="slots">${slots.map((iso) => `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}</button>`).join("")}</div>`;
