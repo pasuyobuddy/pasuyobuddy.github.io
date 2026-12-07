@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.71">
+<link rel="stylesheet" href="style.css?v=1.73">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.71"></script>
-<script src="common.js?v=1.71"></script>
+<script src="config.js?v=1.73"></script>
+<script src="common.js?v=1.73"></script>
 <script>
 (function () {
   "use strict";
@@ -465,10 +465,12 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           .map(([k, l, dflt]) => `<label>${esc(l)}</label><div class="row"><input data-k2="${k}" value="${esc(s[k] ?? dflt)}" class="grow"><button class="btn sm light" data-save3="${k}">Save</button></div>`).join("")}
         <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
       <div class="card" id="addon-card"><h3>✨ Add-on services</h3><div class="spinner"></div></div>
+      <div class="card" id="travel-card"><h3>🚗 Travel fee by distance</h3><div class="spinner"></div></div>
       <div class="card" id="testers"><h3>🧪 App testers</h3><div class="spinner"></div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawTesters();
     drawAddons();
+    drawTravel();
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
@@ -769,6 +771,24 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       const row = e.target.closest(".row");
       const args = { p_id: id ? Number(id) : null, p_name: $(".ad-n", row).value.trim(), p_icon: $(".ad-i", row).value.trim(), p_suggest: Number($(".ad-p", row).value), p_active: id ? $(".ad-a", row).checked : true };
       await MB.busy(e.target, async () => { const l = await MB.rpc("mb_admin_save_addon", args); MB.toast(id ? "Saved ✅" : "Add-on added ✅"); drawAddons(l); });
+    };
+  }
+  async function drawTravel(d) {
+    const box = $("#travel-card"); if (!box) return;
+    try { d = d || await MB.rpc("mb_admin_travel", {}, { quiet: true }); }
+    catch (e) { box.innerHTML = `<h3>🚗 Travel fee by distance</h3><div class="small muted">Run SQL v1.35 to use travel fees.</div>`; return; }
+    const tiers = d.tiers || [];
+    box.innerHTML = `<h3>🚗 Travel fee by distance</h3>
+      <div class="hint">The customer shares GPS, the therapist sets a base location, and the straight-line km gives the fee below. The therapist keeps 100% of it (commission is only on the massage price). Past the last distance, the booking is refused. No GPS or no base location = no fee.</div>
+      <div class="row" style="margin:8px 0"><span class="grow"><b>Travel fee is ${d.on ? "ON" : "OFF"}</b></span><label class="switch" style="margin:0"><input type="checkbox" id="tv-on" ${d.on ? "checked" : ""}><span></span></label></div>
+      <div id="tv-rows">${tiers.map((t) => `<div class="row tv-r" style="gap:6px;margin-top:6px;align-items:center"><span class="small muted">up to</span><input class="tv-km" type="number" min="1" max="200" value="${Number(t[0])}" style="width:80px"><span class="small muted">km</span><span class="muted">₱</span><input class="tv-fee" type="number" min="0" max="5000" value="${Number(t[1])}" style="width:90px"><button class="btn sm light" data-tvdel="1">✕</button></div>`).join("")}</div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm light" id="tv-add">+ Add a step</button><button class="btn sm" id="tv-save">Save</button></div>
+      <div class="small muted" style="margin-top:8px">Farther than the last step: the therapist is too far and the booking is refused. ${d.with_base} of ${d.approved} approved therapists have set their base location.</div>`;
+    const read = () => $$("#tv-rows .tv-r", box).map((r) => [Number($(".tv-km", r).value), Number($(".tv-fee", r).value)]);
+    box.onclick = async (e) => {
+      if (e.target.dataset.tvdel) { const r = e.target.closest(".tv-r"); if (r) r.parentNode.removeChild(r); return; }
+      if (e.target.id === "tv-add") { const rows = read(); const last = rows.length ? rows[rows.length - 1][0] : 0; drawTravel({ ...d, on: $("#tv-on", box).checked, tiers: rows.concat([[last + 10, 0]]) }); return; }
+      if (e.target.id === "tv-save") await MB.busy(e.target, async () => { const x = await MB.rpc("mb_admin_travel_save", { p_on: $("#tv-on", box).checked, p_tiers: read() }); MB.toast("Travel fee saved ✅"); drawTravel(x); });
     };
   }
   async function drawGeo(d) {
