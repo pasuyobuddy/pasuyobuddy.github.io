@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.76">
+<link rel="stylesheet" href="style.css?v=1.77">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.76"></script>
-<script src="common.js?v=1.76"></script>
+<script src="config.js?v=1.77"></script>
+<script src="common.js?v=1.77"></script>
 <script>
 (function () {
   "use strict";
@@ -247,6 +247,62 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   const TX = { penalty: "⚠️ Cancellation penalty", opening: "Balance before the wallet", welcome: "🎁 Welcome gift", topup: "💙 GCash top-up", commission: "Commission",
     earning: "💰 Earning", fee_share: "💸 Fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
     free_expired: "Free credit expired", adjust: "Adjustment" };
+  // ---------- Financial report ----------
+  async function drawFin() {
+    const box = $("#fin"); if (!box) return;
+    const T = MB.manilaDate(0), M = T.slice(0, 7) + "-01";
+    const lm = new Date(T + "T00:00:00Z"); lm.setUTCDate(1); lm.setUTCMonth(lm.getUTCMonth() - 1);
+    const lmFrom = lm.toISOString().slice(0, 10), lmTo = new Date(Date.UTC(lm.getUTCFullYear(), lm.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    const R = { today: [T, T], d7: [MB.manilaDate(-6), T], month: [M, T], last: [lmFrom, lmTo], year: [T.slice(0, 4) + "-01-01", T], all: ["2020-01-01", T] };
+    const F = (window.__fin = window.__fin || { r: "month" });
+    box.innerHTML = `<div class="card"><h2 style="margin-top:0">📊 Financial report</h2>
+      <div class="chips wrapchips" id="fin-r">${[["today", "Today"], ["d7", "Last 7 days"], ["month", "This month"], ["last", "Last month"], ["year", "This year"], ["all", "All time"]].map(([k, l]) => `<button class="chip ${F.r === k ? "on" : ""}" data-r="${k}">${l}</button>`).join("")}</div>
+      <div id="fin-b"><div class="spinner"></div></div></div>`;
+    const load = async () => {
+      const b = $("#fin-b"); if (!b) return;
+      const [a, z] = R[F.r] || R.month;
+      let d; try { d = await MB.rpc("mb_admin_finance", { p_from: a, p_to: z }, { quiet: true }); } catch (e) { b.innerHTML = `<p class="small muted">Run SQL v1.37 to see the financial report.</p>`; return; }
+      const n = (x) => Number(x || 0);
+      const kept = n(d.cancel_fees) - n(d.fee_share);
+      const income = n(d.commission) + kept + n(d.penalties);
+      const row = (l, v, cls, note) => `<tr><td>${l}${note ? `<div class="small muted">${note}</div>` : ""}</td><td style="text-align:right;white-space:nowrap" class="${cls || ""}"><b>${peso(v)}</b></td></tr>`;
+      const cnt = (l, v) => `<tr><td>${l}</td><td style="text-align:right"><b>${n(v)}</b></td></tr>`;
+      const sec = (t, rows) => `<h3 style="margin:16px 0 4px">${t}</h3><table class="t"><tbody>${rows}</tbody></table>`;
+      b.innerHTML = `<p class="small muted" style="margin:8px 0">${a} to ${z} · ${n(d.jobs)} completed massage${n(d.jobs) === 1 ? "" : "s"}</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Customers paid</div><div class="price" style="font-size:20px">${peso(d.gross)}</div></div>
+          <div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Mira income (estimate)</div><div class="price" style="font-size:20px">${peso(income)}</div></div>
+          <div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Therapists earned</div><div class="price" style="font-size:20px">${peso(d.th_earning)}</div></div></div>
+        ${sec("1. Massages finished", row("Total paid by customers", d.gross, "", "includes add-ons and travel fees") + row("Paid in cash", d.gross_cash) + row("Paid by GCash / card", d.gross_gcash) + row("of which add-ons", d.addons) + row("of which travel fees", d.travel, "", "therapists keep 100% of this"))}
+        ${sec("2. Mira income", row("Commission earned", d.commission, "", "already after the discounts Mira paid") + row("Cancellation fees kept", kept, "", "fees charged minus the therapists' share") + row("Penalties from therapists", d.penalties) + row("Total Mira income (estimate)", income, "ok"))}
+        ${sec("3. Therapists", row("Earned from massages", d.th_earning) + row("Cancellation fee share", d.fee_share) + row("Refunds to customers", d.refunds, "bad", "money returned for cancelled bookings"))}
+        ${sec("4. Discounts", row("All discounts given", d.disc_total) + row("Paid by Mira", d.disc_mira, "", "comes out of the commission") + row("Paid by therapists", d.disc_th))}
+        ${sec("5. Wallets (real money)", row("Top-ups paid in", d.topups) + row("Commission taken from wallets", d.commission_cash) + row("Withdrawals sent", d.withdrawn) + row("Withdrawal requests waiting", d.w_pending) + row("Money in wallets right now", d.bal_main, "", "what Mira owes therapists, not income"))}
+        ${sec("6. Free credit (not real money)", row("Free credit given", d.free_given, "", "welcome and referral credit, a cost to Mira") + row("Free credit used on commission", d.free_used, "", "commission that was not paid in cash") + row("Free credit expired", d.free_expired) + row("Free credit left in wallets", d.bal_free))}
+        ${sec("7. Bookings", cnt("Completed", d.jobs) + cnt("Cancelled / declined", d.cancelled))}
+        <h3 style="margin:16px 0 4px">By therapist</h3><div style="overflow-x:auto"><table class="t"><thead><tr><th>Therapist</th><th>Jobs</th><th>Paid</th><th>Commission</th><th>Earned</th></tr></thead><tbody>
+          ${(d.therapists || []).map((x) => `<tr><td>${esc(x.name)}</td><td>${x.jobs}</td><td>${peso(x.gross)}</td><td>${peso(x.commission)}</td><td>${peso(x.th)}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No completed massages in this period.</td></tr>`}</tbody></table></div>
+        <h3 style="margin:16px 0 4px">By day</h3><div style="overflow-x:auto"><table class="t"><thead><tr><th>Date</th><th>Jobs</th><th>Paid</th><th>Commission</th><th>Therapists</th></tr></thead><tbody>
+          ${(d.days || []).map((x) => `<tr><td>${esc(x.d)}</td><td>${x.jobs}</td><td>${peso(x.gross)}</td><td>${peso(x.commission)}</td><td>${peso(x.th)}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No completed massages in this period.</td></tr>`}</tbody></table></div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn sm light" id="fin-csv">⬇️ Download CSV</button></div>
+        <div class="hint">Numbers count massages by the day they finished. Free credit is never counted as income. "Mira income" is an estimate for your records, not a tax statement.</div>`;
+      $("#fin-csv").onclick = () => {
+        const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+        const L = [["Mira Wellness financial report", a, z], [],
+          ["Item", "Amount"], ["Massages finished", d.jobs], ["Customers paid", d.gross], ["Paid in cash", d.gross_cash], ["Paid by GCash/card", d.gross_gcash], ["Add-ons", d.addons], ["Travel fees", d.travel],
+          ["Commission earned", d.commission], ["Cancellation fees kept", kept], ["Penalties from therapists", d.penalties], ["Mira income (estimate)", income],
+          ["Therapists earned", d.th_earning], ["Cancellation fee share", d.fee_share], ["Refunds", d.refunds],
+          ["Discounts total", d.disc_total], ["Discounts paid by Mira", d.disc_mira], ["Discounts paid by therapists", d.disc_th],
+          ["Top-ups paid in", d.topups], ["Commission taken from wallets", d.commission_cash], ["Withdrawals sent", d.withdrawn], ["Money in wallets now", d.bal_main],
+          ["Free credit given", d.free_given], ["Free credit used", d.free_used], ["Free credit expired", d.free_expired], ["Free credit left", d.bal_free], [],
+          ["Therapist", "Jobs", "Paid", "Commission", "Earned"], ...(d.therapists || []).map((x) => [x.name, x.jobs, x.gross, x.commission, x.th]), [],
+          ["Date", "Jobs", "Paid", "Commission", "Therapists"], ...(d.days || []).map((x) => [x.d, x.jobs, x.gross, x.commission, x.th])];
+        const blob = new Blob(["﻿" + L.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" });
+        const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = `mira-financial-report-${a}-to-${z}.csv`; el.click();
+      };
+    };
+    $("#fin-r").onclick = (e) => { const c = e.target.closest("[data-r]"); if (!c) return; F.r = c.dataset.r; $$("#fin-r .chip").forEach((x) => x.classList.toggle("on", x === c)); $("#fin-b").innerHTML = `<div class="spinner"></div>`; load(); };
+    load();
+  }
   async function pMoney() {
     let d;
     try { d = await MB.rpc("mb_admin_wallets", {}, { quiet: true }); } catch (e) { return pMoneyOld(); }
@@ -254,10 +310,12 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const st = await MB.rpc("mb_admin_settings", {}, { quiet: true }).catch(() => ({ settings: {} }));
     const min = Number(st.settings.wallet_min_balance || 0);
     const req = d.withdrawals.filter((w) => w.status === "requested");
+    setTimeout(drawFin, 0);
     view.innerHTML = `<h1>Money</h1>
       <p class="small muted">👛 Every therapist has a wallet. Commission on cash bookings is taken from it automatically when the massage is completed (free credit first).
       GCash earnings and cancellation fee shares are added to it. Therapists top up by GCash and ask for withdrawals here.
       <b style="color:var(--danger)">Red</b> = below ${peso(min)}, can't accept cash bookings.</p>
+      <div id="fin"></div>
       <h2>Withdrawal requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       <div class="card" style="overflow-x:auto"><table class="t" id="wd"><thead><tr><th>Therapist</th><th>Amount</th><th>Send to GCash</th><th>Status</th><th></th></tr></thead><tbody>
       ${d.withdrawals.slice(0, 40).map((w) => `<tr data-w="${w.id}" data-amt="${w.amount}" data-n="${esc(w.name)}"><td>${esc(w.name)}<div class="small muted">${MB.fmtDate(w.created_at)}</div></td><td><b>${peso(w.amount)}</b></td>
