@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.74">
+<link rel="stylesheet" href="style.css?v=1.75">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.74"></script>
-<script src="common.js?v=1.74"></script>
+<script src="config.js?v=1.75"></script>
+<script src="common.js?v=1.75"></script>
 <script>
 (function () {
   "use strict";
@@ -158,7 +158,7 @@
   }
   $("#on-sw").onchange = async () => {
     const sw = $("#on-sw");
-      if (sw.checked) { await MB.rpc("mb_set_offline", { p_until: null }).catch(() => {}); MB.toast("You're online 🟢"); await loadRel(); return route(); }
+      if (sw.checked) { try { await MB.rpc("mb_set_offline", { p_until: null }); } catch (x) { sw.checked = false; return; } MB.toast("You're online 🟢"); await loadRel(); return route(); }
       sw.checked = true;
       const body = MB.modal("Go offline", `<p class="small muted">Offline = customers can't book you. Your accepted bookings stay, please still do them.<br><b>Going offline is better than cancelling: no strike!</b></p>
         <button class="btn block light" data-off="today">Offline for today</button>

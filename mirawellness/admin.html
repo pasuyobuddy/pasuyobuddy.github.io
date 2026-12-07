@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.74">
+<link rel="stylesheet" href="style.css?v=1.75">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.74"></script>
-<script src="common.js?v=1.74"></script>
+<script src="config.js?v=1.75"></script>
+<script src="common.js?v=1.75"></script>
 <script>
 (function () {
   "use strict";
@@ -130,6 +130,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       MB.toast(a === "approved" ? "Approved ✅ The therapist was notified." : "Done."); route();
     };
     drawRel(); drawRefs();
+    clearInterval(window.__relT); window.__relT = setInterval(() => { if (!$("#rel") || document.hidden) return; drawRel(); }, 20000);
   }
   async function showTherapist(t) {
     const body = MB.modal(t.display_name, `
@@ -622,7 +623,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const box = $("#rel"); if (!box) return;
     try { d = d || await MB.rpc("mb_admin_reliability", {}, { quiet: true }); }
     catch (e) { box.innerHTML = `<div class="small muted">Run SQL v1.22 to see online / strikes here.</div>`; return; }
-    const w = (x) => new Date(x).getFullYear() > 9000 ? "until they switch back" : "until " + new Date(x).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
+    const w = (x) => (isNaN(new Date(x)) || new Date(x).getFullYear() > 9000) ? "until they switch back" : "until " + new Date(x).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" });
     box.innerHTML = `<h3 style="margin:0 0 6px">Reliability</h3><div class="chips wrapchips" style="gap:6px"><span class="badge ok">🟢 ${d.online} online</span><span class="badge">⚫ ${d.offline} offline</span><span class="badge bad">⛔ ${d.suspended} suspended</span></div>
       ${d.therapists.length ? d.therapists.map((t) => `<div class="list-item" data-tid="${t.id}"><div class="row"><b class="grow">${esc(t.name)}</b>
           ${t.points ? `<span class="badge bad">${t.points} strike${t.points > 1 ? "s" : ""}</span>` : ""}
