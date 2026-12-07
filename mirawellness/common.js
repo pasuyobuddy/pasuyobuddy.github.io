@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.75";
+  MB.version = C.appVersion || "1.76";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -842,4 +842,28 @@
     leaf: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F5A45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16z"/><path d="M4 20c4-4 7-6 11-8"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
+  // ---- new version check: when the page comes back to the screen (or every 3 min), refresh by itself if a newer version was published ----
+  (function () {
+    let busy = false;
+    async function check() {
+      if (busy || !navigator.onLine) return; busy = true;
+      try {
+        const r = await fetch("config.js?nc=" + Date.now(), { cache: "no-store" }), t = await r.text();
+        const m = /appVersion\s*:\s*"([^"]+)"/.exec(t);
+        if (m && m[1] !== MB.version) {
+          const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+          let done = false; try { done = !!sessionStorage.getItem("mb_reloaded_" + m[1]); } catch (e) {}
+          if (!typing && !done) { try { sessionStorage.setItem("mb_reloaded_" + m[1], "1"); } catch (e) {} location.reload(); }
+          else if (!document.getElementById("mb-upd")) {
+            const b = document.createElement("div"); b.id = "mb-upd";
+            b.style.cssText = "position:fixed;left:12px;right:12px;bottom:80px;z-index:9999;background:#0F5A45;color:#fff;padding:12px 14px;border-radius:14px;font-size:14px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)";
+            b.textContent = "✨ New version ready. Tap here to refresh."; b.onclick = () => location.reload(); document.body.appendChild(b);
+          }
+        }
+      } catch (e) { /* offline: try again later */ }
+      busy = false;
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    setInterval(() => { if (!document.hidden) check(); }, 180000);
+  })();
 })();
