@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.72">
+<link rel="stylesheet" href="style.css?v=1.73">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.72"></script>
-<script src="common.js?v=1.72"></script>
+<script src="config.js?v=1.73"></script>
+<script src="common.js?v=1.73"></script>
 <script>
 (function () {
   "use strict";
@@ -402,8 +402,8 @@
       ${t.reviews.length ? t.reviews.map((r) => `<div class="card" style="padding:12px"><div class="row"><b class="grow">${esc(r.name)}</b><span class="stars">${MB.stars(r.stars)}</span></div>
         ${r.comment ? `<div class="small">${esc(r.comment)}</div>` : ""}<div class="small muted">${MB.fmtDate(r.created_at)}</div></div>`).join("")
         : `<p class="muted">No reviews yet.</p>`}
-      <div style="height:130px"></div>
-      <div style="position:fixed;left:0;right:0;bottom:70px;padding:0 16px;z-index:15"><div style="max-width:528px;margin:0 auto" class="book-bar">
+      <div style="height:calc(130px + env(safe-area-inset-bottom, 0px))"></div>
+      <div style="position:fixed;left:0;right:0;bottom:calc(70px + env(safe-area-inset-bottom, 0px));padding:0 16px;z-index:15"><div style="max-width:528px;margin:0 auto" class="book-bar">
         <div class="sel-summary ${S.sel ? "" : "hide"}" id="sel-sum"><span class="ck">✓</span><div><div class="small muted">Selected service</div><b id="sel-name">${S.sel ? `${esc(S.sel.type_name)} · ${S.sel.duration_min} min` : ""}</b></div><span class="amt" id="sel-amt">${S.sel ? peso(offPrice(offerFor(t.id, S.sel.id), S.sel.price)) : ""}</span></div>
         <button class="btn block" id="go-book" ${S.sel ? "" : "disabled"}>${S.sel ? "📅 Choose date & time" : "Select a massage above"}</button>
       </div></div>`;
