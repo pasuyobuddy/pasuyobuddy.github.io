@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.77">
+<link rel="stylesheet" href="style.css?v=1.78">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.77"></script>
-<script src="common.js?v=1.77"></script>
+<script src="config.js?v=1.78"></script>
+<script src="common.js?v=1.78"></script>
 <script>
 (function () {
   "use strict";
@@ -247,6 +247,88 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   const TX = { penalty: "⚠️ Cancellation penalty", opening: "Balance before the wallet", welcome: "🎁 Welcome gift", topup: "💙 GCash top-up", commission: "Commission",
     earning: "💰 Earning", fee_share: "💸 Fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned",
     free_expired: "Free credit expired", adjust: "Adjustment" };
+  // ---------- Expenses + printable financial statement ----------
+  const EXP_CATS = ["Payment fees", "Software & hosting", "Marketing & ads", "Google Play & app", "Legal & registration", "Contractors", "Supplies", "Other"];
+  async function drawExp(a, z, box) {
+    if (!box) return;
+    let e; try { e = await MB.rpc("mb_admin_expenses", { p_from: a, p_to: z }, { quiet: true }); } catch (x) { box.innerHTML = `<p class="small muted">Run SQL v1.38 to add expenses.</p>`; return; }
+    window.__finE = e;
+    box.innerHTML = `<h3 style="margin:16px 0 4px">💸 Expenses <span class="muted" style="font-weight:500">(${peso(e.total)})</span></h3>
+      <div class="small muted" style="margin-bottom:6px">Add your real costs (PayMongo fees, Supabase, Google Play, ads, registration). They are used in the financial statement.</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end">
+        <div><label style="margin:0">Date</label><input type="date" id="ex-d" value="${MB.manilaDate(0)}"></div>
+        <div><label style="margin:0">Category</label><select id="ex-c">${EXP_CATS.map((c) => `<option>${c}</option>`).join("")}</select></div>
+        <div class="grow" style="min-width:140px"><label style="margin:0">What for</label><input id="ex-n" placeholder="e.g. Supabase Pro"></div>
+        <div style="width:110px"><label style="margin:0">Amount ₱</label><input id="ex-a" type="number" min="1" step="0.01" inputmode="decimal"></div>
+        <button class="btn sm" id="ex-add">Add</button></div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="t"><thead><tr><th>Date</th><th>Category</th><th>What for</th><th>Amount</th><th></th></tr></thead><tbody>
+        ${(e.rows || []).map((x) => `<tr><td>${esc(x.day)}</td><td>${esc(x.category)}</td><td>${esc(x.name)}</td><td><b>${peso(x.amount)}</b></td><td><button class="btn sm ghost" data-xd="${x.id}">Delete</button></td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No expenses in this period.</td></tr>`}</tbody></table></div>`;
+    $("#ex-add").onclick = async () => {
+      const amt = Number($("#ex-a").value), nm = $("#ex-n").value.trim();
+      if (!nm) return MB.toast("Please enter what it was for.", true);
+      if (!(amt > 0)) return MB.toast("Please enter the amount.", true);
+      try { await MB.rpc("mb_admin_expense_save", { p_id: null, p_day: $("#ex-d").value || null, p_category: $("#ex-c").value, p_name: nm, p_amount: amt, p_note: "" }); MB.toast("Expense added ✅"); drawExp(a, z, box); } catch (x) {}
+    };
+    box.onclick = async (ev) => {
+      const b = ev.target.closest("[data-xd]"); if (!b) return;
+      if (!(await MB.confirm("Delete this expense?", "It will no longer count in the statement.", "Delete"))) return;
+      try { await MB.rpc("mb_admin_expense_delete", { p_id: Number(b.dataset.xd) }); MB.toast("Deleted."); drawExp(a, z, box); } catch (x) {}
+    };
+  }
+  async function openStmt(a, z, d) {
+    let ov = $("#stmt");
+    if (!ov) { ov = document.createElement("div"); ov.id = "stmt"; document.body.appendChild(ov); }
+    ov.className = "stmt-ov"; ov.hidden = false; ov.innerHTML = `<div class="stmt-bar no-print"><button class="btn sm" id="st-print">🖨️ Print / Save as PDF</button><button class="btn sm light" id="st-close">Close</button></div><div class="stmt-page"><div class="spinner"></div></div>`;
+    $("#st-close").onclick = () => { ov.hidden = true; };
+    let e; try { e = await MB.rpc("mb_admin_expenses", { p_from: a, p_to: z }, { quiet: true }); } catch (x) { e = { total: 0, by_cat: [], rows: [] }; }
+    const n = (v) => Number(v || 0), m = (v) => peso(Math.abs(n(v)));
+    const kept = n(d.cancel_fees) - n(d.fee_share);
+    const revenue = n(d.commission) + kept + n(d.penalties);
+    const exps = n(e.total) + n(d.free_used);
+    const net = revenue - exps;
+    const L = (t, v, cls) => `<tr class="${cls || ""}"><td>${t}</td><td class="num">${v}</td></tr>`;
+    const now = new Date().toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+    ov.querySelector(".stmt-page").innerHTML = `
+      <div class="stmt-head"><div><h1>Mira Wellness</h1><div class="small">Financial Statement</div></div><div class="small" style="text-align:right">Period: <b>${a}</b> to <b>${z}</b><br>Prepared: ${now}</div></div>
+      <h2>A. Income Statement</h2>
+      <table class="st"><tbody>
+        ${L("<b>Revenue</b>", "", "sub")}
+        ${L("Commission earned", m(d.commission))}
+        ${L("Cancellation fees kept", m(kept))}
+        ${L("Penalties from therapists", m(d.penalties))}
+        ${L("Total revenue", m(revenue), "tot")}
+        ${L("<b>Expenses</b>", "", "sub")}
+        ${L("Free credit used (promotion cost)", m(d.free_used))}
+        ${(e.by_cat || []).map((c) => L(esc(c.category), m(c.amount))).join("")}
+        ${L("Total expenses", m(exps), "tot")}
+        ${L(net < 0 ? "Net loss" : "Net profit", (net < 0 ? "(" : "") + m(net) + (net < 0 ? ")" : ""), "grand " + (net < 0 ? "loss" : "gain"))}
+      </tbody></table>
+      <h2>B. Wallet money movement</h2>
+      <table class="st"><tbody>
+        ${L("Top-ups received from therapists", m(d.topups))}
+        ${L("Commission taken from wallets", m(d.commission_cash))}
+        ${L("Withdrawals paid to therapists", m(d.withdrawn))}
+        ${L("Refunds to customers", m(d.refunds))}
+        ${L("Expenses recorded", m(e.total))}
+      </tbody></table>
+      <h2>C. Position today</h2>
+      <table class="st"><tbody>
+        ${L("Owed to therapists (money in wallets)", m(d.bal_main))}
+        ${L("Withdrawal requests waiting to be sent", m(d.w_pending))}
+        ${L("Keep at least this much in your bank / GCash", m(n(d.bal_main) + n(d.w_pending)), "tot")}
+        ${L("Free credit left in wallets (a promise, not cash)", m(d.bal_free))}
+      </tbody></table>
+      <h2>D. Activity</h2>
+      <table class="st"><tbody>
+        ${L("Massages finished", n(d.jobs))}
+        ${L("Total paid by customers (cash " + m(d.gross_cash) + ", GCash/card " + m(d.gross_gcash) + ")", m(d.gross))}
+        ${L("Earned by therapists", m(d.th_earning))}
+        ${L("Cancelled / declined bookings", n(d.cancelled))}
+        ${L("Discounts given (Mira paid " + m(d.disc_mira) + ")", m(d.disc_total))}
+      </tbody></table>
+      <p class="small muted" style="margin-top:14px">Internal management statement prepared from Mira Wellness app data. Not audited and not a tax filing. Revenue is counted by the day the massage finished. Free credit is never counted as cash income.</p>`;
+    $("#st-print").onclick = () => window.print();
+  }
   // ---------- Financial report ----------
   async function drawFin() {
     const box = $("#fin"); if (!box) return;
@@ -283,8 +365,9 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           ${(d.therapists || []).map((x) => `<tr><td>${esc(x.name)}</td><td>${x.jobs}</td><td>${peso(x.gross)}</td><td>${peso(x.commission)}</td><td>${peso(x.th)}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No completed massages in this period.</td></tr>`}</tbody></table></div>
         <h3 style="margin:16px 0 4px">By day</h3><div style="overflow-x:auto"><table class="t"><thead><tr><th>Date</th><th>Jobs</th><th>Paid</th><th>Commission</th><th>Therapists</th></tr></thead><tbody>
           ${(d.days || []).map((x) => `<tr><td>${esc(x.d)}</td><td>${x.jobs}</td><td>${peso(x.gross)}</td><td>${peso(x.commission)}</td><td>${peso(x.th)}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No completed massages in this period.</td></tr>`}</tbody></table></div>
-        <div class="btn-row" style="margin-top:12px"><button class="btn sm light" id="fin-csv">⬇️ Download CSV</button></div>
+        <div id="exp"></div><div class="btn-row" style="margin-top:12px"><button class="btn sm" id="fin-stmt">🧾 Financial statement (print / PDF)</button><button class="btn sm light" id="fin-csv">⬇️ Download CSV</button></div>
         <div class="hint">Numbers count massages by the day they finished. Free credit is never counted as income. "Mira income" is an estimate for your records, not a tax statement.</div>`;
+      drawExp(a, z, $("#exp")); $("#fin-stmt").onclick = () => openStmt(a, z, d);
       $("#fin-csv").onclick = () => {
         const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
         const L = [["Mira Wellness financial report", a, z], [],
