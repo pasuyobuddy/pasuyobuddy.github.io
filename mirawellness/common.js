@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.82";
+  MB.version = C.appVersion || "1.83";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -495,13 +495,18 @@
   let audioCtx = null, lastDing = 0;
   const wakeAudio = () => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!audioCtx && AC) audioCtx = new AC(); if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {} };
   ["touchstart", "click", "keydown"].forEach((ev) => window.addEventListener(ev, wakeAudio, { passive: true }));
-  MB.ding = () => {
+  // which sound? messages, new bookings, or everything else (each one is a different soft 10-second tune)
+  MB.kindOf = (title) => { const t = String(title || ""); if (/message/i.test(t)) return "message";
+    if (!/not accepted|cancel|no therapist|reminder|in 1 hour/i.test(t) && /new booking|booking request|open booking|therapist found|time is free|accepted|payment received|deposit received/i.test(t)) return "booking"; return "general"; };
+  MB._sounds = {};
+  MB.ding = (kind) => {
+    kind = kind || "general";
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
-    // the soft 10-second Jingle Bells tune; the old chime + voice is the fallback if the phone blocks it
     try {
-      if (!MB._alertAudio) { MB._alertAudio = new Audio("mira-jingle.mp3?v=" + MB.version); MB._alertAudio.preload = "auto"; }
-      const au = MB._alertAudio; au.currentTime = 0; au.volume = 0.8;
+      const file = { booking: "mira-jingle.mp3", message: "mira-message.mp3", general: "mira-general.mp3" }[kind] || "mira-general.mp3";
+      if (!MB._sounds[kind]) { MB._sounds[kind] = new Audio(file + "?v=" + MB.version); MB._sounds[kind].preload = "auto"; }
+      const au = MB._sounds[kind]; au.currentTime = 0; au.volume = 0.8;
       const pr = au.play();
       if (pr && pr.then) { pr.catch(() => MB._dingFallback()); return; }
       return;
@@ -744,7 +749,7 @@
       if (!MB._nativeBound) {
         MB._nativeBound = true;
         P.addListener("registration", (t) => { MB._pushToken = t.value; MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: "android-native" }, { quiet: true }).catch(() => {}); });
-        P.addListener("pushNotificationReceived", (n) => { MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+        P.addListener("pushNotificationReceived", (n) => { MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
         P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = new URL(l, location.href).href; } catch (e) {} } });
       }
       await P.register();
@@ -816,7 +821,7 @@
       MB._pushToken = token;
       await MB.rpc("mb_save_push_token", { p_token: token, p_platform: /Android/i.test(navigator.userAgent) ? "android" : /iPhone|iPad/i.test(navigator.userAgent) ? "ios" : "web" }, { quiet: true });
       // when the app is open, show the alert as a toast instead
-      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
       if (ask) MB.toast("Notifications are on ✅");
       return true;
     } catch (e) { if (ask) MB.toast("Could not turn on notifications: " + MB.errMsg(e), true); return false; }
