@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.77">
+<link rel="stylesheet" href="style.css?v=1.79">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.77"></script>
-<script src="common.js?v=1.77"></script>
+<script src="config.js?v=1.79"></script>
+<script src="common.js?v=1.79"></script>
 <script>
 (function () {
   "use strict";
@@ -744,7 +744,7 @@
   }
 
   // ---------- My bookings ----------
-  let bookTab = "up";
+  let bookTab = "up", pastTab = "done";
   const takeCare = () => `<div class="take-care"><span class="lt">${MB.LOTUS_GREEN}</span><div class="tc1">Take care of yourself</div><div class="small">We're here for your wellness journey.</div></div>`;
   // live countdowns: <span data-cd="ISO">
   setInterval(() => $$("[data-cd]").forEach((x) => { const ms = new Date(x.dataset.cd).getTime() - Date.now();
@@ -776,6 +776,7 @@
     if (!MB.session) { view.innerHTML = `<div class="card" id="auth"></div>`; MB.renderAuth($("#auth"), { title: "Log in to see your bookings", onDone: async () => { await refreshMe(); route(); } }); return; }
     view.innerHTML = `<h1 class="ttl">${MB.icons.cal.replace("<svg", '<svg width="28" height="28"')} My Bookings</h1>
       <div class="seg"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
+      <div class="chips" id="ptabs" style="margin:10px 0 4px"></div>
       <div id="blist"><div class="spinner"></div></div>`;
     $(".seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
     const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
@@ -783,7 +784,14 @@
     let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
     const up = all.filter((b) => ["on_the_way", "in_progress"].includes(b.status) || ((MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3)).reverse();   // a massage that is on the way or in progress is never "past"
     const past = all.filter((b) => !up.includes(b));
-    const list = bookTab === "up" ? up : past;
+    const pDone = past.filter((b) => b.status === "completed"), pCan = past.filter((b) => ["cancelled", "declined"].includes(b.status)), pOth = past.filter((b) => !pDone.includes(b) && !pCan.includes(b));
+    if (pastTab === "other" && !pOth.length) pastTab = "done";
+    const list = bookTab === "up" ? up : (pastTab === "cancel" ? pCan : pastTab === "other" ? pOth : pDone);
+    const pt = $("#ptabs");
+    if (bookTab === "past") {
+      pt.innerHTML = `<button class="chip ${pastTab === "done" ? "on" : ""}" data-p="done">✅ Completed (${pDone.length})</button><button class="chip ${pastTab === "cancel" ? "on" : ""}" data-p="cancel">❌ Cancelled (${pCan.length})</button>${pOth.length ? `<button class="chip ${pastTab === "other" ? "on" : ""}" data-p="other">Other (${pOth.length})</button>` : ""}`;
+      pt.onclick = (e) => { const c = e.target.closest("[data-p]"); if (c) { pastTab = c.dataset.p; pageBookings(); } };
+    } else pt.hidden = true;
     const el = $("#blist");
     const openReqs = bookTab === "up" ? reqs.filter((q) => q.status === "open") : [];
     const lostReqs = bookTab === "up" ? reqs.filter((q) => q.status === "expired" && new Date(q.expires_at).getTime() > now - 6 * 3600e3) : [];
@@ -794,7 +802,7 @@
       + lostReqs.map((q) => `<div class="card small muted">😞 No therapist took your ${esc(q.type_name)} on ${MB.fmtWhen(q.start_at)}.${Number(q.carry_amount) ? " Your payment is being refunded." : ""} <a href="#">Try another time</a></div>`).join("");
     if (!list.length && !reqHtml) { el.innerHTML = bookTab === "up"
       ? `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><h2>Wellness on the way!</h2><p>Your upcoming bookings will appear here.</p><a class="btn ghost" href="#pick" style="min-width:220px">Book a Massage</a></div>`
-      : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>No past bookings yet.</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
+      : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${pastTab === "cancel" ? "No cancelled bookings. 🌿" : pastTab === "other" ? "Nothing here." : "No completed bookings yet."}</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
     el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
         <div class="row"><img class="bk-thumb" src="${esc((b.therapist && b.therapist.photo_url) || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
