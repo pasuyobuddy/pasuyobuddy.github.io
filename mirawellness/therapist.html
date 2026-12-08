@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.81">
+<link rel="stylesheet" href="style.css?v=1.83">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.81"></script>
-<script src="common.js?v=1.81"></script>
+<script src="config.js?v=1.83"></script>
+<script src="common.js?v=1.83"></script>
 <script>
 (function () {
   "use strict";
@@ -915,7 +915,7 @@
       ${!isNew && t.rating_count ? `<p class="center small muted">Rating ${Number(t.rating_avg).toFixed(1)} ★ from ${t.rating_count} reviews</p>` : ""}
       <details class="card lr-fold"><summary><span class="lr-ic">${IC.gear}</span><div class="grow"><b>Account Settings</b><div class="small muted">Notifications, password, app mode</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <div class="lrs" style="margin:12px 0 0">
-          ${MB.isNative() ? `<button class="lr" type="button" id="t-alerts"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Loud alerts &amp; battery</b><div class="small muted">Make sure you never miss a booking.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
+          ${MB.isNative() ? `<button class="lr" type="button" id="t-alerts"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Alerts &amp; battery</b><div class="small muted">Make sure you never miss a booking.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
           <div class="lr"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Alert sound</b><div class="small muted">Chime and voice when the app is open</div></div><label class="switch" style="margin:0"><input type="checkbox" id="t-snd" ${MB.soundOn() ? "checked" : ""}><span></span></label></div>
           ${MB.pushSupported() ? `<div class="lr"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Phone notifications</b><div class="small muted">New bookings and reminders</div></div><label class="switch" style="margin:0"><input type="checkbox" id="t-push" ${Notification.permission === "granted" ? "checked" : ""}><span></span></label></div>` : ""}
           <button class="lr" type="button" data-to-cust><span class="lr-ic">${IC.spa}</span><div class="grow"><b>Customer mode</b><div class="small muted">Book a massage for yourself. Same login.</div></div><span class="chev">${IC.chev}</span></button>

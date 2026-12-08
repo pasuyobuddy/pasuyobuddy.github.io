@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.81";
+  MB.version = C.appVersion || "1.83";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -495,13 +495,18 @@
   let audioCtx = null, lastDing = 0;
   const wakeAudio = () => { try { const AC = window.AudioContext || window.webkitAudioContext; if (!audioCtx && AC) audioCtx = new AC(); if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); } catch (e) {} };
   ["touchstart", "click", "keydown"].forEach((ev) => window.addEventListener(ev, wakeAudio, { passive: true }));
-  MB.ding = () => {
+  // which sound? messages, new bookings, or everything else (each one is a different soft 10-second tune)
+  MB.kindOf = (title) => { const t = String(title || ""); if (/message/i.test(t)) return "message";
+    if (!/not accepted|cancel|no therapist|reminder|in 1 hour/i.test(t) && /new booking|booking request|open booking|therapist found|time is free|accepted|payment received|deposit received/i.test(t)) return "booking"; return "general"; };
+  MB._sounds = {};
+  MB.ding = (kind) => {
+    kind = kind || "general";
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
-    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
-    // the real "Mira Mira Wellness" recording; the old chime + voice is the fallback if the phone blocks it
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
     try {
-      if (!MB._alertAudio) { MB._alertAudio = new Audio("mira-alert.mp3?v=" + MB.version); MB._alertAudio.preload = "auto"; }
-      const au = MB._alertAudio; au.currentTime = 0; au.volume = 1;
+      const file = { booking: "mira-jingle.mp3", message: "mira-message.mp3", general: "mira-general.mp3" }[kind] || "mira-general.mp3";
+      if (!MB._sounds[kind]) { MB._sounds[kind] = new Audio(file + "?v=" + MB.version); MB._sounds[kind].preload = "auto"; }
+      const au = MB._sounds[kind]; au.currentTime = 0; au.volume = 0.8;
       const pr = au.play();
       if (pr && pr.then) { pr.catch(() => MB._dingFallback()); return; }
       return;
@@ -744,7 +749,7 @@
       if (!MB._nativeBound) {
         MB._nativeBound = true;
         P.addListener("registration", (t) => { MB._pushToken = t.value; MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: "android-native" }, { quiet: true }).catch(() => {}); });
-        P.addListener("pushNotificationReceived", (n) => { MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+        P.addListener("pushNotificationReceived", (n) => { MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
         P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = new URL(l, location.href).href; } catch (e) {} } });
       }
       await P.register();
@@ -755,14 +760,14 @@
   // "Alerts & battery" check-up: every switch that decides whether a booking can wake the phone
   MB.alertSetup = async (auto) => {
     const A = plug("MiraAlert"); if (!A) return;
-    const body = MB.modal("🔔 Loud booking alerts", `<div class="spinner"></div>`);
+    const body = MB.modal("🔔 Booking alerts", `<div class="spinner"></div>`);
     const draw = async () => {
       let s; try { s = await A.status(); } catch (e) { s = {}; }
       const perm = await MB.nativePerm(); const okN = perm === "granted" && s.notifications !== false;
       const row = (ok, ic, t, d, btns) => `<div class="card" style="padding:12px;margin:8px 0;${ok ? "border-left:4px solid var(--brand)" : "border-left:4px solid #d9822b"}"><div class="row"><b class="grow">${ic} ${t}</b><span class="small">${ok ? "✅ On" : "⚠️ Needs setup"}</span></div><div class="small muted" style="margin:4px 0 8px">${d}</div><div class="btn-row">${btns}</div></div>`;
-      body.innerHTML = `<p class="small">Turn these on so a new booking <b>rings loudly even when your screen is off</b>. It takes 1 minute.</p>
+      body.innerHTML = `<p class="small">Turn these on so a new booking <b>plays a soft tune even when your screen is off</b>. It takes 1 minute.</p>
         ${row(okN, "🔔", "1. Allow notifications", "Without this the phone cannot tell you about bookings.", `<button class="btn sm" data-sa="perm">${okN ? "Settings" : "Allow notifications"}</button>`)}
-        ${row(s.channel !== false, "🔊", "2. Loud alert sound", "Plays the Mira Wellness alert at alarm volume. Tap Test to hear it. Keep the sound on \"Urgent\".", `<button class="btn sm" data-sa="test">▶ Test alert</button><button class="btn sm light" data-sa="chan">Sound settings</button>`)}
+        ${row(s.channel !== false, "🔊", "2. Alert sound", "Plays a soft 10-second Jingle Bells tune once for each booking. Tap Test to hear it. Keep the sound on \"Urgent\".", `<button class="btn sm" data-sa="test">▶ Test alert</button><button class="btn sm light" data-sa="chan">Sound settings</button>`)}
         ${row(!!s.battery, "🔋", "3. Battery: don't restrict", "Your phone may put Mira Wellness to sleep to save battery and you could miss a booking. Find <b>Mira Wellness</b> in the list and choose <b>Don't optimize</b> (or Unrestricted).", `<button class="btn sm" data-sa="batt">Open battery settings</button><button class="btn sm light" data-sa="app">App battery &amp; settings</button>`)}
         ${row(!!s.dnd, "🌙", "4. Ring even in Do Not Disturb (optional)", "Allow Mira Wellness to sound even when the phone is on Do Not Disturb.", `<button class="btn sm" data-sa="dnd">Allow</button>`)}
         ${s.fullScreen === false ? row(false, "📱", "5. Show on lock screen", "Let alerts appear over the lock screen.", `<button class="btn sm" data-sa="fs">Allow</button>`) : ""}
@@ -816,7 +821,7 @@
       MB._pushToken = token;
       await MB.rpc("mb_save_push_token", { p_token: token, p_platform: /Android/i.test(navigator.userAgent) ? "android" : /iPhone|iPad/i.test(navigator.userAgent) ? "ios" : "web" }, { quiet: true });
       // when the app is open, show the alert as a toast instead
-      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.ding(); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
+      messaging.onMessage((p) => { const n = p.notification || p.data || {}; MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
       if (ask) MB.toast("Notifications are on ✅");
       return true;
     } catch (e) { if (ask) MB.toast("Could not turn on notifications: " + MB.errMsg(e), true); return false; }

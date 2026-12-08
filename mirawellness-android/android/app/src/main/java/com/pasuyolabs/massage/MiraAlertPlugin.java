@@ -103,8 +103,8 @@ public class MiraAlertPlugin extends Plugin {
         .setSmallIcon(c.getApplicationInfo().icon)
         .setContentTitle("Mira Wellness test alert")
         .setContentText("If you can hear this, new bookings will ring like this.")
-        .setPriority(NotificationCompat.PRIORITY_MAX)
-        .setCategory(NotificationCompat.CATEGORY_ALARM)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setAutoCancel(true);
     try { NotificationManagerCompat.from(c).notify(9001, b.build()); call.resolve(); }

@@ -16,7 +16,9 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-  public static final String ALERT_CHANNEL = "mira_alerts2";
+  public static final String ALERT_CHANNEL = "mira_alerts3";
+  public static final String MSG_CHANNEL = "mira_messages1";
+  public static final String GEN_CHANNEL = "mira_general1";
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
@@ -33,24 +35,30 @@ public class MainActivity extends BridgeActivity {
     });
   }
 
-  /** The loud booking-alert channel: custom sound, alarm volume, long vibration, shown on the lock screen. */
+  /** Three channels, three different soft 10-second tunes: new bookings, chat messages, everything else. */
   public static void createAlertChannel(android.content.Context ctx) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
     NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
     if (nm == null) return;
-    Uri sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/mira_alert");
+    nm.deleteNotificationChannel("mira_alerts2");   // the old loud channel
+    makeChannel(ctx, nm, ALERT_CHANNEL, "Booking alerts", "New bookings and accepted bookings. Plays the Mira Jingle (10 seconds).", "mira_jingle");
+    makeChannel(ctx, nm, MSG_CHANNEL, "Messages", "Chat messages from your therapist or customer.", "mira_message");
+    makeChannel(ctx, nm, GEN_CHANNEL, "Notifications", "Reminders, refunds, wallet and other updates.", "mira_general");
+  }
+
+  private static void makeChannel(android.content.Context ctx, NotificationManager nm, String id, String name, String desc, String rawName) {
+    Uri sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/" + rawName);
     AudioAttributes attrs = new AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build();
-    NotificationChannel ch = new NotificationChannel(ALERT_CHANNEL, "Booking alerts (loud)", NotificationManager.IMPORTANCE_HIGH);
-    ch.setDescription("New bookings and accepted bookings. Plays a loud Mira Wellness sound.");
+    NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
+    ch.setDescription(desc);
     ch.setSound(sound, attrs);
     ch.enableVibration(true);
-    ch.setVibrationPattern(new long[] {0, 600, 250, 600, 250, 900});
+    ch.setVibrationPattern(new long[] {0, 300, 150, 300});
     ch.enableLights(true);
     ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-    ch.setBypassDnd(true);   // only works once the person allows "Do Not Disturb access"
     nm.createNotificationChannel(ch);
   }
 }

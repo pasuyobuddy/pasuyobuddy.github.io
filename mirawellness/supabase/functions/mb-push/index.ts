@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
 
     const access = await googleAccessToken(sa);
     const link = new URL(n.link || "", SITE).href;
+    // which sound? messages, new bookings, or everything else
+    const t = String(n.title || "");
+    const kind = /message/i.test(t) ? "message"
+      : (!/not accepted|cancel|no therapist|reminder|in 1 hour/i.test(t) && /new booking|booking request|open booking|therapist found|time is free|accepted|payment received|deposit received/i.test(t)) ? "booking" : "general";
+    const ch = kind === "message" ? { channel: "mira_messages1", sound: "mira_message" }
+      : kind === "booking" ? { channel: "mira_alerts3", sound: "mira_jingle" } : { channel: "mira_general1", sound: "mira_general" };
     let sent = 0;
     for (const { token } of tokens) {
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
@@ -81,11 +87,11 @@ Deno.serve(async (req) => {
           data: { link },
           webpush: {
             headers: { Urgency: "high", TTL: "3600" },
-            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id, vibrate: [300, 150, 300, 150, 500], requireInteraction: true },
+            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id, vibrate: [200, 100, 200], requireInteraction: true },
             fcm_options: { link },
           },
-          // the native Android app has a loud "mira_alerts2" channel with its own sound
-          android: { priority: "high", notification: { channel_id: "mira_alerts2", sound: "mira_alert", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.6s", "0.25s", "0.6s", "0.25s", "0.9s"] } },
+          // the native Android app has 3 channels, each with its own soft 10-second tune: bookings, messages, everything else
+          android: { priority: "high", notification: { channel_id: ch.channel, sound: ch.sound, notification_priority: "PRIORITY_HIGH", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.3s", "0.15s", "0.3s"] } },
         } }),
       });
       if (r.ok) { sent++; continue; }
