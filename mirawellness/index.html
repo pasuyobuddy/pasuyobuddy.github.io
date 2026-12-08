@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.79">
+<link rel="stylesheet" href="style.css?v=1.80">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.79"></script>
-<script src="common.js?v=1.79"></script>
+<script src="config.js?v=1.80"></script>
+<script src="common.js?v=1.80"></script>
 <script>
 (function () {
   "use strict";
@@ -596,7 +596,11 @@
         ${F.notes ? `<div class="r"><span class="ic">${AI.note}</span><span class="k">Request</span><span class="v">${esc(F.notes)}</span></div>` : ""}
         ${q && Number(q.discount) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1">Price</span><span class="v" style="flex:none">${peso(q.list_price)}</span></div>
           ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
-        ${q && Number(q.travel_fee) > 0 ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee (${Number(q.travel_km)} km)</span><span class="v" style="flex:none">+${peso(q.travel_fee)}</span></div>` : ""}
+        ${q && q.travel_on !== false && !q.travel_too_far ? (Number(q.travel_fee) > 0
+            ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee (${Number(q.travel_km)} km away)</span><span class="v" style="flex:none">+${peso(q.travel_fee)}</span></div>`
+            : q.travel_has_base === false ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee</span><span class="v muted" style="flex:none">Not set up yet</span></div>`
+            : q.travel_needs_gps ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee</span><span class="v muted" style="flex:none">Share your location</span></div>`
+            : Number(q.travel_km) > 0 || q.travel_has_base ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Travel fee (${Number(q.travel_km)} km away)</span><span class="v" style="flex:none;color:var(--ok);font-weight:700">Free</span></div>` : "") : ""}
       </div>
       ${q && q.travel_too_far ? `<div class="banner bad" style="margin-top:8px">📍 ${esc(t.display_name)} is too far from your location (${Number(q.travel_km)} km). Please choose a therapist closer to you.</div>` : ""}
       ${q && q.travel_needs_gps ? `<div class="banner info" style="margin-top:8px">🚗 ${esc(t.display_name)} charges a travel fee by distance. Go back and tap <b>Use my current location</b> to see the exact fee.</div>` : ""}
