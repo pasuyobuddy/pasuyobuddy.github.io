@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.80">
+<link rel="stylesheet" href="style.css?v=1.81">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.80"></script>
-<script src="common.js?v=1.80"></script>
+<script src="config.js?v=1.81"></script>
+<script src="common.js?v=1.81"></script>
 <script>
 (function () {
   "use strict";
@@ -784,6 +784,8 @@
       <div id="blist"><div class="spinner"></div></div>`;
     $(".seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
     const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
+    const rv = {}, rids = all.filter((b) => b.status === "completed" && b.reviewed).map((b) => b.id);
+    if (bookTab === "past" && rids.length) (await MB.rpc("mb_my_review_stars", { p_ids: rids }, { quiet: true }).catch(() => [])).forEach((x) => { rv[x.id] = x; });
     const now = Date.now();
     let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
     const up = all.filter((b) => ["on_the_way", "in_progress"].includes(b.status) || ((MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3)).reverse();   // a massage that is on the way or in progress is never "past"
@@ -826,6 +828,7 @@
           : Number(b.deposit_amount) > 0
             ? `💵 ${peso(b.price)}: ${b.paid_at ? `deposit ${peso(b.deposit_amount)} paid ✅ · ${peso(b.price - b.deposit_amount)} cash` : b.status === "awaiting_payment" ? `<b>deposit ${peso(b.deposit_amount)} not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : `deposit ${peso(b.deposit_amount)} not paid`}`
             : `💵 ${peso(b.price)} cash${b.payment_status === "paid" ? " · paid" : ""}`}</div>
+        ${b.status === "completed" && b.reviewed ? `<div class="small" style="margin-top:6px">⭐ You rated: <b style="color:#E0A100;letter-spacing:1px">${rv[b.id] ? "★".repeat(rv[b.id].stars) + "☆".repeat(5 - rv[b.id].stars) : "✅"}</b>${rv[b.id] && rv[b.id].comment ? `<div class="muted">“${esc(rv[b.id].comment)}”</div>` : ""}</div>` : ""}
         ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ Refund ${peso(b.refund_amount)}: ${b.refund_status === "sent" ? "sent to your GCash ✅" : b.refund_status === "failed" ? "delayed, we're fixing it" : "processing"}${Number(b.cancel_fee) > 0 ? ` · cancellation fee ${peso(b.cancel_fee)}` : ""}</div>` : ""}
         ${["confirmed", "on_the_way"].includes(b.status) && !b.arrived_at ? `<div class="small muted" style="margin:6px 0">💬 Use the chat to talk to your therapist. 📞 If they can't find your location, they may call you, so please keep your phone on.</div>` : ""}
         ${b.arrived_at && ["confirmed", "on_the_way"].includes(b.status) ? `<div class="banner ok state">📍 ${esc(b.therapist ? b.therapist.name : "Your therapist")} arrived at ${MB.fmtTime(b.arrived_at)}. Please be ready.</div>` : ""}
