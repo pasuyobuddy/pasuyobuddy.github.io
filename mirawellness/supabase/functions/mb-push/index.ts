@@ -81,11 +81,11 @@ Deno.serve(async (req) => {
           data: { link },
           webpush: {
             headers: { Urgency: "high", TTL: "3600" },
-            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id, vibrate: [300, 150, 300, 150, 500], requireInteraction: true },
+            notification: { icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag: "mb-" + n.id, vibrate: [200, 100, 200], requireInteraction: true },
             fcm_options: { link },
           },
-          // the native Android app has a loud "mira_alerts2" channel with its own sound
-          android: { priority: "high", notification: { channel_id: "mira_alerts2", sound: "mira_alert", notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.6s", "0.25s", "0.6s", "0.25s", "0.9s"] } },
+          // the native Android app has a "mira_alerts3" channel with its own soft 10-second tune
+          android: { priority: "high", notification: { channel_id: "mira_alerts3", sound: "mira_jingle", notification_priority: "PRIORITY_HIGH", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.3s", "0.15s", "0.3s"] } },
         } }),
       });
       if (r.ok) { sent++; continue; }

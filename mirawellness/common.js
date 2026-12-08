@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.81";
+  MB.version = C.appVersion || "1.82";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -497,11 +497,11 @@
   ["touchstart", "click", "keydown"].forEach((ev) => window.addEventListener(ev, wakeAudio, { passive: true }));
   MB.ding = () => {
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
-    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
-    // the real "Mira Mira Wellness" recording; the old chime + voice is the fallback if the phone blocks it
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    // the soft 10-second Jingle Bells tune; the old chime + voice is the fallback if the phone blocks it
     try {
-      if (!MB._alertAudio) { MB._alertAudio = new Audio("mira-alert.mp3?v=" + MB.version); MB._alertAudio.preload = "auto"; }
-      const au = MB._alertAudio; au.currentTime = 0; au.volume = 1;
+      if (!MB._alertAudio) { MB._alertAudio = new Audio("mira-jingle.mp3?v=" + MB.version); MB._alertAudio.preload = "auto"; }
+      const au = MB._alertAudio; au.currentTime = 0; au.volume = 0.8;
       const pr = au.play();
       if (pr && pr.then) { pr.catch(() => MB._dingFallback()); return; }
       return;
@@ -755,14 +755,14 @@
   // "Alerts & battery" check-up: every switch that decides whether a booking can wake the phone
   MB.alertSetup = async (auto) => {
     const A = plug("MiraAlert"); if (!A) return;
-    const body = MB.modal("🔔 Loud booking alerts", `<div class="spinner"></div>`);
+    const body = MB.modal("🔔 Booking alerts", `<div class="spinner"></div>`);
     const draw = async () => {
       let s; try { s = await A.status(); } catch (e) { s = {}; }
       const perm = await MB.nativePerm(); const okN = perm === "granted" && s.notifications !== false;
       const row = (ok, ic, t, d, btns) => `<div class="card" style="padding:12px;margin:8px 0;${ok ? "border-left:4px solid var(--brand)" : "border-left:4px solid #d9822b"}"><div class="row"><b class="grow">${ic} ${t}</b><span class="small">${ok ? "✅ On" : "⚠️ Needs setup"}</span></div><div class="small muted" style="margin:4px 0 8px">${d}</div><div class="btn-row">${btns}</div></div>`;
-      body.innerHTML = `<p class="small">Turn these on so a new booking <b>rings loudly even when your screen is off</b>. It takes 1 minute.</p>
+      body.innerHTML = `<p class="small">Turn these on so a new booking <b>plays a soft tune even when your screen is off</b>. It takes 1 minute.</p>
         ${row(okN, "🔔", "1. Allow notifications", "Without this the phone cannot tell you about bookings.", `<button class="btn sm" data-sa="perm">${okN ? "Settings" : "Allow notifications"}</button>`)}
-        ${row(s.channel !== false, "🔊", "2. Loud alert sound", "Plays the Mira Wellness alert at alarm volume. Tap Test to hear it. Keep the sound on \"Urgent\".", `<button class="btn sm" data-sa="test">▶ Test alert</button><button class="btn sm light" data-sa="chan">Sound settings</button>`)}
+        ${row(s.channel !== false, "🔊", "2. Alert sound", "Plays a soft 10-second Jingle Bells tune once for each booking. Tap Test to hear it. Keep the sound on \"Urgent\".", `<button class="btn sm" data-sa="test">▶ Test alert</button><button class="btn sm light" data-sa="chan">Sound settings</button>`)}
         ${row(!!s.battery, "🔋", "3. Battery: don't restrict", "Your phone may put Mira Wellness to sleep to save battery and you could miss a booking. Find <b>Mira Wellness</b> in the list and choose <b>Don't optimize</b> (or Unrestricted).", `<button class="btn sm" data-sa="batt">Open battery settings</button><button class="btn sm light" data-sa="app">App battery &amp; settings</button>`)}
         ${row(!!s.dnd, "🌙", "4. Ring even in Do Not Disturb (optional)", "Allow Mira Wellness to sound even when the phone is on Do Not Disturb.", `<button class="btn sm" data-sa="dnd">Allow</button>`)}
         ${s.fullScreen === false ? row(false, "📱", "5. Show on lock screen", "Let alerts appear over the lock screen.", `<button class="btn sm" data-sa="fs">Allow</button>`) : ""}
