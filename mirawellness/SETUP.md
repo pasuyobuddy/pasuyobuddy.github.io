@@ -113,3 +113,16 @@ Online payment (GCash / card) can be added in version 2.
 1. SQL Editor → run `mirawellness/sql/massagebuddy_topup_fee_update_v1.15_20261129.sql` → `ok = 1`.
 2. Edge Functions → **mb-pay** → Code → paste the new `index.ts` → **Deploy updates** (check "deployed … ago" changes).
 3. Merge the PR. Admin → Settings → Therapist wallet → "GCash fee on top-ups (%)" (default 2.5, 0 = you pay).
+
+## Changing the alert sounds (v1.84, Android app 1.61+)
+The sounds are no longer fixed in the app. They come from `mirawellness/sounds.json`:
+```
+{ "version": 1, "booking": "mira-jingle.mp3", "message": "mira-message.mp3", "general": "mira-general.mp3" }
+```
+To change a sound:
+1. Upload the new sound file (MP3 or OGG, under 2 MB, about 5-10 seconds) to the `mirawellness` folder on GitHub.
+   Use a NEW file name (e.g. `mira-jingle2.mp3`) so phones do not use an old saved copy.
+2. Edit `sounds.json`: put the new file name, and raise `"version"` by 1 (1 -> 2). Commit.
+3. Done. The in-app sound changes right away. Phones get the new push sound the next time they open the app
+   (the app downloads it, makes new channels `mira_<kind>_v<N>`, and tells the server its version).
+Phones that have not opened the app yet keep their old sound. Android 9 and older always use the built-in sounds.
