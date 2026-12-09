@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(MiraAlertPlugin.class);
     super.onCreate(savedInstanceState);
     createAlertChannel(this);
+    MiraSounds.syncAsync(this);   // get the latest alert sounds from the website
     // Android 15+ draws apps edge to edge: keep the page below the status bar and above the gesture bar
     final View root = findViewById(android.R.id.content);
     root.setBackgroundColor(Color.parseColor("#0F5A45"));
@@ -41,9 +42,10 @@ public class MainActivity extends BridgeActivity {
     NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
     if (nm == null) return;
     nm.deleteNotificationChannel("mira_alerts2");   // the old loud channel
+    makeChannel(ctx, nm, GEN_CHANNEL, "Notifications", "Reminders, refunds, wallet and other updates.", "mira_general");
+    if (MiraSounds.version(ctx) > 0) return;        // sounds from the website are ready: built-in booking/message channels not needed
     makeChannel(ctx, nm, ALERT_CHANNEL, "Booking alerts", "New bookings and accepted bookings. Plays the Mira Jingle (10 seconds).", "mira_jingle");
     makeChannel(ctx, nm, MSG_CHANNEL, "Messages", "Chat messages from your therapist or customer.", "mira_message");
-    makeChannel(ctx, nm, GEN_CHANNEL, "Notifications", "Reminders, refunds, wallet and other updates.", "mira_general");
   }
 
   private static void makeChannel(android.content.Context ctx, NotificationManager nm, String id, String name, String desc, String rawName) {

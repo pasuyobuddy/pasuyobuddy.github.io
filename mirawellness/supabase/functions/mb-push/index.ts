@@ -65,8 +65,8 @@ Deno.serve(async (req) => {
     if (!Array.isArray(rows) || !rows.length) return json({ skipped: "already sent or not found" });
     const n = rows[0];
 
-    const tRes = await fetch(`${SB_URL}/rest/v1/mb_push_tokens?user_id=eq.${n.user_id}&select=token`, { headers: sbHeaders });
-    const tokens: { token: string }[] = await tRes.json();
+    const tRes = await fetch(`${SB_URL}/rest/v1/mb_push_tokens?user_id=eq.${n.user_id}&select=token,platform`, { headers: sbHeaders });
+    const tokens: { token: string; platform?: string }[] = await tRes.json();
     if (!tokens.length) return json({ sent: 0, reason: "no phones registered" });
 
     const access = await googleAccessToken(sa);
@@ -78,7 +78,10 @@ Deno.serve(async (req) => {
     const ch = kind === "message" ? { channel: "mira_messages1", sound: "mira_message" }
       : kind === "booking" ? { channel: "mira_alerts3", sound: "mira_jingle" } : { channel: "mira_general1", sound: "mira_general" };
     let sent = 0;
-    for (const { token } of tokens) {
+    for (const { token, platform } of tokens) {
+      // phones with app 1.61+ download the sounds from the website (sounds.json) and report their version as "android-native-s<N>"
+      const sv = Number((/-s(\d+)$/.exec(String(platform || "")) || [])[1] || 0);
+      const channelId = sv > 0 ? `mira_${kind}_v${sv}` : ch.channel;
       const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
         method: "POST", headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
         body: JSON.stringify({ message: {
@@ -91,7 +94,7 @@ Deno.serve(async (req) => {
             fcm_options: { link },
           },
           // the native Android app has 3 channels, each with its own soft 10-second tune: bookings, messages, everything else
-          android: { priority: "high", notification: { channel_id: ch.channel, sound: ch.sound, notification_priority: "PRIORITY_HIGH", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.3s", "0.15s", "0.3s"] } },
+          android: { priority: "high", notification: { channel_id: channelId, sound: ch.sound, notification_priority: "PRIORITY_HIGH", visibility: "PUBLIC", default_vibrate_timings: false, vibrate_timings: ["0.3s", "0.15s", "0.3s"] } },
         } }),
       });
       if (r.ok) { sent++; continue; }

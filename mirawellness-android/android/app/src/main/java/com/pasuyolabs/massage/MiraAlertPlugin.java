@@ -48,7 +48,7 @@ public class MiraAlertPlugin extends Plugin {
     o.put("dnd", nm != null && nm.isNotificationPolicyAccessGranted());
     boolean channelOk = true;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
-      android.app.NotificationChannel ch = nm.getNotificationChannel(MainActivity.ALERT_CHANNEL);
+      android.app.NotificationChannel ch = nm.getNotificationChannel(MiraSounds.channel(c, "booking"));
       channelOk = ch != null && ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH;
     }
     o.put("channel", channelOk);
@@ -78,7 +78,7 @@ public class MiraAlertPlugin extends Plugin {
   public void openChannelSettings(PluginCall call) {
     Intent i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
-        .putExtra(Settings.EXTRA_CHANNEL_ID, MainActivity.ALERT_CHANNEL);
+        .putExtra(Settings.EXTRA_CHANNEL_ID, MiraSounds.channel(getContext(), "booking"));
     open(call, i);
   }
 
@@ -94,12 +94,25 @@ public class MiraAlertPlugin extends Plugin {
     } else { call.resolve(); }
   }
 
+  /** Downloads new alert sounds from the website if there are any; returns the sound version ready on this phone. */
+  @PluginMethod
+  public void syncSounds(final PluginCall call) {
+    final Context c = getContext();
+    new Thread(() -> {
+      int v;
+      try { v = MiraSounds.sync(c); } catch (Exception e) { v = MiraSounds.version(c); }
+      JSObject o = new JSObject();
+      o.put("version", v);
+      call.resolve(o);
+    }).start();
+  }
+
   /** Rings the real alert right now so the person can check the sound and volume. */
   @PluginMethod
   public void testAlert(PluginCall call) {
     Context c = getContext();
     MainActivity.createAlertChannel(c);
-    NotificationCompat.Builder b = new NotificationCompat.Builder(c, MainActivity.ALERT_CHANNEL)
+    NotificationCompat.Builder b = new NotificationCompat.Builder(c, MiraSounds.channel(c, "booking"))
         .setSmallIcon(c.getApplicationInfo().icon)
         .setContentTitle("Mira Wellness test alert")
         .setContentText("If you can hear this, new bookings will ring like this.")

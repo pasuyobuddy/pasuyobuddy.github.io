@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.83";
+  MB.version = C.appVersion || "1.84";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -499,13 +499,20 @@
   MB.kindOf = (title) => { const t = String(title || ""); if (/message/i.test(t)) return "message";
     if (!/not accepted|cancel|no therapist|reminder|in 1 hour/i.test(t) && /new booking|booking request|open booking|therapist found|time is free|accepted|payment received|deposit received/i.test(t)) return "booking"; return "general"; };
   MB._sounds = {};
+  // which file plays for each kind comes from sounds.json (change the sound there, no new app needed)
+  MB._soundCfg = null;
+  fetch("sounds.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((j) => {
+    if (j && typeof j === "object") { const ok = (f) => typeof f === "string" && /^[A-Za-z0-9._-]+\.(mp3|ogg)$/.test(f);
+      MB._soundCfg = { version: Number(j.version) || 0 }; ["booking", "message", "general"].forEach((k) => { if (ok(j[k])) MB._soundCfg[k] = j[k]; }); }
+  }).catch(() => {});
   MB.ding = (kind) => {
     kind = kind || "general";
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
     try {
-      const file = { booking: "mira-jingle.mp3", message: "mira-message.mp3", general: "mira-general.mp3" }[kind] || "mira-general.mp3";
-      if (!MB._sounds[kind]) { MB._sounds[kind] = new Audio(file + "?v=" + MB.version); MB._sounds[kind].preload = "auto"; }
+      const cfg = MB._soundCfg || {};
+      const file = cfg[kind] || { booking: "mira-jingle.mp3", message: "mira-message.mp3", general: "mira-general.mp3" }[kind] || "mira-general.mp3";
+      if (!MB._sounds[kind] || MB._sounds[kind]._f !== file) { MB._sounds[kind] = new Audio(file + "?v=" + (cfg.version || MB.version)); MB._sounds[kind]._f = file; MB._sounds[kind].preload = "auto"; }
       const au = MB._sounds[kind]; au.currentTime = 0; au.volume = 0.8;
       const pr = au.play();
       if (pr && pr.then) { pr.catch(() => MB._dingFallback()); return; }
@@ -748,7 +755,12 @@
       if (perm !== "granted") { if (!ask && !localStorage.getItem("mb_setup_done")) setTimeout(() => MB.alertSetup(true), 1500); return false; }
       if (!MB._nativeBound) {
         MB._nativeBound = true;
-        P.addListener("registration", (t) => { MB._pushToken = t.value; MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: "android-native" }, { quiet: true }).catch(() => {}); });
+        P.addListener("registration", async (t) => {
+          MB._pushToken = t.value;
+          // app 1.61+: fetch the latest alert sounds (sounds.json) and tell the server which version this phone has
+          let sv = 0; try { const A = plug("MiraAlert"); if (A && A.syncSounds) sv = Number((await A.syncSounds()).version) || 0; } catch (e) {}
+          MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: sv > 0 ? "android-native-s" + sv : "android-native" }, { quiet: true }).catch(() => {});
+        });
         P.addListener("pushNotificationReceived", (n) => { MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
         P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = new URL(l, location.href).href; } catch (e) {} } });
       }
