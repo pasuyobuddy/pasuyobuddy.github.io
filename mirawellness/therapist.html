@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.87">
+<link rel="stylesheet" href="style.css?v=1.89">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.87"></script>
-<script src="common.js?v=1.87"></script>
+<script src="config.js?v=1.89"></script>
+<script src="common.js?v=1.89"></script>
 <script>
 (function () {
   "use strict";
@@ -229,7 +229,7 @@
     sg.onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; S[key] = b.dataset.p;
       $$(segSel + " button").forEach((x) => x.classList.toggle("on", x === b)); $$("[data-pane]").forEach((pn) => pn.classList.toggle("hide", pn.dataset.pane !== b.dataset.p)); }; };
 
-  // save the therapist's base location (used for the travel fee); `done` runs after it is saved
+  // save the therapist's base location (used for the transportation fee); `done` runs after it is saved
   function saveBase(e, done) {
     return MB.busy(e.target, () => new Promise((res) => {
       if (!navigator.geolocation) { MB.toast("Your phone can't share its location here.", true); return res(); }
@@ -259,7 +259,7 @@
       [!!S.t.photo_url, "Add a profile photo", "#profile"],
       [!sf || sf.complete !== false, "Add your home address and emergency contact (private)", "#profile"],
     ];
-    if (bs && bs.on !== false) checks.splice(2, 0, [!!bs.set, "Set your base location so customers are charged a travel fee", "base"]);
+    if (bs && bs.on !== false) checks.splice(2, 0, [!!bs.set, "Set your base location so customers are charged a transportation fee", "base"]);
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
     const W = S.wallet, sup = S.settings.support_phone || "";
@@ -319,7 +319,7 @@
       <div class="ir"><span class="i">${IC.cal}</span><span><b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</span></div>
       <div class="ir"><span class="i">${IC.pin}</span><span>${esc(b.address)}${b.area ? ", " + esc(b.area) : ""} · <a href="${mapLink(b.address + ", " + b.area)}" target="_blank" rel="noopener">Map</a></span></div>
       ${b.addons && b.addons.length ? `<div class="ir"><span class="i">✨</span><span><b>Add-ons:</b> ${b.addons.map((a) => esc(a.name)).join(", ")}</span></div>` : ""}
-      ${Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Travel fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
+      ${Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Transportation fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
       <div class="ir"><span class="i">${IC.wallet}</span><span>${payLine(b)}</span></div>
       ${b.notes ? `<div class="ir"><span class="i">${IC.note}</span><span>${esc(b.notes)}</span></div>` : ""}
       ${b.status === "awaiting_payment" ? `<div class="banner" style="margin:6px 0">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
@@ -690,7 +690,7 @@
     wireAreas();
     const baseSt = (x) => {
       const e = $("#base-st"), b = $("#base-btn"); if (!e) return;
-      e.innerHTML = !x || x.on === false ? "Travel fees are off right now." : x.set ? "✅ Saved. You keep 100% of the travel fee." : "⚠️ Not set. Tap My location (stand at home) or Pick on map. Customers can't be charged a travel fee until then.";
+      e.innerHTML = !x || x.on === false ? "Transportation fees are off right now." : x.set ? "✅ Saved. You keep 100% of the transportation fee." : "⚠️ Not set. Tap My location (stand at home) or Pick on map. Customers can't be charged a transportation fee until then.";
       if (b && x && x.on === false) { b.classList.add("hide"); const m = $("#base-map"); if (m) m.classList.add("hide"); }
     };
     MB.rpc("mb_my_base", {}, { quiet: true }).then(baseSt).catch(() => { const bb = $("#base-box"); if (bb) bb.classList.add("hide"); });

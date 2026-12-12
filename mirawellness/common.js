@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.87";
+  MB.version = C.appVersion || "1.89";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -49,16 +49,27 @@
   MB.CITY_XY = { caloocan: [14.65, 120.983], laspinas: [14.45, 120.983], makati: [14.5547, 121.0244], malabon: [14.6625, 120.957], mandaluyong: [14.5794, 121.0359], manila: [14.5995, 120.9842], marikina: [14.6507, 121.1029],
     muntinlupa: [14.4081, 121.0415], navotas: [14.6667, 120.9417], paranaque: [14.4793, 121.0198], pasay: [14.5378, 121.0014], pasig: [14.5764, 121.0851], pateros: [14.5446, 121.0685], quezoncity: [14.676, 121.0437], sanjuan: [14.6019, 121.0355], taguig: [14.5176, 121.0509], valenzuela: [14.7011, 120.983] };
   MB.cityCenter = (name) => MB.CITY_XY[String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "")] || [14.5995, 120.9842];
+  // nearest known city to a pin (within 9 km), or "" when none is close
+  MB.nearestCity = (lat, lng) => {
+    const rad = (x) => x * Math.PI / 180; let best = "", bd = 9;
+    (MB.AREAS || []).forEach((a) => { const k = String(a).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, ""), c = MB.CITY_XY[k]; if (!c) return;
+      const dl = rad(c[0] - lat), dg = rad(c[1] - lng), h = Math.sin(dl / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(c[0])) * Math.sin(dg / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(h));
+      if (d < bd) { bd = d; best = a; } });
+    return best;
+  };
   MB.loadLeaflet = () => new Promise((ok, no) => {
     if (window.L) return ok();
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(l);
-    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = () => ok(); sc.onerror = () => no(new Error("map")); document.head.appendChild(sc);
+    let n = 2; const one = () => { if (--n === 0) ok(); };
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; l.onload = one; l.onerror = one; document.head.appendChild(l);
+    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = one; sc.onerror = () => no(new Error("map")); document.head.appendChild(sc);
   });
   // opts: { title, hint, saveText, lat, lng, city, onSave(lat, lng) }. The pin stays in the middle; the person moves the map under it.
   MB.pickMap = async (o) => {
     const ov = document.createElement("div"); ov.className = "pk-ov";
     ov.innerHTML = `<div class="pk-head"><b>${MB.esc(o.title || "Pick a place")}</b><button type="button" class="pk-x" aria-label="Close">✕</button></div>
       <div class="pk-hint">${MB.esc(o.hint || "Zoom in and move the map so the pin is on the exact place.")}</div>
+      <form class="pk-search" autocomplete="off"><input type="search" id="pk-q" placeholder="Search your street, barangay or place" enterkeyhint="search"><button type="submit" class="btn sm" id="pk-go">Search</button></form>
+      <div class="pk-res hide" id="pk-res"></div>
       <div class="pk-map"><div class="pk-load">Loading the map…</div><div class="pk-pin" aria-hidden="true">📍</div></div>
       <div class="pk-foot"><button type="button" class="btn block" id="pk-save">${MB.esc(o.saveText || "Save this place")}</button></div>`;
     document.body.appendChild(ov);
@@ -68,10 +79,30 @@
     ov.querySelector(".pk-x").onclick = close;
     try { await MB.loadLeaflet(); } catch (e) { MB.toast("The map could not load. Check your internet and try again.", true); close(); return; }
     const box = ov.querySelector(".pk-map"); const start = o.lat && o.lng ? [o.lat, o.lng] : MB.cityCenter(o.city);
-    const map = L.map(box, { zoomControl: true, attributionControl: true }).setView(start, o.lat && o.lng ? 17 : 14);
+    const map = L.map(box, { zoomControl: true, attributionControl: true, center: start, zoom: o.lat && o.lng ? 17 : 15 });
+    map.invalidateSize(); map.setView(start, o.lat && o.lng ? 17 : 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
     const ld = ov.querySelector(".pk-load"); if (ld) ld.style.display = "none";
-    setTimeout(() => map.invalidateSize(), 150);
+    setTimeout(() => { map.invalidateSize(); map.setView(map.getCenter(), map.getZoom()); }, 150);
+    // search a place name or street (OpenStreetMap search, Philippines first)
+    const res = ov.querySelector("#pk-res"), qi = ov.querySelector("#pk-q");
+    const find = async (q, withCity) => {
+      const full = withCity && o.city && !q.toLowerCase().includes(String(o.city).toLowerCase()) ? q + ", " + o.city : q;
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=ph&q=" + encodeURIComponent(full), { headers: { Accept: "application/json" } });
+      return r.ok ? r.json() : [];
+    };
+    ov.querySelector(".pk-search").onsubmit = async (e) => {
+      e.preventDefault(); const q = qi.value.trim(); if (q.length < 3) { MB.toast("Type at least 3 letters to search.", true); return; }
+      const go = ov.querySelector("#pk-go"); go.disabled = true; res.classList.remove("hide"); res.innerHTML = `<div class="pk-r muted">Searching…</div>`;
+      try {
+        let list = await find(q, true); if (!list.length) list = await find(q, false);
+        res.innerHTML = list.length ? list.map((x, i) => `<button type="button" class="pk-r" data-i="${i}">${MB.esc(String(x.display_name || "").split(", ").slice(0, 4).join(", "))}</button>`).join("") : `<div class="pk-r muted">Nothing found. Try another word, or move the map by hand.</div>`;
+        res._list = list;
+      } catch (x) { res.innerHTML = `<div class="pk-r muted">Search is not available right now. Move the map by hand.</div>`; }
+      go.disabled = false;
+    };
+    res.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const x = (res._list || [])[Number(b.dataset.i)]; if (!x) return;
+      map.setView([Number(x.lat), Number(x.lon)], 17); res.classList.add("hide"); qi.blur(); };
     ov.querySelector("#pk-save").onclick = (e) => MB.busy(e.target, async () => {
       const c = map.getCenter();
       if (map.getZoom() < 15) { MB.toast("Please zoom in closer so the pin is on the exact place.", true); return; }
