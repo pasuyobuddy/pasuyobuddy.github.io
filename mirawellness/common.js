@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.85";
+  MB.version = C.appVersion || "1.86";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -499,12 +499,22 @@
   MB.kindOf = (title) => { const t = String(title || ""); if (/message/i.test(t)) return "message";
     if (!/not accepted|cancel|no therapist|reminder|in 1 hour/i.test(t) && /new booking|booking request|open booking|therapist found|time is free|accepted|payment received|deposit received/i.test(t)) return "booking"; return "general"; };
   MB._sounds = {};
-  // which file plays for each kind comes from sounds.json (change the sound there, no new app needed)
+  // which sound plays for each kind: the admin's choice (Admin > Settings > Notification sounds); sounds.json is the backup
   MB._soundCfg = null;
-  fetch("sounds.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((j) => {
-    if (j && typeof j === "object") { const ok = (f) => typeof f === "string" && /^[A-Za-z0-9._-]+\.(mp3|ogg)$/.test(f);
-      MB._soundCfg = { version: Number(j.version) || 0 }; ["booking", "message", "general"].forEach((k) => { if (ok(j[k])) MB._soundCfg[k] = j[k]; }); }
-  }).catch(() => {});
+  MB._soundFile = (id) => /^[a-z]{3,12}$/.test(String(id || "")) ? "mira-" + id + ".mp3" : "";
+  MB.loadSoundCfg = () => MB._soundP || (MB._soundP = (async () => {
+    try {
+      const r = await MB.rpc("mb_sound_prefs", {}, { quiet: true });
+      if (r && Number(r.version) > 0) { const c = { version: Number(r.version), src: "db" }; ["booking", "message", "general"].forEach((k) => { const f = MB._soundFile(r[k]); if (f) c[k] = f; }); MB._soundCfg = c; return c; }
+    } catch (e) {}
+    try {
+      const j = await fetch("sounds.json?t=" + Date.now(), { cache: "no-store" }).then((x) => x.ok ? x.json() : null);
+      if (j && typeof j === "object") { const ok = (f) => typeof f === "string" && /^[A-Za-z0-9._-]+\.(mp3|ogg)$/.test(f);
+        const c = { version: Number(j.version) || 0, src: "file" }; ["booking", "message", "general"].forEach((k) => { if (ok(j[k])) c[k] = j[k]; }); MB._soundCfg = c; return c; }
+    } catch (e) {}
+    return null;
+  })());
+  if (MB.configured) MB.loadSoundCfg();
   MB.ding = (kind) => {
     kind = kind || "general";
     if (!MB.soundOn() || Date.now() - lastDing < 5000) return; lastDing = Date.now();
@@ -758,7 +768,7 @@
         P.addListener("registration", async (t) => {
           MB._pushToken = t.value;
           // app 1.61+: fetch the latest alert sounds (sounds.json) and tell the server which version this phone has
-          let sv = 0; try { const A = plug("MiraAlert"); if (A && A.syncSounds) sv = Number((await A.syncSounds()).version) || 0; } catch (e) {}
+          let sv = 0; try { const A = plug("MiraAlert"); if (A && A.syncSounds) { const c = await MB.loadSoundCfg(); sv = Number((await A.syncSounds(c && c.src === "db" ? { version: c.version, booking: c.booking, message: c.message, general: c.general } : {})).version) || 0; } } catch (e) {}
           MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: sv > 0 ? "android-native-s" + sv : "android-native" }, { quiet: true }).catch(() => {});
         });
         P.addListener("pushNotificationReceived", (n) => { MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });

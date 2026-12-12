@@ -100,7 +100,16 @@ public class MiraAlertPlugin extends Plugin {
     final Context c = getContext();
     new Thread(() -> {
       int v;
-      try { v = MiraSounds.sync(c); } catch (Exception e) { v = MiraSounds.version(c); }
+      try {
+        org.json.JSONObject given = null;
+        if (call.hasOption("version")) {            // the admin's choice, sent by the page
+          given = new org.json.JSONObject();
+          given.put("version", call.getInt("version", 0));
+          String[] kinds = {"booking", "message", "general"};
+          for (String k : kinds) given.put(k, call.getString(k, ""));
+        }
+        v = MiraSounds.sync(c, given);
+      } catch (Exception e) { v = MiraSounds.version(c); }
       JSObject o = new JSObject();
       o.put("version", v);
       call.resolve(o);

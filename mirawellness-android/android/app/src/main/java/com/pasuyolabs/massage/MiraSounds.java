@@ -60,13 +60,24 @@ public class MiraSounds {
   }
 
   /** Downloads a new sound version if the website has one. Returns the version ready on this phone. */
-  public static synchronized int sync(Context ctx) throws Exception {
+  public static int sync(Context ctx) throws Exception { return sync(ctx, null); }
+
+  /**
+   * given = the admin's choice from the website (Admin > Settings > Notification sounds), passed in by the page.
+   * With no choice given the phone reads sounds.json instead (only while it has never taken the admin's choice).
+   */
+  public static synchronized int sync(Context ctx, JSONObject given) throws Exception {
     Context c = ctx.getApplicationContext();
     if (Build.VERSION.SDK_INT < 29) return 0;   // Android 9 and older: built-in sounds
-    JSONObject cfg = new JSONObject(new String(get(BASE + "sounds.json?t=" + System.currentTimeMillis(), 64 * 1024), "UTF-8"));
+    JSONObject cfg = given;
+    if (cfg == null) {
+      if ("db".equals(prefs(c).getString("src", ""))) return version(c);   // the admin's choice is already in use: do not go back to the old file
+      cfg = new JSONObject(new String(get(BASE + "sounds.json?t=" + System.currentTimeMillis(), 64 * 1024), "UTF-8"));
+    }
+    String src = given != null ? "db" : "file";
     int v = cfg.optInt("version", 0);
     int have = prefs(c).getInt("version", 0);
-    if (v <= 0 || v == have) return version(c);
+    if (v <= 0 || (v == have && src.equals(prefs(c).getString("src", "file")))) return version(c);
 
     // 1) download all three first, so a half-finished change is never used
     byte[][] data = new byte[KINDS.length][];
@@ -120,7 +131,7 @@ public class MiraSounds {
     }
     nm.deleteNotificationChannel(MainActivity.ALERT_CHANNEL);   // built-in ones are not needed any more
     nm.deleteNotificationChannel(MainActivity.MSG_CHANNEL);
-    prefs(c).edit().putInt("version", v).putString("files", saved.toString()).apply();
+    prefs(c).edit().putInt("version", v).putString("src", src).putString("files", saved.toString()).apply();
     return v;
   }
 
