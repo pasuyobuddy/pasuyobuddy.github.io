@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.86";
+  MB.version = C.appVersion || "1.87";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -44,6 +44,39 @@
     if (g.length > 1) h += g.map((x) => `<optgroup label="${MB.esc(x.label)}">${x.cities.map(opt).join("")}</optgroup>`).join("");
     else h += MB.AREAS.map(opt).join("");
     return h;
+  };
+  // ---------- Pick a place on a map (no GPS or location permission needed) ----------
+  MB.CITY_XY = { caloocan: [14.65, 120.983], laspinas: [14.45, 120.983], makati: [14.5547, 121.0244], malabon: [14.6625, 120.957], mandaluyong: [14.5794, 121.0359], manila: [14.5995, 120.9842], marikina: [14.6507, 121.1029],
+    muntinlupa: [14.4081, 121.0415], navotas: [14.6667, 120.9417], paranaque: [14.4793, 121.0198], pasay: [14.5378, 121.0014], pasig: [14.5764, 121.0851], pateros: [14.5446, 121.0685], quezoncity: [14.676, 121.0437], sanjuan: [14.6019, 121.0355], taguig: [14.5176, 121.0509], valenzuela: [14.7011, 120.983] };
+  MB.cityCenter = (name) => MB.CITY_XY[String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "")] || [14.5995, 120.9842];
+  MB.loadLeaflet = () => new Promise((ok, no) => {
+    if (window.L) return ok();
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(l);
+    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = () => ok(); sc.onerror = () => no(new Error("map")); document.head.appendChild(sc);
+  });
+  // opts: { title, hint, saveText, lat, lng, city, onSave(lat, lng) }. The pin stays in the middle; the person moves the map under it.
+  MB.pickMap = async (o) => {
+    const ov = document.createElement("div"); ov.className = "pk-ov";
+    ov.innerHTML = `<div class="pk-head"><b>${MB.esc(o.title || "Pick a place")}</b><button type="button" class="pk-x" aria-label="Close">✕</button></div>
+      <div class="pk-hint">${MB.esc(o.hint || "Zoom in and move the map so the pin is on the exact place.")}</div>
+      <div class="pk-map"><div class="pk-load">Loading the map…</div><div class="pk-pin" aria-hidden="true">📍</div></div>
+      <div class="pk-foot"><button type="button" class="btn block" id="pk-save">${MB.esc(o.saveText || "Save this place")}</button></div>`;
+    document.body.appendChild(ov);
+    const close = () => { try { ov.parentNode && ov.parentNode.removeChild(ov); } catch (e) {} document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", esc);
+    ov.querySelector(".pk-x").onclick = close;
+    try { await MB.loadLeaflet(); } catch (e) { MB.toast("The map could not load. Check your internet and try again.", true); close(); return; }
+    const box = ov.querySelector(".pk-map"); const start = o.lat && o.lng ? [o.lat, o.lng] : MB.cityCenter(o.city);
+    const map = L.map(box, { zoomControl: true, attributionControl: true }).setView(start, o.lat && o.lng ? 17 : 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    const ld = ov.querySelector(".pk-load"); if (ld) ld.style.display = "none";
+    setTimeout(() => map.invalidateSize(), 150);
+    ov.querySelector("#pk-save").onclick = (e) => MB.busy(e.target, async () => {
+      const c = map.getCenter();
+      if (map.getZoom() < 15) { MB.toast("Please zoom in closer so the pin is on the exact place.", true); return; }
+      await o.onSave(Number(c.lat.toFixed(6)), Number(c.lng.toFixed(6))); close();
+    }).catch(() => {});
   };
   // clean line icons for setting rows (no emoji)
   const ln = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;

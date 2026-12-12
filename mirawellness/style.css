@@ -709,3 +709,13 @@ table.st tr.grand.loss td.num { color: #b42318; }
   .no-print { display: none !important; }
   @page { margin: 14mm; }
 }
+
+/* pick a place on a map */
+.pk-ov { position: fixed; inset: 0; z-index: 10000; background: var(--bg, #F4FAF6); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.pk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; font-size: 18px; color: var(--brand-dark, #0F5132); }
+.pk-x { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 8px 10px; color: inherit; cursor: pointer; }
+.pk-hint { padding: 0 16px 10px; font-size: 14px; color: var(--muted, #5A6F62); }
+.pk-map { position: relative; flex: 1; min-height: 240px; }
+.pk-load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted, #5A6F62); }
+.pk-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); font-size: 36px; line-height: 1; z-index: 1000; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.pk-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
