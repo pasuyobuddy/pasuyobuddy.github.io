@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.88";
+  MB.version = C.appVersion || "1.89";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -49,6 +49,14 @@
   MB.CITY_XY = { caloocan: [14.65, 120.983], laspinas: [14.45, 120.983], makati: [14.5547, 121.0244], malabon: [14.6625, 120.957], mandaluyong: [14.5794, 121.0359], manila: [14.5995, 120.9842], marikina: [14.6507, 121.1029],
     muntinlupa: [14.4081, 121.0415], navotas: [14.6667, 120.9417], paranaque: [14.4793, 121.0198], pasay: [14.5378, 121.0014], pasig: [14.5764, 121.0851], pateros: [14.5446, 121.0685], quezoncity: [14.676, 121.0437], sanjuan: [14.6019, 121.0355], taguig: [14.5176, 121.0509], valenzuela: [14.7011, 120.983] };
   MB.cityCenter = (name) => MB.CITY_XY[String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "")] || [14.5995, 120.9842];
+  // nearest known city to a pin (within 9 km), or "" when none is close
+  MB.nearestCity = (lat, lng) => {
+    const rad = (x) => x * Math.PI / 180; let best = "", bd = 9;
+    (MB.AREAS || []).forEach((a) => { const k = String(a).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, ""), c = MB.CITY_XY[k]; if (!c) return;
+      const dl = rad(c[0] - lat), dg = rad(c[1] - lng), h = Math.sin(dl / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(c[0])) * Math.sin(dg / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(h));
+      if (d < bd) { bd = d; best = a; } });
+    return best;
+  };
   MB.loadLeaflet = () => new Promise((ok, no) => {
     if (window.L) return ok();
     let n = 2; const one = () => { if (--n === 0) ok(); };

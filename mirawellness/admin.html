@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.88">
+<link rel="stylesheet" href="style.css?v=1.89">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.88"></script>
-<script src="common.js?v=1.88"></script>
+<script src="config.js?v=1.89"></script>
+<script src="common.js?v=1.89"></script>
 <script>
 (function () {
   "use strict";
@@ -354,7 +354,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <div class="row" style="gap:8px;flex-wrap:wrap"><div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Customers paid</div><div class="price" style="font-size:20px">${peso(d.gross)}</div></div>
           <div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Mira income (estimate)</div><div class="price" style="font-size:20px">${peso(income)}</div></div>
           <div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Therapists earned</div><div class="price" style="font-size:20px">${peso(d.th_earning)}</div></div></div>
-        ${sec("1. Massages finished", row("Total paid by customers", d.gross, "", "includes add-ons and travel fees") + row("Paid in cash", d.gross_cash) + row("Paid by GCash / card", d.gross_gcash) + row("of which add-ons", d.addons) + row("of which travel fees", d.travel, "", "therapists keep 100% of this"))}
+        ${sec("1. Massages finished", row("Total paid by customers", d.gross, "", "includes add-ons and transportation fees") + row("Paid in cash", d.gross_cash) + row("Paid by GCash / card", d.gross_gcash) + row("of which add-ons", d.addons) + row("of which transportation fees", d.travel, "", "therapists keep 100% of this"))}
         ${sec("2. Mira income", row("Commission earned", d.commission, "", "already after the discounts Mira paid") + row("Cancellation fees kept", kept, "", "fees charged minus the therapists' share") + row("Penalties from therapists", d.penalties) + row("Total Mira income (estimate)", income, "ok"))}
         ${sec("3. Therapists", row("Earned from massages", d.th_earning) + row("Cancellation fee share", d.fee_share) + row("Refunds to customers", d.refunds, "bad", "money returned for cancelled bookings"))}
         ${sec("4. Discounts", row("All discounts given", d.disc_total) + row("Paid by Mira", d.disc_mira, "", "comes out of the commission") + row("Paid by therapists", d.disc_th))}
@@ -371,7 +371,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       $("#fin-csv").onclick = () => {
         const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
         const L = [["Mira Wellness financial report", a, z], [],
-          ["Item", "Amount"], ["Massages finished", d.jobs], ["Customers paid", d.gross], ["Paid in cash", d.gross_cash], ["Paid by GCash/card", d.gross_gcash], ["Add-ons", d.addons], ["Travel fees", d.travel],
+          ["Item", "Amount"], ["Massages finished", d.jobs], ["Customers paid", d.gross], ["Paid in cash", d.gross_cash], ["Paid by GCash/card", d.gross_gcash], ["Add-ons", d.addons], ["Transportation fees", d.travel],
           ["Commission earned", d.commission], ["Cancellation fees kept", kept], ["Penalties from therapists", d.penalties], ["Mira income (estimate)", income],
           ["Therapists earned", d.th_earning], ["Cancellation fee share", d.fee_share], ["Refunds", d.refunds],
           ["Discounts total", d.disc_total], ["Discounts paid by Mira", d.disc_mira], ["Discounts paid by therapists", d.disc_th],
@@ -608,7 +608,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
       <div class="card" id="addon-card"><h3>✨ Add-on services</h3><div class="spinner"></div></div>
       <div class="card" id="sound-card"><h3>🔔 Notification sounds</h3><div class="spinner"></div></div>
-      <div class="card" id="travel-card"><h3>🚗 Travel fee by distance</h3><div class="spinner"></div></div>
+      <div class="card" id="travel-card"><h3>🚗 Transportation fee by distance</h3><div class="spinner"></div></div>
       <div class="card" id="testers"><h3>🧪 App testers</h3><div class="spinner"></div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawTesters();
@@ -944,11 +944,11 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   async function drawTravel(d) {
     const box = $("#travel-card"); if (!box) return;
     try { d = d || await MB.rpc("mb_admin_travel", {}, { quiet: true }); }
-    catch (e) { box.innerHTML = `<h3>🚗 Travel fee by distance</h3><div class="small muted">Run SQL v1.35 to use travel fees.</div>`; return; }
+    catch (e) { box.innerHTML = `<h3>🚗 Transportation fee by distance</h3><div class="small muted">Run SQL v1.35 to use transportation fees.</div>`; return; }
     const tiers = d.tiers || [];
-    box.innerHTML = `<h3>🚗 Travel fee by distance</h3>
+    box.innerHTML = `<h3>🚗 Transportation fee by distance</h3>
       <div class="hint">The customer shares GPS, the therapist sets a base location, and the straight-line km gives the fee below. The therapist keeps 100% of it (commission is only on the massage price). Past the last distance, the booking is refused. No GPS or no base location = no fee.</div>
-      <div class="row" style="margin:8px 0"><span class="grow"><b>Travel fee is ${d.on ? "ON" : "OFF"}</b></span><label class="switch" style="margin:0"><input type="checkbox" id="tv-on" ${d.on ? "checked" : ""}><span></span></label></div>
+      <div class="row" style="margin:8px 0"><span class="grow"><b>Transportation fee is ${d.on ? "ON" : "OFF"}</b></span><label class="switch" style="margin:0"><input type="checkbox" id="tv-on" ${d.on ? "checked" : ""}><span></span></label></div>
       <div id="tv-rows">${tiers.map((t) => `<div class="row tv-r" style="gap:6px;margin-top:6px;align-items:center"><span class="small muted">up to</span><input class="tv-km" type="number" min="1" max="200" value="${Number(t[0])}" style="width:80px"><span class="small muted">km</span><span class="muted">₱</span><input class="tv-fee" type="number" min="0" max="5000" value="${Number(t[1])}" style="width:90px"><button class="btn sm light" data-tvdel="1">✕</button></div>`).join("")}</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm light" id="tv-add">+ Add a step</button><button class="btn sm" id="tv-save">Save</button></div>
       <div class="small muted" style="margin-top:8px">Farther than the last step: the therapist is too far and the booking is refused. ${d.with_base} of ${d.approved} approved therapists have set their base location.</div>`;
@@ -956,7 +956,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     box.onclick = async (e) => {
       if (e.target.dataset.tvdel) { const r = e.target.closest(".tv-r"); if (r) r.parentNode.removeChild(r); return; }
       if (e.target.id === "tv-add") { const rows = read(); const last = rows.length ? rows[rows.length - 1][0] : 0; drawTravel({ ...d, on: $("#tv-on", box).checked, tiers: rows.concat([[last + 10, 0]]) }); return; }
-      if (e.target.id === "tv-save") await MB.busy(e.target, async () => { const x = await MB.rpc("mb_admin_travel_save", { p_on: $("#tv-on", box).checked, p_tiers: read() }); MB.toast("Travel fee saved ✅"); drawTravel(x); });
+      if (e.target.id === "tv-save") await MB.busy(e.target, async () => { const x = await MB.rpc("mb_admin_travel_save", { p_on: $("#tv-on", box).checked, p_tiers: read() }); MB.toast("Transportation fee saved ✅"); drawTravel(x); });
     };
   }
   async function drawGeo(d) {
