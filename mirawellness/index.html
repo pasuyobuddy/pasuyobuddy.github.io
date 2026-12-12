@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.84">
+<link rel="stylesheet" href="style.css?v=1.85">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.84"></script>
-<script src="common.js?v=1.84"></script>
+<script src="config.js?v=1.85"></script>
+<script src="common.js?v=1.85"></script>
 <script>
 (function () {
   "use strict";
@@ -458,7 +458,9 @@
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
         <button class="btn sm light" id="b-gps" type="button" style="margin-top:8px">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
-        <div class="small muted">Optional. Helps your therapist find you, calculates the travel fee by distance, and shows they arrived at the right place. Saved once, never tracked.</div>
+        <div class="small muted" id="b-gps-note"><span id="b-gps-req" class="hide"><b style="color:var(--danger)">Required.</b> </span>Helps your therapist find you, calculates the travel fee by distance, and shows they arrived at the right place. Saved once, never tracked. Please book from where you will have the massage.</div>
+        <div id="b-map" class="hide" style="height:200px;border-radius:12px;margin-top:8px;border:1px solid var(--line,#ddd)"></div>
+        <div class="small hide" id="b-map-note" style="margin-top:6px"></div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div></div>
@@ -473,15 +475,51 @@
       <button class="btn block pill-lg" id="b-next">Continue</button>`;
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b || b.disabled) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
+    // map pin: the customer can drag it to the exact house; the travel fee updates
+    const leaf = () => new Promise((ok, no) => {
+      if (window.L) return ok();
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(l);
+      const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = () => ok(); sc.onerror = () => no(); document.head.appendChild(sc);
+    });
+    let mapObj = null, pin = null;
+    const feeNote = async () => {
+      const FL = S.form || {}, n = $("#b-map-note"); if (!n || !FL.lat) return;
+      const q = await MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: FL.lat, p_lng: FL.lng }, { quiet: true }).catch(() => null);
+      n.classList.remove("hide");
+      n.innerHTML = q && q.travel_too_far ? `<span style="color:var(--danger)">📍 This is too far from ${esc(S.therapist.display_name)} (${Number(q.travel_km)} km). Please choose a therapist closer to you.</span>`
+        : q && Number(q.travel_fee) > 0 ? `🚗 About <b>${Number(q.travel_km)} km</b> from ${esc(S.therapist.display_name)}. Travel fee: <b>${peso(q.travel_fee)}</b>. Drag the pin to your exact house if needed.`
+        : q && q.travel_has_base ? `🚗 About <b>${Number(q.travel_km)} km</b> from ${esc(S.therapist.display_name)}. No travel fee. Drag the pin to your exact house if needed.` : `Drag the pin to your exact house if needed.`;
+    };
+    const showMap = async () => {
+      const FL = S.form || {}; if (!FL.lat) return;
+      const box = $("#b-map"); box.classList.remove("hide");
+      try { await leaf(); } catch (x) { box.classList.add("hide"); return; }
+      if (!mapObj) {
+        const ci = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/"; L.Icon.Default.mergeOptions({ iconUrl: ci + "marker-icon.png", iconRetinaUrl: ci + "marker-icon-2x.png", shadowUrl: ci + "marker-shadow.png" });
+        mapObj = L.map(box, { zoomControl: true, attributionControl: true }).setView([FL.lat, FL.lng], 16);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapObj);
+        pin = L.marker([FL.lat, FL.lng], { draggable: true }).addTo(mapObj);
+        pin.on("dragend", () => { const p = pin.getLatLng(); S.form.lat = p.lat; S.form.lng = p.lng; feeNote(); });
+        mapObj.on("click", (ev) => { pin.setLatLng(ev.latlng); S.form.lat = ev.latlng.lat; S.form.lng = ev.latlng.lng; feeNote(); });
+      } else { mapObj.setView([FL.lat, FL.lng], 16); pin.setLatLng([FL.lat, FL.lng]); mapObj.invalidateSize(); }
+      setTimeout(() => mapObj.invalidateSize(), 200); feeNote();
+    };
     $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
-      navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); },
-        () => { btn.textContent = "📍 Use my current location"; MB.toast("We couldn't get your location. You can skip this.", true); }, { enableHighAccuracy: true, timeout: 10000 }); };
+      navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); showMap(); },
+        () => { btn.textContent = "📍 Use my current location"; MB.toast(S.needLoc ? "Please allow location. Tap the 🔒 next to the web address (or phone Settings → Apps → Mira Wellness → Permissions → Location) and choose Allow." : "We couldn't get your location. You can skip this.", true); }, { enableHighAccuracy: true, timeout: 10000 }); };
+    // does this therapist charge a travel fee by distance? then the location is required
+    S.needLoc = false;
+    MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: null, p_lng: null }, { quiet: true }).then((q) => {
+      S.needLoc = !!(q && q.travel_on !== false && q.travel_needs_gps);
+      const r = $("#b-gps-req"); if (r && S.needLoc) { r.classList.remove("hide"); const g = $("#b-gps"); if (g && !(S.form || {}).lat) g.className = "btn sm"; }
+    }).catch(() => {});
+    if ((S.form || {}).lat) showMap();
     const adBox = $("#addons"); if (adBox) adBox.onchange = () => { S.addonSel = $$("#addons input:checked").map((x) => Number(x.dataset.ad)); getQuote(false); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
     // Service Location folds away once it is filled in, so the page is not so long
     const locSum = () => { const ad = $("#b-addr").value.trim(), ar = $("#b-area").value, ph = $("#b-phone").value.trim(); $("#loc-sum").textContent = ad ? `${ad}, ${ar}${ph ? " · " + ph : ""}` : "Tap to add your address"; };
-    const locToggle = (open) => { const body = $("#loc-body"), o = open == null ? body.classList.contains("hide") : open; body.classList.toggle("hide", !o); $("#loc-chev").textContent = o ? "▴" : "▾"; $("#loc-h").style.marginBottom = o ? "10px" : "0"; $("#loc-sum").classList.toggle("hide", o); };
+    const locToggle = (open) => { const body = $("#loc-body"), o = open == null ? body.classList.contains("hide") : open; body.classList.toggle("hide", !o); $("#loc-chev").textContent = o ? "▴" : "▾"; $("#loc-h").style.marginBottom = o ? "10px" : "0"; $("#loc-sum").classList.toggle("hide", o); if (o && mapObj) setTimeout(() => mapObj.invalidateSize(), 60); };
     $("#loc-h").onclick = () => locToggle(); $("#loc-h").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); locToggle(); } };
     ["#b-addr", "#b-area", "#b-phone"].forEach((q) => { $(q).addEventListener("input", locSum); $(q).addEventListener("change", locSum); });
     $("#addr-pick").addEventListener("click", () => setTimeout(locSum, 0));
@@ -493,6 +531,7 @@
       if (addr.length < 8) return MB.toast("Please enter your full address.", true);
       if (!area) return MB.toast("Please choose your city.", true);
       if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
+      if (S.needLoc && !(S.form || {}).lat) { locToggle(true); const g = $("#b-gps"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); return MB.toast("Please tap “Use my current location” so we can compute the travel fee.", true); }
       S.form = { lat: (S.form || {}).lat, lng: (S.form || {}).lng, addr, area, phone, notes: $("#b-notes").value.trim(), fav: !!($("#b-fav") && $("#b-fav").checked), favLabel: $("#b-fav-l") ? $("#b-fav-l").value : "" };
       location.hash = "book/confirm";
     };
@@ -505,7 +544,7 @@
   // ---------- Step 3: confirm ----------
   async function pageConfirm() {
     const t = S.therapist, s = S.sel, F = S.form;
-    if (!F || !F.addr || !S.slot) { location.hash = "book"; return; }
+    if (!F || !F.addr || !S.slot || (S.needLoc && !F.lat)) { location.hash = "book"; return; }
     if (!S.pay || !online()) S.pay = online() ? "gcash" : "cash";
     view.innerHTML = `${pgHead("Confirm Booking", "#book")}${stepper(3)}
       <div class="card" id="summary"></div>
