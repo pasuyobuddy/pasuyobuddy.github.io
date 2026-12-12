@@ -136,5 +136,6 @@ Sounds in the library: Jingle, Message ding-ding, Soft bell, Mira voice, Singing
 
 ## Repeat unpaid customers (v1.45)
 1. SQL Editor → run `mirawellness/sql/mirawellness_repeat_unpaid_update_v1.45_20261212.sql` → `ok = 1`.
-2. The pauses stay as set in Admin → Settings (30 min, 1 h, 1 day). From the 3rd pause on, every admin gets a "⚠️ Repeat unpaid customer" notification.
-3. Admin → Customers has a **⚠️ Repeat unpaid** filter. **Block** now also blocks the customer's mobile number (a new account with the same number is blocked); **Unblock** frees the number.
+2. **Admin → Customers → "Repeat-unpaid rules"** is an ON / OFF switch. It starts **OFF** (closed testing): no pauses, no alerts, blocked numbers not checked. Turn it ON before you go live.
+3. The pauses stay as set in Admin → Settings (30 min, 1 h, 1 day). From the 3rd pause on, every admin gets a "⚠️ Repeat unpaid customer" notification.
+4. Admin → Customers has a **⚠️ Repeat unpaid** filter. **Block** now also blocks the customer's mobile number (a new account with the same number is blocked); **Unblock** frees the number.

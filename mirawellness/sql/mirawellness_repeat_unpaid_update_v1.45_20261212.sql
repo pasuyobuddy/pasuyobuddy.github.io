@@ -5,9 +5,31 @@
 --   * Admin > Customers: new "Repeat unpaid" list (customers who were paused, or left accepted bookings unpaid 3+ times).
 --   * Blocking a customer also blocks their mobile number: a new account using the same number is blocked automatically.
 --     Unblocking removes the number from the list.
+--   * ONE SWITCH in Admin > Customers: "Repeat-unpaid rules" ON / OFF. It starts OFF (closed testing). When OFF: nobody is paused for
+--     unpaid bookings (existing pauses no longer stop bookings), no admin alerts, and the blocked-number check is skipped.
+--     The Block / Unblock buttons still work for the account itself. The pause lengths are Admin > Settings as before.
 -- How to run: Supabase > SQL Editor > New query > paste ALL > Run. Safe to run again. Ends with ok = 1.
 -- Needs v1.28 first.
 -- =====================================================================
+
+-- 0. the switch (OFF while testing; turn it ON in Admin > Customers)
+insert into public.mb_settings (key, value) values ('unpaid_rules_on', '0') on conflict (key) do nothing;
+create or replace function public.mb_unpaid_rules_on()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select value from mb_settings where key = 'unpaid_rules_on'), '0') = '1';
+$$;
+create or replace function public.mb_admin_unpaid_rules(p_on boolean default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform mb_require_admin();
+  if p_on is not null then
+    insert into mb_settings (key, value) values ('unpaid_rules_on', case when p_on then '1' else '0' end)
+      on conflict (key) do update set value = excluded.value;
+  end if;
+  return jsonb_build_object('on', mb_unpaid_rules_on());
+end $$;
+revoke all on function public.mb_admin_unpaid_rules(boolean) from public, anon;
+grant execute on function public.mb_admin_unpaid_rules(boolean) to authenticated;
 
 -- 1. blocked numbers --------------------------------------------------------------------
 create table if not exists public.mb_blocked_phones (
@@ -27,7 +49,7 @@ $$;
 create or replace function public.mb_profiles_blocked_phone()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if mb_norm_phone(new.phone) <> '' and exists (select 1 from mb_blocked_phones where phone = mb_norm_phone(new.phone)) then new.blocked := true; end if;
+  if mb_unpaid_rules_on() and mb_norm_phone(new.phone) <> '' and exists (select 1 from mb_blocked_phones where phone = mb_norm_phone(new.phone)) then new.blocked := true; end if;
   return new;
 end $$;
 drop trigger if exists mb_profiles_blocked_phone on public.mb_profiles;
@@ -59,6 +81,7 @@ create or replace function public.mb_unpaid_pause_check()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare p mb_profiles; n int; v_lvl int; v_min int; v_until timestamptz; v_dur text; v_lim int := mb_setting_int('unpaid_limit', 3); a record;
 begin
+  if not mb_unpaid_rules_on() then return new; end if;
   select * into p from mb_profiles where id = new.customer_id for update;
   if not found then return new; end if;
   select count(*) into n from mb_bookings b
@@ -87,6 +110,29 @@ begin
   end if;
   return new;
 end $$;
+
+-- the request check: an unpaid pause only stops bookings while the switch is ON
+create or replace function public.mb_bookings_request()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce((select value from mb_settings where key = 'pay_after_accept'), '1') = '1' and new.status = 'awaiting_payment' and new.paid_at is null then
+    new.status := 'pending';
+  end if;
+  if mb_unpaid_rules_on() and (select unpaid_pause_until from mb_profiles where id = new.customer_id) > now() then
+    raise exception 'New bookings are paused until %. Please try again then.', mb_pause_when((select unpaid_pause_until from mb_profiles where id = new.customer_id));
+  end if;
+  if coalesce((select owed_amount from mb_profiles where id = new.customer_id), 0) > 0 then
+    raise exception 'You have an unpaid no-show fee (₱%). Please contact support to settle it, then you can book again.', (select owed_amount from mb_profiles where id = new.customer_id)::int;
+  end if;
+  if (select count(*) from mb_disputes d where d.customer_id = new.customer_id and d.status = 'approved'
+        and d.decided_at > greatest(now() - interval '60 days', coalesce((select noshow_cleared_at from mb_profiles where id = new.customer_id), '-infinity'::timestamptz))) >= mb_setting_int('customer_noshow_limit', 2)
+     and (select max(d.decided_at) from mb_disputes d where d.customer_id = new.customer_id and d.status = 'approved') > now() - make_interval(days => mb_setting_int('noshow_pause_days', 7)) then
+    raise exception 'New bookings are paused after repeated no-shows until %. Please try again then.',
+      mb_pause_when((select max(d.decided_at) from mb_disputes d where d.customer_id = new.customer_id and d.status = 'approved') + make_interval(days => mb_setting_int('noshow_pause_days', 7)));
+  end if;
+  return new;
+end $$;
+revoke all on function public.mb_bookings_request() from public, anon, authenticated;
 
 -- 3. admin customer list: two more fields -------------------------------------------------
 create or replace function public.mb_admin_customers(p_search text default '')
@@ -119,4 +165,5 @@ grant execute on function public.mb_admin_customers(text) to authenticated;
 
 select case when exists (select 1 from pg_tables where tablename = 'mb_blocked_phones')
              and exists (select 1 from pg_trigger where tgname = 'mb_profiles_blocked_phone')
+             and exists (select 1 from pg_proc where proname = 'mb_admin_unpaid_rules')
              and (select prosrc from pg_proc where proname = 'mb_unpaid_pause_check') like '%Repeat unpaid customer%' then 1 else 0 end as ok;
