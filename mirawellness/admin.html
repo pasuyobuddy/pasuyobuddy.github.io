@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.85">
+<link rel="stylesheet" href="style.css?v=1.86">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.85"></script>
-<script src="common.js?v=1.85"></script>
+<script src="config.js?v=1.86"></script>
+<script src="common.js?v=1.86"></script>
 <script>
 (function () {
   "use strict";
@@ -607,12 +607,14 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           .map(([k, l, dflt]) => `<label>${esc(l)}</label><div class="row"><input data-k2="${k}" value="${esc(s[k] ?? dflt)}" class="grow"><button class="btn sm light" data-save3="${k}">Save</button></div>`).join("")}
         <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes.</div></div>
       <div class="card" id="addon-card"><h3>✨ Add-on services</h3><div class="spinner"></div></div>
+      <div class="card" id="sound-card"><h3>🔔 Notification sounds</h3><div class="spinner"></div></div>
       <div class="card" id="travel-card"><h3>🚗 Travel fee by distance</h3><div class="spinner"></div></div>
       <div class="card" id="testers"><h3>🧪 App testers</h3><div class="spinner"></div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawTesters();
     drawAddons();
     drawTravel();
+    drawSounds();
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
@@ -868,6 +870,30 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         p_max_off: Number($("#vf-m", body).value) || null, p_min_price: Number($("#vf-mp", body).value) || 0, p_starts: dOut($("#vf-a", body).value), p_ends: dOut($("#vf-b", body).value, true),
         p_max_uses: Number($("#vf-u", body).value) || null, p_per_user: Number($("#vf-pu", body).value) || 1, p_new_only: $("#vf-n", body).checked, p_active: $("#vf-on", body).checked });
       MB.closeModal(); MB.toast("Voucher saved ✅"); pPromos();
+    }).catch(() => {});
+  }
+
+  // ---------- Notification sounds (Settings) ----------
+  const SOUNDS = [["jingle", "Jingle", "Soft Jingle Bells"], ["message", "Message ding-ding", "Three soft dings"], ["general", "Soft bell", "Gentle bell"], ["voice", "Mira voice", "\"Mira Mira Wellness\""],
+    ["bowl", "Singing bowl", "Calm meditation bowl"], ["chimes", "Wind chimes", "Light, airy chimes"], ["harp", "Harp", "Soft rising notes"], ["marimba", "Marimba", "Warm, friendly tune"], ["piano", "Calm piano", "A few gentle notes"]];
+  async function drawSounds() {
+    const box = $("#sound-card"); if (!box) return;
+    let cur; try { cur = await MB.rpc("mb_sound_prefs", {}, { quiet: true }); } catch (e) { cur = null; }
+    if (!cur) { box.innerHTML = `<h3>🔔 Notification sounds</h3><div class="hint">Run the sound SQL (v1.42) first, then reload this page.</div>`; return; }
+    const kinds = [["booking", "New booking", "New bookings and accepted bookings."], ["message", "Chat message", "Messages from the therapist or customer."], ["general", "Everything else", "Reminders, refunds, wallet and other updates."]];
+    const opts = (v) => SOUNDS.map(([id, n, d]) => `<option value="${id}" ${id === v ? "selected" : ""}>${esc(n)} · ${esc(d)}</option>`).join("");
+    box.innerHTML = `<h3>🔔 Notification sounds</h3>
+      <div class="hint">Pick the sound for each type, tap ▶ to listen, then Save. Phones with the new app get the change the next time they open it. No new app upload is needed. Version now: <b>${Number(cur.version)}</b>.</div>
+      ${kinds.map(([k, l, h]) => `<label>${esc(l)}</label><div class="row"><select class="grow" data-snd="${k}">${opts(cur[k])}</select><button class="btn sm light" type="button" data-play="${k}" aria-label="Play ${esc(l)}">▶</button></div><div class="hint">${esc(h)}</div>`).join("")}
+      <button class="btn block" id="snd-save" style="margin-top:10px">Save sounds</button>`;
+    let au = null;
+    box.onclick = (e) => { const b = e.target.closest("[data-play]"); if (!b) return;
+      const id = $(`[data-snd="${b.dataset.play}"]`, box).value;
+      try { if (au) au.pause(); au = new Audio("mira-" + id + ".mp3?v=" + MB.version); au.volume = 0.8; au.play().catch(() => MB.toast("Tap again to play.", true)); } catch (x) {} };
+    $("#snd-save").onclick = (e) => MB.busy(e.target, async () => {
+      const g = (k) => $(`[data-snd="${k}"]`, box).value;
+      const r = await MB.rpc("mb_admin_save_sounds", { p_booking: g("booking"), p_message: g("message"), p_general: g("general") });
+      MB.toast("Sounds saved ✅ Version " + Number(r.version)); drawSounds();
     }).catch(() => {});
   }
 

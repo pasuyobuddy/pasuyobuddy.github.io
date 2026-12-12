@@ -126,3 +126,10 @@ To change a sound:
 3. Done. The in-app sound changes right away. Phones get the new push sound the next time they open the app
    (the app downloads it, makes new channels `mira_<kind>_v<N>`, and tells the server its version).
 Phones that have not opened the app yet keep their old sound. Android 9 and older always use the built-in sounds.
+
+## Choosing the alert sounds in Admin (v1.86)
+1. SQL Editor → run `mirawellness/sql/mirawellness_sounds_update_v1.42_20261212.sql` → `ok = 1`.
+2. Admin → Settings → **🔔 Notification sounds**: pick a sound for New booking, Chat message and Everything else, tap ▶ to listen, then **Save sounds**.
+3. Phones with the new app take the change the next time they open it. The website plays it right away.
+Sounds in the library: Jingle, Message ding-ding, Soft bell, Mira voice, Singing bowl, Wind chimes, Harp, Marimba, Calm piano (files `mira-<name>.mp3`).
+`sounds.json` stays as a backup for phones that cannot reach the database.
