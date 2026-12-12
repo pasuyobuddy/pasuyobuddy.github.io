@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.93">
+<link rel="stylesheet" href="style.css?v=1.94">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.93"></script>
-<script src="common.js?v=1.93"></script>
+<script src="config.js?v=1.94"></script>
+<script src="common.js?v=1.94"></script>
 <script>
 (function () {
   "use strict";
@@ -499,8 +499,7 @@
     const quoteAt = (lat, lng) => MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: lat, p_lng: lng }, { quiet: true }).catch(() => null);
     const distText = (q) => !q ? null
       : q.travel_too_far ? { bad: true, text: `📍 About <b>${Number(q.travel_km)} km</b> from ${nm()}. That is too far for ${nm()}. Move the pin closer, or find a therapist near you.` }
-      : Number(q.travel_fee) > 0 ? { text: `🚗 About <b>${Number(q.travel_km)} km</b> from ${nm()}. Transportation fee: <b>${peso(q.travel_fee)}</b>.` }
-      : q.travel_has_base ? { text: `🚗 About <b>${Number(q.travel_km)} km</b> from ${nm()}. Transportation fee: <b>Free</b>.` } : null;
+      : null;   // the km and the fee are shown only on the final Booking Summary, not while pinning
     const feeNote = async () => {
       const FL = S.form || {}, n = $("#b-map-note"); if (!n) return; if (!FL.lat) { n.classList.add("hide"); return; }
       const r = distText(await quoteAt(FL.lat, FL.lng)); if (!r) { n.classList.add("hide"); return; }
