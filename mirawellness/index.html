@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.92">
+<link rel="stylesheet" href="style.css?v=1.93">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.92"></script>
-<script src="common.js?v=1.92"></script>
+<script src="config.js?v=1.93"></script>
+<script src="common.js?v=1.93"></script>
 <script>
 (function () {
   "use strict";
@@ -509,13 +509,13 @@
     const drawLoc = () => {
       const el = $("#b-loccard"); if (!el) return; const FL = S.form || {}, ad = $("#b-addr").value.trim();
       el.innerHTML = FL.lat && ad ? `<div class="loc-set"><div><b>${esc(ad)}</b><div class="small" style="color:var(--ok)">📍 Pin saved on the map ✅</div></div><button class="btn sm light" id="b-setloc" type="button">Change</button></div>`
-        : `<button class="btn block ${S.needLoc ? "" : "light"}" id="b-setloc" type="button">📍 Set your location</button><div class="small muted" style="margin-top:6px">${FL.lat ? "📍 Your pin is saved. Tap the button to type your address." : "Put the pin on your house and type your address."} We use the pin to calculate the transportation fee for the distance.${ad && !FL.lat ? `<br>Address so far: <b>${esc(ad)}</b>` : ""}</div>`;
+        : `<button class="btn block ${S.needLoc ? "" : "light"}" id="b-setloc" type="button">📍 Set your location</button><div class="small muted" style="margin-top:6px">${FL.lat ? "📍 Your pin is saved. Tap the button to type your address." : "Pin your exact place so your therapist can find you faster."}${ad && !FL.lat ? `<br>Address so far: <b>${esc(ad)}</b>` : ""}</div>`;
       $("#b-setloc").onclick = pickOnMap; feeNote();
     };
     const nearMe = (lat, lng) => nearList(lat, lng, S.sel && S.sel.type_id);
     const pickOnMap = () => { const FL = S.form || {};
       MB.pickMap({ title: "Where will the massage be?", lat: FL.lat, lng: FL.lng, city: $("#b-area").value, saveText: "Use this place", address: $("#b-addr").value,
-        hint: "Zoom in and move the map so the 📍 pin is on your house, then type your address below.",
+        hint: "Pin your exact place so your therapist can find you faster. Move the map so the 📍 is on your house, then type your address below.",
         check: async (lat, lng) => distText(await quoteAt(lat, lng)),
         onNear: (lat, lng) => nearMe(lat, lng),
         onSave: async (lat, lng, addr) => { S.form = S.form || {}; S.form.lat = lat; S.form.lng = lng; const a = $("#b-addr"); a.value = addr; a.dispatchEvent(new Event("input")); autoCity(lat, lng); drawLoc(); } }); };
