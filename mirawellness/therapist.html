@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.86">
+<link rel="stylesheet" href="style.css?v=1.87">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.86"></script>
-<script src="common.js?v=1.86"></script>
+<script src="config.js?v=1.87"></script>
+<script src="common.js?v=1.87"></script>
 <script>
 (function () {
   "use strict";
@@ -236,8 +236,14 @@
       navigator.geolocation.getCurrentPosition(async (pos) => {
         try { await MB.rpc("mb_set_my_base", { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }); MB.toast("Base location saved ✅"); if (done) done(); } catch (x) {}
         res();
-      }, () => { MB.toast("Please allow location access, then try again.", true); res(); }, { enableHighAccuracy: true, timeout: 15000 });
+      }, () => { MB.toast("Location is off, so pick your place on the map instead.", true); res(); openBaseMap(done); }, { enableHighAccuracy: true, timeout: 15000 });
     }));
+  }
+  // pick the base location on a map (works without GPS or the location permission)
+  function openBaseMap(done) {
+    return MB.pickMap({ title: "Set your base location", city: (S.t && S.t.area) || "", saveText: "Save base location",
+      hint: "Zoom in and move the map so the 📍 pin is on your house (or where you usually start). Customers never see it.",
+      onSave: async (lat, lng) => { await MB.rpc("mb_set_my_base", { p_lat: lat, p_lng: lng }); MB.toast("Base location saved ✅"); if (done) done(); } });
   }
   async function pageHome() {
     view.innerHTML = `${statusBanner()}<div class="hero2"><div class="txt"><div class="small" style="color:#0F5132;font-weight:600">Welcome back,</div><h1>${esc((S.t.display_name || "").split(" ")[0])}! 👋</h1><div class="line"></div><p>Relax · Heal · Earn</p></div></div><div id="h"><div class="spinner"></div></div>`;
@@ -266,13 +272,14 @@
         <a class="tile" href="#promos"><span class="ti">${IC.tag}</span><b>Promos</b></a>
         <a class="tile" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ti">${IC.help}</span><b>Support</b></a>
       </div>
-      ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : c[2] === "base" ? `<button class="btn sm" id="h-base">📍 Set now</button>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
+      ${todo.length ? `<div class="card"><h3>Finish your setup</h3>${todo.map((c) => `<div class="list-item row"><span>⬜</span><span class="grow">${esc(c[1])}</span>${c[2] === "push" ? `<button class="btn sm" id="h-push">Turn on</button>` : c[2] === "base" ? `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="h-base">📍 Set now</button><button class="btn sm light" id="h-basemap">🗺️ Map</button></span>` : `<a class="btn sm light" href="${c[2]}">Open</a>`}</div>`).join("")}</div>` : ""}
       <h2>New requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       ${req.length ? req.map(bookingCard).join("") : `<div class="card muted small">No new requests right now.</div>`}
       ${next ? `<h2>Next booking</h2>${bookingCard(next)}` : ""}`;
     bindRel(); checkRules();
     const hp = $("#h-push"); if (hp) hp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) pageHome(); });
     const hb = $("#h-base"); if (hb) hb.onclick = (e) => saveBase(e, pageHome);
+    const hm = $("#h-basemap"); if (hm) hm.onclick = () => openBaseMap(pageHome);
     $("#h").onclick = onBookingAction;
   }
 
@@ -646,7 +653,7 @@
       <details class="card lr-fold" id="addons-card"><summary><span class="lr-ic">✨</span><div class="grow"><b>Add-on services</b><div class="small muted">Hot stone, cupping, oil and more</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <div class="small muted" style="margin:12px 0 8px">Extras customers can add to a booking (like hot stone). Turn on what you offer and set <b>your own</b> price. The price is added to the booking total.</div>
         <div id="ad-list"><div class="spinner"></div></div><button class="btn block gold hide" id="ad-save" style="margin-top:10px">Save add-ons</button></div></details>
-      <div class="card row" id="base-box" style="margin:0 0 10px;background:#F4FAF6;gap:10px;align-items:center"><span style="font-size:22px">📍</span><div class="grow"><b>Base location</b><div class="small muted" id="base-st">Checking…</div></div><button class="btn sm" id="base-btn" type="button">Set</button></div>
+      <div class="card row" id="base-box" style="margin:0 0 10px;background:#F4FAF6;gap:10px;align-items:center"><span style="font-size:22px">📍</span><div class="grow"><b>Base location</b><div class="small muted" id="base-st">Checking…</div></div><div style="display:grid;gap:6px"><button class="btn sm" id="base-btn" type="button">📍 My location</button><button class="btn sm light" id="base-map" type="button">🗺️ Pick on map</button></div></div>
       <details class="card lr-fold" id="area-card"><summary><span class="lr-ic">📍</span><div class="grow"><b>Service area</b><div class="small muted" id="area-sum">Default: ${esc(S.t.area || "—")}</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <div class="small muted" style="margin:12px 0 0">📍 Your default service city is <b>${esc(S.t.area)}</b> (change it in <a href="#profile">Profile</a>). Add other cities you also go to:</div>
         ${otherHtml()}
@@ -683,12 +690,12 @@
     wireAreas();
     const baseSt = (x) => {
       const e = $("#base-st"), b = $("#base-btn"); if (!e) return;
-      e.innerHTML = !x || x.on === false ? "Travel fees are off right now." : x.set ? "✅ Saved. You keep 100% of the travel fee." : "⚠️ Not set. Stand at home, tap Set. Customers can't be charged a travel fee until then.";
-      if (b) b.textContent = x && x.set ? "Update" : "Set";
-      if (b && x && x.on === false) b.classList.add("hide");
+      e.innerHTML = !x || x.on === false ? "Travel fees are off right now." : x.set ? "✅ Saved. You keep 100% of the travel fee." : "⚠️ Not set. Tap My location (stand at home) or Pick on map. Customers can't be charged a travel fee until then.";
+      if (b && x && x.on === false) { b.classList.add("hide"); const m = $("#base-map"); if (m) m.classList.add("hide"); }
     };
     MB.rpc("mb_my_base", {}, { quiet: true }).then(baseSt).catch(() => { const bb = $("#base-box"); if (bb) bb.classList.add("hide"); });
     $("#base-btn").onclick = (e) => saveBase(e, () => baseSt({ set: true, on: true }));
+    $("#base-map").onclick = () => openBaseMap(() => baseSt({ set: true, on: true }));
     $("#area-save").onclick = (e) => MB.busy(e.target, async () => {
       await MB.rpc("mb_set_service_areas", { p_areas: [...S.areas2()].filter((x) => x !== S.t.area) });
       MB.toast("Service area saved ✅"); pageServices();

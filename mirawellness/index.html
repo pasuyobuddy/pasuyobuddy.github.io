@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.86">
+<link rel="stylesheet" href="style.css?v=1.87">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.86"></script>
-<script src="common.js?v=1.86"></script>
+<script src="config.js?v=1.87"></script>
+<script src="common.js?v=1.87"></script>
 <script>
 (function () {
   "use strict";
@@ -457,7 +457,8 @@
         <select id="b-area">${MB.cityOptions(area0)}</select>
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
-        <button class="btn sm light" id="b-gps" type="button" style="margin-top:8px">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm light" id="b-gps" type="button">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
+          <button class="btn sm light" id="b-pick" type="button">🗺️ Pick on map</button></div>
         <div class="small muted" id="b-gps-note"><span id="b-gps-req" class="hide"><b style="color:var(--danger)">Required.</b> </span>Helps your therapist find you, calculates the travel fee by distance, and shows they arrived at the right place. Saved once, never tracked. Please book from where you will have the massage.</div>
         <div id="b-map" class="hide" style="height:200px;border-radius:12px;margin-top:8px;border:1px solid var(--line,#ddd)"></div>
         <div class="small hide" id="b-map-note" style="margin-top:6px"></div>
@@ -506,7 +507,13 @@
     };
     $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
       navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); showMap(); },
-        () => { btn.textContent = "📍 Use my current location"; MB.toast(S.needLoc ? "Please allow location. Tap the 🔒 next to the web address (or phone Settings → Apps → Mira Wellness → Permissions → Location) and choose Allow." : "We couldn't get your location. You can skip this.", true); }, { enableHighAccuracy: true, timeout: 10000 }); };
+        () => { btn.textContent = "📍 Use my current location"; MB.toast("Location is off, so please pick your place on the map.", true); pickOnMap(); }, { enableHighAccuracy: true, timeout: 10000 }); };
+    // or choose the place on a map (no GPS or permission needed)
+    const pickOnMap = () => { const FL = S.form || {};
+      MB.pickMap({ title: "Where will the massage be?", lat: FL.lat, lng: FL.lng, city: $("#b-area").value, saveText: "Use this place",
+        hint: "Zoom in and move the map so the 📍 pin is on your house. We use it to find you and work out the travel fee.",
+        onSave: async (lat, lng) => { S.form = S.form || {}; S.form.lat = lat; S.form.lng = lng; const g = $("#b-gps"); if (g) g.textContent = "📍 Location saved ✅"; showMap(); } }); };
+    $("#b-pick").onclick = pickOnMap;
     // does this therapist charge a travel fee by distance? then the location is required
     S.needLoc = false;
     MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: null, p_lng: null }, { quiet: true }).then((q) => {
