@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.89";
+  MB.version = C.appVersion || "1.90";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -63,27 +63,58 @@
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; l.onload = one; l.onerror = one; document.head.appendChild(l);
     const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = one; sc.onerror = () => no(new Error("map")); document.head.appendChild(sc);
   });
-  // opts: { title, hint, saveText, lat, lng, city, onSave(lat, lng) }. The pin stays in the middle; the person moves the map under it.
+  // opts: { title, hint, saveText, lat, lng, city, address (set it, even "", to also ask for the address), addressHint,
+  //         check(lat,lng) -> {text, bad}, onNear(lat,lng), onSave(lat, lng, address) }. The pin stays in the middle; the person moves the map under it.
   MB.pickMap = async (o) => {
     const ov = document.createElement("div"); ov.className = "pk-ov";
+    const askAddr = typeof o.address === "string";
     ov.innerHTML = `<div class="pk-head"><b>${MB.esc(o.title || "Pick a place")}</b><button type="button" class="pk-x" aria-label="Close">✕</button></div>
       <div class="pk-hint">${MB.esc(o.hint || "Zoom in and move the map so the pin is on the exact place.")}</div>
       <form class="pk-search" autocomplete="off"><input type="search" id="pk-q" placeholder="Search your street, barangay or place" enterkeyhint="search"><button type="submit" class="btn sm" id="pk-go">Search</button></form>
       <div class="pk-res hide" id="pk-res"></div>
-      <div class="pk-map"><div class="pk-load">Loading the map…</div><div class="pk-pin" aria-hidden="true">📍</div></div>
-      <div class="pk-foot"><button type="button" class="btn block" id="pk-save">${MB.esc(o.saveText || "Save this place")}</button></div>`;
+      <div class="pk-map"><div class="pk-load">Loading the map…</div><div class="pk-pin" aria-hidden="true">📍</div><button type="button" class="pk-me" id="pk-me">📍 My location</button></div>
+      <div class="pk-msg hide" id="pk-msg" role="status"></div>
+      <div class="pk-foot">${askAddr ? `<label for="pk-addr" class="small" style="margin:0 0 4px;display:block"><b>Your address</b> <span class="muted">(house/unit no., street, barangay, landmark)</span></label><textarea id="pk-addr" rows="2" placeholder="${MB.esc(o.addressHint || "e.g. Lot 7 Phase 5, Centennial 2, near the basketball court")}">${MB.esc(o.address)}</textarea>` : ""}<button type="button" class="btn block" id="pk-save">${MB.esc(o.saveText || "Save this place")}</button></div>`;
     document.body.appendChild(ov);
     const close = () => { try { ov.parentNode && ov.parentNode.removeChild(ov); } catch (e) {} document.removeEventListener("keydown", esc); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", esc);
     ov.querySelector(".pk-x").onclick = close;
+    // messages are shown inside this screen (the normal toast would be hidden behind it)
+    const msg = ov.querySelector("#pk-msg");
+    const say = (html, bad) => { msg.classList.remove("hide"); msg.classList.toggle("bad", !!bad); msg.innerHTML = html; };
+    const unsay = () => { msg.classList.add("hide"); msg.innerHTML = ""; };
     try { await MB.loadLeaflet(); } catch (e) { MB.toast("The map could not load. Check your internet and try again.", true); close(); return; }
     const box = ov.querySelector(".pk-map"); const start = o.lat && o.lng ? [o.lat, o.lng] : MB.cityCenter(o.city);
+    const MINZ = 14;   // about 3 km across on a phone; the exact house is then set with the address
     const map = L.map(box, { zoomControl: true, attributionControl: true, center: start, zoom: o.lat && o.lng ? 17 : 15 });
     map.invalidateSize(); map.setView(start, o.lat && o.lng ? 17 : 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
     const ld = ov.querySelector(".pk-load"); if (ld) ld.style.display = "none";
     setTimeout(() => { map.invalidateSize(); map.setView(map.getCenter(), map.getZoom()); }, 150);
+    const saveBtn = ov.querySelector("#pk-save");
+    // after every move: too wide? too far from the therapist?
+    let tok = 0, blocked = false;
+    const refresh = async () => {
+      const my = ++tok, c = map.getCenter();
+      if (map.getZoom() < MINZ) { blocked = true; say("🔍 Zoom in a little more (tap <b>+</b>) so the pin is on your place.", true); return; }
+      if (!o.check) { blocked = false; unsay(); return; }
+      let r = null; try { r = await o.check(Number(c.lat.toFixed(6)), Number(c.lng.toFixed(6))); } catch (x) {}
+      if (my !== tok) return;
+      blocked = !!(r && r.bad);
+      if (!r || !r.text) unsay();
+      else say(r.text + (r.bad && o.onNear ? ` <div style="margin-top:8px"><button type="button" class="btn sm" id="pk-near">Find therapists near me</button></div>` : ""), !!r.bad);
+      const nb = ov.querySelector("#pk-near"); if (nb) nb.onclick = () => { const cc = map.getCenter(); close(); o.onNear(Number(cc.lat.toFixed(6)), Number(cc.lng.toFixed(6))); };
+    };
+    let tm = null; map.on("moveend", () => { clearTimeout(tm); tm = setTimeout(refresh, 250); });
+    refresh();
+    // use the phone's GPS if it works; if not, say so here
+    ov.querySelector("#pk-me").onclick = (e) => {
+      if (!navigator.geolocation) return say("Location is not available on this phone. Search for your place or move the map by hand.", true);
+      const b = e.target; b.disabled = true; say("Finding you…");
+      navigator.geolocation.getCurrentPosition((p) => { b.disabled = false; map.setView([p.coords.latitude, p.coords.longitude], 17); },
+        () => { b.disabled = false; say("We could not get your location. Search for your place or move the map by hand.", true); }, { enableHighAccuracy: true, timeout: 10000 });
+    };
     // search a place name or street (OpenStreetMap search, Philippines first)
     const res = ov.querySelector("#pk-res"), qi = ov.querySelector("#pk-q");
     const find = async (q, withCity) => {
@@ -92,7 +123,7 @@
       return r.ok ? r.json() : [];
     };
     ov.querySelector(".pk-search").onsubmit = async (e) => {
-      e.preventDefault(); const q = qi.value.trim(); if (q.length < 3) { MB.toast("Type at least 3 letters to search.", true); return; }
+      e.preventDefault(); const q = qi.value.trim(); if (q.length < 3) { say("Type at least 3 letters to search.", true); return; }
       const go = ov.querySelector("#pk-go"); go.disabled = true; res.classList.remove("hide"); res.innerHTML = `<div class="pk-r muted">Searching…</div>`;
       try {
         let list = await find(q, true); if (!list.length) list = await find(q, false);
@@ -102,11 +133,15 @@
       go.disabled = false;
     };
     res.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const x = (res._list || [])[Number(b.dataset.i)]; if (!x) return;
-      map.setView([Number(x.lat), Number(x.lon)], 17); res.classList.add("hide"); qi.blur(); };
-    ov.querySelector("#pk-save").onclick = (e) => MB.busy(e.target, async () => {
+      map.setView([Number(x.lat), Number(x.lng || x.lon)], 17); res.classList.add("hide"); qi.blur(); };
+    saveBtn.onclick = (e) => MB.busy(e.target, async () => {
       const c = map.getCenter();
-      if (map.getZoom() < 15) { MB.toast("Please zoom in closer so the pin is on the exact place.", true); return; }
-      await o.onSave(Number(c.lat.toFixed(6)), Number(c.lng.toFixed(6))); close();
+      if (map.getZoom() < MINZ) { say("🔍 Zoom in a little more (tap <b>+</b>) so the pin is on your place.", true); return; }
+      if (blocked) { msg.scrollIntoView({ block: "nearest" }); return; }
+      let addr = "";
+      if (askAddr) { addr = ov.querySelector("#pk-addr").value.trim(); if (addr.length < 8) { say("Please type your address (house/unit no., street, barangay) under the map.", true); ov.querySelector("#pk-addr").focus(); return; } }
+      try { await o.onSave(Number(c.lat.toFixed(6)), Number(c.lng.toFixed(6)), addr); } catch (x) { say(MB.esc((x && x.message) || "Could not save. Please try again."), true); return; }
+      close();
     }).catch(() => {});
   };
   // clean line icons for setting rows (no emoji)
