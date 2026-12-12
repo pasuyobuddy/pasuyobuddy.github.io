@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.91">
+<link rel="stylesheet" href="style.css?v=1.92">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.91"></script>
-<script src="common.js?v=1.91"></script>
+<script src="config.js?v=1.92"></script>
+<script src="common.js?v=1.92"></script>
 <script>
 (function () {
   "use strict";
@@ -323,8 +323,7 @@
     view.innerHTML = `${pgHead("Book a Massage", "#pick")}${stepper(1)}
       <div class="hero2 hero3" style="--hero-img:url(${MB.typeImg(ty.name)});min-height:170px"><div class="txt"><h1>${tName(ty.name)}</h1><p>${esc(ty.description || "")}</p></div></div>
       <div class="step"><span class="no">1</span><h2>Where are you? 📍</h2></div>
-      <button class="btn block light" id="near-me" type="button" style="margin-bottom:12px">📍 Near me · find the closest therapist</button>
-      <div class="chips wrapchips region-pick hide" id="regions"></div>
+      <div class="chips wrapchips region-pick" id="regions"></div>
       <div class="city-grid" id="cities"><div class="spinner"></div></div>
       <div id="step2" class="hide">
         <div class="step"><span class="no">2</span><h2>Choose your therapist</h2></div>
@@ -334,9 +333,6 @@
         </div>
         <div id="list"></div>
       </div>`;
-    $("#near-me").onclick = () => MB.pickMap({ title: "Where will the massage be?", city: f.area || "", saveText: "Show therapists near this pin",
-      hint: "Tap 📍 My location, or search and move the map so the pin is on your house. We then show the closest therapists.",
-      onSave: async (lat, lng) => { nearList(lat, lng, ty.id); } });
     const counts = await MB.rpc("mb_area_counts", { p_type: ty.id, p_gender: null }, { quiet: true }).catch(() => null);
     const n = {}; if (counts) counts.areas.forEach((x) => { n[x.area] = x.n; });
     if (f.area && counts && !n[f.area]) f.area = "";   // remembered city has none of this massage
@@ -352,13 +348,18 @@
       const cities = cur ? cur.cities : MB.AREAS;
       el.innerHTML = cities.map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("");
     };
+    const nearChip = `<button type="button" class="chip chip-near" id="near-me">📍 Near me</button>`;
+    rg.innerHTML = nearChip;
+    const nearGo = () => MB.pickMap({ title: "Where will the massage be?", city: f.area || "", saveText: "Show therapists near this pin",
+      hint: "Tap 📍 My location, or search and move the map so the pin is on your house. We then show the closest therapists.",
+      onSave: async (lat, lng) => { nearList(lat, lng, ty.id); } });
     if (groups.length > 1) {
-      rg.classList.remove("hide");
-      rg.innerHTML = groups.map((g) => `<button type="button" class="chip ${g === cur ? "on" : ""}" data-g="${esc(gk(g))}">${esc(g.label)}${counts ? ` (${total(g)})` : ""}</button>`).join("");
+      rg.innerHTML = groups.map((g) => `<button type="button" class="chip ${g === cur ? "on" : ""}" data-g="${esc(gk(g))}">${esc(g.label)}${counts ? ` (${total(g)})` : ""}</button>`).join("") + nearChip;
       rg.onclick = (e) => { const b = e.target.closest("[data-g]"); if (!b) return; cur = groups.find((g) => gk(g) === b.dataset.g);
         try { localStorage.setItem("mb_region", b.dataset.g); } catch (y) {}
-        $$("#regions .chip").forEach((x) => x.classList.toggle("on", x === b)); drawCities(); };
+        $$("#regions [data-g]").forEach((x) => x.classList.toggle("on", x === b)); drawCities(); };
     }
+    $("#near-me").onclick = nearGo;
     drawCities();
     el.onclick = (e) => { const x = e.target.closest("[data-c]"); if (!x || x.disabled) return; f.area = x.dataset.c; try { localStorage.setItem("mb_area", f.area); } catch (y) {} $$("#cities .city").forEach((b) => b.classList.toggle("on", b === x)); showTherapists(ty, true); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; showTherapists(ty); };
