@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.89">
+<link rel="stylesheet" href="style.css?v=1.90">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.89"></script>
-<script src="common.js?v=1.89"></script>
+<script src="config.js?v=1.90"></script>
+<script src="common.js?v=1.90"></script>
 <script>
 (function () {
   "use strict";
@@ -208,7 +208,7 @@
       if (!A.dur) return MB.toast("Please choose how long.", true);
       if (!A.slot) return MB.toast("Please choose a time.", true);
       const addr = $("#b-addr").value.trim(), ar = area(), phone = $("#b-phone").value.trim();
-      if (addr.length < 8) return MB.toast("Please enter your full address.", true);
+      if (addr.length < 8) { const g = $("#b-setloc"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); return MB.toast("Please tap “Set your location”, put the pin on your house and type your address.", true); }
       if (!ar) return MB.toast("Please choose your city.", true);
       if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
       if (!MB.session) { const ok = await MB.loginModal("Log in to book", "Your details stay saved."); if (!ok) return; await refreshMe(); }
@@ -454,18 +454,14 @@
       <div class="card"><div class="blk-h" id="loc-h" role="button" tabindex="0" style="cursor:pointer;margin-bottom:${addr0 && phone0 ? 0 : 10}px"><span class="ic">${AI.pin}</span><div class="grow" style="min-width:0"><b>Service Location</b><div class="small muted" id="loc-sum" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><span id="loc-chev" style="font-size:18px;color:var(--brand-dark)">${addr0 && phone0 ? "▾" : "▴"}</span></div>
       <div id="loc-body" class="${addr0 && phone0 ? "hide" : ""}">
         <div class="addr-pick" id="addr-pick"></div>
-        <label for="b-addr">Booking address</label>
-        <textarea id="b-addr" placeholder="House/Unit no., street, barangay, landmark">${esc(addr0)}</textarea>
+        <textarea id="b-addr" class="hide" aria-hidden="true" tabindex="-1">${esc(addr0)}</textarea>
+        <div id="b-loccard"></div>
         <div id="b-cityline" class="small muted ${area0 && MB.AREAS.includes(area0) ? "" : "hide"}" style="margin-top:8px">🏙️ City: <b id="b-citytxt">${esc(area0 || "")}</b> · <a href="#" id="b-citychg">Change</a></div>
         <div id="b-cityrow" class="${area0 && MB.AREAS.includes(area0) ? "hide" : ""}"><label for="b-area">City</label>
         <select id="b-area">${MB.cityOptions(area0)}</select></div>
         <div id="b-favbox" class="fav-save hide"><label class="chk"><input type="checkbox" id="b-fav" ${F.fav ? "checked" : ""}> ⭐ Save this as a favorite place</label>
           <input id="b-fav-l" value="${esc(F.favLabel || "")}" placeholder="Name it, e.g. Office, Mom's house"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm light" id="b-gps" type="button">📍 ${F.lat ? "Location saved ✅" : "Use my current location"}</button>
-          <button class="btn sm light" id="b-pick" type="button">🗺️ Pick on map</button></div>
-        <div class="small muted" id="b-gps-note">We use your location to find your address and calculate the transportation fee for the distance.</div>
-        <div id="b-map" class="hide" style="height:200px;border-radius:12px;margin-top:8px;border:1px solid var(--line,#ddd)"></div>
-        <div class="small hide" id="b-map-note" style="margin-top:6px"></div>
+        <div class="small hide" id="b-map-note" style="margin-top:8px"></div>
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(phone0)}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         ${me.verified && me.phone ? `<div class="small muted">Your verified number. To change it, go to Account → Profile → Request change.</div>` : ""}</div></div>
@@ -480,62 +476,61 @@
       <button class="btn block pill-lg" id="b-next">Continue</button>`;
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b || b.disabled) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
-    // map pin: the customer can drag it to the exact house; the transportation fee updates
-    const leaf = () => new Promise((ok, no) => {
-      if (window.L) return ok();
-      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(l);
-      const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = () => ok(); sc.onerror = () => no(); document.head.appendChild(sc);
-    });
-    let mapObj = null, pin = null;
+    // one "Set your location" card: the map screen holds the pin and the address
+    const nm = () => esc(S.therapist.display_name);
+    const quoteAt = (lat, lng) => MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: lat, p_lng: lng }, { quiet: true }).catch(() => null);
+    const distText = (q) => !q ? null
+      : q.travel_too_far ? { bad: true, text: `📍 About <b>${Number(q.travel_km)} km</b> from ${nm()}. That is too far for ${nm()}. Move the pin closer, or find a therapist near you.` }
+      : Number(q.travel_fee) > 0 ? { text: `🚗 About <b>${Number(q.travel_km)} km</b> from ${nm()}. Transportation fee: <b>${peso(q.travel_fee)}</b>.` }
+      : q.travel_has_base ? { text: `🚗 About <b>${Number(q.travel_km)} km</b> from ${nm()}. Transportation fee: <b>Free</b>.` } : null;
     const feeNote = async () => {
-      const FL = S.form || {}, n = $("#b-map-note"); if (!n || !FL.lat) return;
-      const q = await MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: FL.lat, p_lng: FL.lng }, { quiet: true }).catch(() => null);
-      n.classList.remove("hide");
-      n.innerHTML = q && q.travel_too_far ? `<span style="color:var(--danger)">📍 This is too far from ${esc(S.therapist.display_name)} (${Number(q.travel_km)} km). Please choose a therapist closer to you.</span>`
-        : q && Number(q.travel_fee) > 0 ? `🚗 About <b>${Number(q.travel_km)} km</b> from ${esc(S.therapist.display_name)}. Transportation fee: <b>${peso(q.travel_fee)}</b>. Drag the pin to your exact house if needed.`
-        : q && q.travel_has_base ? `🚗 About <b>${Number(q.travel_km)} km</b> from ${esc(S.therapist.display_name)}. Transportation fee: <b>Free</b>. Drag the pin to your exact house if needed.` : `Drag the pin to your exact house if needed.`;
+      const FL = S.form || {}, n = $("#b-map-note"); if (!n) return; if (!FL.lat) { n.classList.add("hide"); return; }
+      const r = distText(await quoteAt(FL.lat, FL.lng)); if (!r) { n.classList.add("hide"); return; }
+      n.classList.remove("hide"); n.innerHTML = r.bad ? `<span style="color:var(--danger)">${r.text}</span>` : r.text;
     };
-    const showMap = async () => {
-      const FL = S.form || {}; if (!FL.lat) return;
-      const box = $("#b-map"); box.classList.remove("hide");
-      try { await leaf(); } catch (x) { box.classList.add("hide"); return; }
-      if (!mapObj) {
-        mapObj = L.map(box, { zoomControl: true, attributionControl: true }).setView([FL.lat, FL.lng], 16);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapObj);
-        pin = L.marker([FL.lat, FL.lng], { draggable: true, icon: L.divIcon({ className: "pk-pin-ic", html: "📍", iconSize: [34, 34], iconAnchor: [17, 32] }) }).addTo(mapObj);
-        pin.on("dragend", () => { const p = pin.getLatLng(); S.form.lat = p.lat; S.form.lng = p.lng; feeNote(); });
-        mapObj.on("click", (ev) => { pin.setLatLng(ev.latlng); S.form.lat = ev.latlng.lat; S.form.lng = ev.latlng.lng; feeNote(); });
-      } else { mapObj.setView([FL.lat, FL.lng], 16); pin.setLatLng([FL.lat, FL.lng]); mapObj.invalidateSize(); }
-      setTimeout(() => mapObj.invalidateSize(), 200); feeNote();
+    const drawLoc = () => {
+      const el = $("#b-loccard"); if (!el) return; const FL = S.form || {}, ad = $("#b-addr").value.trim();
+      el.innerHTML = FL.lat && ad ? `<div class="loc-set"><div><b>${esc(ad)}</b><div class="small" style="color:var(--ok)">📍 Pin saved on the map ✅</div></div><button class="btn sm light" id="b-setloc" type="button">Change</button></div>`
+        : `<button class="btn block ${S.needLoc ? "" : "light"}" id="b-setloc" type="button">📍 Set your location</button><div class="small muted" style="margin-top:6px">Put the pin on your house and type your address. We use the pin to calculate the transportation fee for the distance.${ad && !FL.lat ? `<br>Address so far: <b>${esc(ad)}</b>` : ""}</div>`;
+      $("#b-setloc").onclick = pickOnMap; feeNote();
     };
-    $("#b-gps").onclick = (e) => { const btn = e.target; if (!navigator.geolocation) return MB.toast("Location is not available on this phone.", true); btn.textContent = "Finding you…";
-      navigator.geolocation.getCurrentPosition((p) => { S.form = S.form || {}; S.form.lat = p.coords.latitude; S.form.lng = p.coords.longitude; btn.textContent = "📍 Location saved ✅"; MB.toast("Location saved for this booking."); autoCity(p.coords.latitude, p.coords.longitude); showMap(); },
-        () => { btn.textContent = "📍 Use my current location"; MB.toast("Location is off, so please pick your place on the map.", true); pickOnMap(); }, { enableHighAccuracy: true, timeout: 10000 }); };
-    // or choose the place on a map (no GPS or permission needed)
+    const nearMe = async (lat, lng) => {
+      S.form = S.form || {}; S.form.lat = lat; S.form.lng = lng;
+      const ov = document.createElement("div"); ov.className = "pk-ov nr-ov";
+      ov.innerHTML = `<div class="pk-head"><b>Therapists near you</b><button type="button" class="pk-x" aria-label="Close">✕</button></div><div class="pk-hint">Nearest first. The distance is rounded, from your pin.</div><div style="flex:1;overflow-y:auto;padding:0 16px 16px"><div class="spinner"></div></div>`;
+      document.body.appendChild(ov); ov.querySelector(".pk-x").onclick = () => ov.remove();
+      const box = ov.children[2];
+      const list = await MB.rpc("mb_therapists_near", { p_lat: lat, p_lng: lng, p_type: S.sel.type_id || null }, { quiet: true }).catch(() => null);
+      if (!list) { box.innerHTML = `<div class="empty"><p>We could not load the list. Please try again.</p></div>`; return; }
+      box.innerHTML = list.length ? list.map((t) => `<a class="card row" href="#t/${t.id}" style="gap:12px;align-items:center;text-decoration:none;color:inherit"><img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><div class="grow"><b>${esc(t.display_name)}</b><div class="small muted">${esc(t.area || "")}${t.rating_count ? ` · ⭐ ${Number(t.rating_avg).toFixed(1)}` : ""}</div><div class="small">about <b>${t.km} km</b> away · Transportation fee: <b>${Number(t.fee) > 0 ? peso(t.fee) : "Free"}</b></div></div><span class="go">›</span></a>`).join("")
+        : `<div class="empty"><p>No therapist covers this place yet. Try moving the pin, or check again soon.</p></div>`;
+      box.onclick = (e) => { if (e.target.closest("a")) ov.remove(); };
+    };
     const pickOnMap = () => { const FL = S.form || {};
-      MB.pickMap({ title: "Where will the massage be?", lat: FL.lat, lng: FL.lng, city: $("#b-area").value, saveText: "Use this place",
-        hint: "Zoom in and move the map so the 📍 pin is on your house. We use it to find you and work out the transportation fee.",
-        onSave: async (lat, lng) => { S.form = S.form || {}; S.form.lat = lat; S.form.lng = lng; const g = $("#b-gps"); if (g) g.textContent = "📍 Location saved ✅"; autoCity(lat, lng); showMap(); } }); };
-    $("#b-pick").onclick = pickOnMap;
+      MB.pickMap({ title: "Where will the massage be?", lat: FL.lat, lng: FL.lng, city: $("#b-area").value, saveText: "Use this place", address: $("#b-addr").value,
+        hint: "Zoom in and move the map so the 📍 pin is on your house, then type your address below.",
+        check: async (lat, lng) => distText(await quoteAt(lat, lng)),
+        onNear: (lat, lng) => nearMe(lat, lng),
+        onSave: async (lat, lng, addr) => { S.form = S.form || {}; S.form.lat = lat; S.form.lng = lng; const a = $("#b-addr"); a.value = addr; a.dispatchEvent(new Event("input")); autoCity(lat, lng); drawLoc(); } }); };
     // the city comes from the profile; if the pin is in another (nearby) city, switch to it
     const autoCity = (lat, lng) => { const n = MB.nearestCity(lat, lng), a = $("#b-area"); if (!n || !a || a.value === n) return; a.value = n; a.dispatchEvent(new Event("change")); MB.toast("City set to " + n + " (from your pin)."); };
     const cityTxt = () => { const a = $("#b-area"), t = $("#b-citytxt"), l = $("#b-cityline"); if (a && t) { t.textContent = a.value; if (l) l.classList.toggle("hide", !a.value || !$("#b-cityrow").classList.contains("hide")); } };
     $("#b-area").addEventListener("change", cityTxt);
-    $("#addr-pick").addEventListener("click", () => setTimeout(cityTxt, 0));
+    $("#addr-pick").addEventListener("click", () => setTimeout(() => { cityTxt(); drawLoc(); }, 0));
     $("#b-citychg").onclick = (e) => { e.preventDefault(); $("#b-cityrow").classList.remove("hide"); $("#b-cityline").classList.add("hide"); };
     // does this therapist charge a transportation fee by distance? then the location is required
     S.needLoc = false;
     S.needLocP = MB.rpc("mb_quote_v3", { p_service: S.sel.id, p_code: "", p_addons: [], p_lat: null, p_lng: null }, { quiet: true }).then((q) => {
       S.needLoc = !!(q && q.travel_on !== false && q.travel_needs_gps);
-      if (S.needLoc) { const g = $("#b-gps"); if (g && !(S.form || {}).lat) g.className = "btn sm"; }
+      drawLoc();
     }).catch(() => {});
-    if ((S.form || {}).lat) showMap();
+    drawLoc();
     const adBox = $("#addons"); if (adBox) adBox.onchange = () => { S.addonSel = $$("#addons input:checked").map((x) => Number(x.dataset.ad)); getQuote(false); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
     // Service Location folds away once it is filled in, so the page is not so long
     const locSum = () => { const ad = $("#b-addr").value.trim(), ar = $("#b-area").value, ph = $("#b-phone").value.trim(); $("#loc-sum").textContent = ad ? `${ad}, ${ar}${ph ? " · " + ph : ""}` : "Tap to add your address"; };
-    const locToggle = (open) => { const body = $("#loc-body"), o = open == null ? body.classList.contains("hide") : open; body.classList.toggle("hide", !o); $("#loc-chev").textContent = o ? "▴" : "▾"; $("#loc-h").style.marginBottom = o ? "10px" : "0"; $("#loc-sum").classList.toggle("hide", o); if (o && mapObj) setTimeout(() => mapObj.invalidateSize(), 60); };
+    const locToggle = (open) => { const body = $("#loc-body"), o = open == null ? body.classList.contains("hide") : open; body.classList.toggle("hide", !o); $("#loc-chev").textContent = o ? "▴" : "▾"; $("#loc-h").style.marginBottom = o ? "10px" : "0"; $("#loc-sum").classList.toggle("hide", o); };
     $("#loc-h").onclick = () => locToggle(); $("#loc-h").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); locToggle(); } };
     ["#b-addr", "#b-area", "#b-phone"].forEach((q) => { $(q).addEventListener("input", locSum); $(q).addEventListener("change", locSum); });
     $("#addr-pick").addEventListener("click", () => setTimeout(locSum, 0));
@@ -546,10 +541,10 @@
       { const _a = $("#b-addr").value.trim(), _p = $("#b-phone").value.replace(/\D/g, ""); if (_a.length < 8 || !$("#b-area").value || _p.length < 10) locToggle(true); }
       if (!S.slot) return MB.toast("Please choose a time.", true);
       const addr = $("#b-addr").value.trim(), area = $("#b-area").value, phone = $("#b-phone").value.trim();
-      if (addr.length < 8) return MB.toast("Please enter your full address.", true);
+      if (addr.length < 8) { const g = $("#b-setloc"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); return MB.toast("Please tap “Set your location”, put the pin on your house and type your address.", true); }
       if (!area) return MB.toast("Please choose your city.", true);
       if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
-      if (S.needLoc && !(S.form || {}).lat) { locToggle(true); const g = $("#b-gps"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); return MB.toast("Please tap “Use my current location” so we can compute the transportation fee.", true); }
+      if (S.needLoc && !(S.form || {}).lat) { locToggle(true); const g = $("#b-setloc"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); return MB.toast("Please tap “Set your location” and put the pin on your house.", true); }
       S.form = { lat: (S.form || {}).lat, lng: (S.form || {}).lng, addr, area, phone, notes: $("#b-notes").value.trim(), fav: !!($("#b-fav") && $("#b-fav").checked), favLabel: $("#b-fav-l") ? $("#b-fav-l").value : "" };
       location.hash = "book/confirm";
     };
@@ -655,7 +650,7 @@
           ${off(q.campaign_off, "🔥 " + esc(q.label.split(" + ")[0]))}${off(q.promo_off, "🏷️ Therapist promo")}${off(q.voucher_off, "🎟️ Voucher")}` : ""}
         ${q && q.travel_on !== false && !q.travel_too_far ? (Number(q.travel_fee) > 0
             ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Transportation fee (${Number(q.travel_km)} km away)</span><span class="v" style="flex:none">+${peso(q.travel_fee)}</span></div>`
-            : q.travel_has_base === false ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Transportation fee</span><span class="v muted" style="flex:none">Not set up yet</span></div>`
+            : q.travel_has_base === false ? ""
             : q.travel_needs_gps ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Transportation fee</span><span class="v muted" style="flex:none">Share your location</span></div>`
             : Number(q.travel_km) > 0 || q.travel_has_base ? `<div class="r"><span class="ic" style="font-size:15px">🚗</span><span class="k" style="width:auto;flex:1">Transportation fee (${Number(q.travel_km)} km away)</span><span class="v" style="flex:none;color:var(--ok);font-weight:700">Free</span></div>` : "") : ""}
       </div>
