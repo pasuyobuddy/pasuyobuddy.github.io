@@ -133,3 +133,9 @@ Phones that have not opened the app yet keep their old sound. Android 9 and olde
 3. Phones with the new app take the change the next time they open it. The website plays it right away.
 Sounds in the library: Jingle, Message ding-ding, Soft bell, Mira voice, Singing bowl, Wind chimes, Harp, Marimba, Calm piano (files `mira-<name>.mp3`).
 `sounds.json` stays as a backup for phones that cannot reach the database.
+
+## Repeat unpaid customers (v1.45)
+1. SQL Editor → run `mirawellness/sql/mirawellness_repeat_unpaid_update_v1.45_20261212.sql` → `ok = 1`.
+2. **Admin → Customers → "Repeat-unpaid rules"** is an ON / OFF switch. It starts **OFF** (closed testing): no pauses, no alerts, blocked numbers not checked. Turn it ON before you go live.
+3. The pauses stay as set in Admin → Settings (30 min, 1 h, 1 day). From the 3rd pause on, every admin gets a "⚠️ Repeat unpaid customer" notification.
+4. Admin → Customers has a **⚠️ Repeat unpaid** filter. **Block** now also blocks the customer's mobile number (a new account with the same number is blocked); **Unblock** frees the number.
