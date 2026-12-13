@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "1.97";
+  MB.version = C.appVersion || "1.98";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -205,6 +205,9 @@
   MB.typeImg = (name) => {
     const n = String(name || "").toLowerCase();
     if (MB.typeImages[n.trim()]) return MB.typeImages[n.trim()];   // photo uploaded by admin
+    if (n.includes("therap")) return "img/therapeutic.jpg";
+    if (n.includes("lymph")) return "img/lymphatic.jpg";
+    if (n.includes("natal") || n.includes("pregnan")) return "img/prenatal.jpg";
     if (n.includes("swed")) return "img/swedish.jpg";
     if (n.includes("stone")) return "img/stones.jpg";
     if (n.includes("thai")) return "img/woman.jpg";
@@ -220,6 +223,9 @@
     if (n.includes("swed") || n.includes("deep")) return w('<circle cx="6.5" cy="9" r="2"/><path d="M3 15h18"/><path d="M5 15c1.5-2 3.5-2.5 6-2.2l4 .5c1.8.2 3 .8 4 1.7"/><path d="M14 4l1.5 4.5M17 4.5l.8 4"/>');
     if (n.includes("shiatsu") || n.includes("stone")) return w('<ellipse cx="12" cy="18" rx="7" ry="2.5"/><ellipse cx="12" cy="12.5" rx="5" ry="2"/><ellipse cx="12" cy="7.5" rx="3.2" ry="1.6"/>');
     if (n.includes("foot") || n.includes("reflex")) return w('<path d="M8 21c-2 0-3-2-2.5-5S7 9 7 6s1.5-3.5 3-3 2 2.5 2 5 1 6-.5 9.5S10 21 8 21z"/><circle cx="15" cy="5" r="1.1"/><circle cx="17.5" cy="7" r="1"/><circle cx="19" cy="9.8" r=".9"/>');
+    if (n.includes("therap")) return w('<path d="M12 3v18"/><path d="M8 6h8M8.5 10h7M9 14h6M10 18h4"/>');
+    if (n.includes("lymph")) return w('<path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z"/><path d="M10 13.5a2 2 0 0 0 2 2"/>');
+    if (n.includes("natal") || n.includes("pregnan")) return w('<circle cx="11" cy="5" r="2.2"/><path d="M11 8.5c-2.3 1.5-3 4.5-2 8.5v4M11 8.5c3.5.5 6 3.5 5.5 7-.3 2.2-2 3.5-4.5 3.5"/>');
     if (n.includes("hilot")) return w('<path d="M7 20c-2-3-2.5-7 0-11l2-3"/><path d="M9 6v8M12 4.5v9M15 5.5v8"/><path d="M17.5 9c1.5 2 1.5 5-1 8.5-1.2 1.7-3 2.5-5 2.5"/>');
     return w('<path d="M12 4c2.5 2.8 3 6 0 10-3-4-2.5-7.2 0-10z"/><path d="M12 14c-1-3.5-3.8-6-7.5-6.5 0 4 3 6.5 7.5 6.5z"/><path d="M12 14c1-3.5 3.8-6 7.5-6.5 0 4-3 6.5-7.5 6.5z"/><path d="M6 18h12"/>');
   };
