@@ -94,7 +94,15 @@ Online payment (GCash / card) can be added in version 2.
 5. Merge the GitHub PR → open Admin → Settings → **Connect PayMongo** (registers the payment webhook; the secret is stored automatically).
 6. Test: book with GCash → PayMongo test page → authorize → app shows "Payment received".
    Cash bookings pay a GCash **deposit** first (default ₱200; Admin → Settings, 0 = no deposit).
-   Switch Admin → Settings → GCash payments to **live** only after PayMongo approves the account and the **live** key replaces the test key.
+   Switch Admin → Settings → GCash payments to **live** only after PayMongo approves the account and the live key is saved (see "Test and live keys" below).
+
+### Test and live keys (v1.99)
+Two secrets, so you can switch from Admin without touching Supabase again:
+- `PAYMONGO_TEST_KEY` = `sk_test_...` (used when Admin → Settings → GCash payments = **test**)
+- `PAYMONGO_LIVE_KEY` = `sk_live_...` (used when it = **live**; only after PayMongo approves the business)
+The old `PAYMONGO_SECRET_KEY` still works as a fallback.
+Redeploy `mb-pay`, `mb-paymongo-webhook`, `mb-refund` (new code). Then, once per mode: pick the mode in Admin → Save → **Connect PayMongo**.
+Refunds try the current key and then the other one, so a test payment can still be refunded after going live.
 
 ---
 
