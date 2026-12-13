@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.98">
+<link rel="stylesheet" href="style.css?v=1.99">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.98"></script>
-<script src="common.js?v=1.98"></script>
+<script src="config.js?v=1.99"></script>
+<script src="common.js?v=1.99"></script>
 <script>
 (function () {
   "use strict";
@@ -565,7 +565,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <label>GCash payments: off / test / live</label>
         <div class="row"><select data-k="online_payments" class="grow">${["", "test", "live"].map((v) => `<option value="${v}" ${(s.online_payments || "") === v ? "selected" : ""}>${v || "off"}</option>`).join("")}</select>
           <button class="btn sm light" data-save2="online_payments">Save</button></div>
-        <div class="hint">Use "live" only after PayMongo approves your account and the live secret key is saved in Supabase.</div>
+        <div class="hint"><b>test</b> uses the test key (PAYMONGO_TEST_KEY), <b>live</b> uses the live key (PAYMONGO_LIVE_KEY), both saved in Supabase → Edge Functions → Secrets. After changing the mode, tap <b>Connect PayMongo</b> once for that mode.</div>
         <label>Cash bookings: GCash deposit (₱, 0 = no deposit)</label>
         <div class="row"><input data-k="deposit_amount" value="${esc(s.deposit_amount || "200")}" class="grow"><button class="btn sm light" data-save2="deposit_amount">Save</button></div>
         <div class="hint">Stops fake cash bookings. Kept as the fee if the customer doesn't show up (therapist 80% / you 20%).</div>

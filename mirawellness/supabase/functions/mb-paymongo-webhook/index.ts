@@ -12,10 +12,14 @@ const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sb = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-async function webhookSecret(): Promise<string> {
-  const r = await fetch(`${SB_URL}/rest/v1/mb_private_settings?key=eq.paymongo_webhook_secret&select=value`, { headers: sb });
-  const rows = await r.json();
-  return Array.isArray(rows) && rows[0] ? rows[0].value : "";
+// test and live payments are signed with different webhook secrets (saved by mb-pay "setup-webhook")
+async function webhookSecret(live: boolean): Promise<string> {
+  for (const k of [live ? "paymongo_webhook_secret_live" : "paymongo_webhook_secret_test", "paymongo_webhook_secret"]) {
+    const r = await fetch(`${SB_URL}/rest/v1/mb_private_settings?key=eq.${k}&select=value`, { headers: sb });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && rows[0].value) return rows[0].value;
+  }
+  return "";
 }
 
 async function hmacHex(secret: string, text: string): Promise<string> {
@@ -37,12 +41,11 @@ Deno.serve(async (req) => {
     const header = req.headers.get("paymongo-signature") || "";
     const parts: Record<string, string> = {};
     for (const p of header.split(",")) { const i = p.indexOf("="); if (i > 0) parts[p.slice(0, i).trim()] = p.slice(i + 1).trim(); }
-    const secret = await webhookSecret();
-    if (!secret) return json({ error: "webhook not set up" }, 503);
-
     let event: any;
     try { event = JSON.parse(raw); } catch { return json({ error: "bad json" }, 400); }
     const attrs = event && event.data && event.data.attributes || {};
+    const secret = await webhookSecret(!!attrs.livemode);
+    if (!secret) return json({ error: "webhook not set up" }, 503);
     const expected = await hmacHex(secret, `${parts.t}.${raw}`);
     const given = attrs.livemode ? parts.li : parts.te;
     if (!parts.t || !safeEqual(expected, given || "")) return json({ error: "bad signature" }, 401);

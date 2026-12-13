@@ -5,11 +5,15 @@
 // Safety: only the refund id is taken from the request; the row is re-read and claimed
 // (pending -> processing) so each refund is sent only once.
 //
-// Secrets: PAYMONGO_SECRET_KEY (same as mb-pay). SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are automatic.
+// Secrets: PAYMONGO_TEST_KEY / PAYMONGO_LIVE_KEY (same as mb-pay). SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are automatic.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const PM_KEY = Deno.env.get("PAYMONGO_SECRET_KEY") || "";
+const K_TEST = Deno.env.get("PAYMONGO_TEST_KEY") || "";
+const K_LIVE = Deno.env.get("PAYMONGO_LIVE_KEY") || "";
+const K_OLD = Deno.env.get("PAYMONGO_SECRET_KEY") || "";
+// keys to try, current mode first (a payment made in the other mode needs the other key)
+const KEYS = [K_LIVE, K_TEST, K_OLD].filter((k, i, a) => k && a.indexOf(k) === i);
 const PM_API = Deno.env.get("PAYMONGO_API_URL") || "https://api.paymongo.com";
 const sb = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -23,7 +27,7 @@ async function result(id: number, ok: boolean, refundId: string, error: string) 
 
 Deno.serve(async (req) => {
   try {
-    if (!PM_KEY) return json({ skipped: "PAYMONGO_SECRET_KEY not set" });
+    if (!KEYS.length) return json({ skipped: "PayMongo key not set" });
     const payload = await req.json().catch(() => ({}));
     const id = Number(payload && payload.record && payload.record.id);
     if (!Number.isFinite(id) || id <= 0) return json({ skipped: "no refund id" });
@@ -36,16 +40,22 @@ Deno.serve(async (req) => {
     if (!Array.isArray(rows) || !rows.length) return json({ skipped: "already handled" });
     const r = rows[0];
 
-    const res = await fetch(`${PM_API}/v1/refunds`, {
-      method: "POST", headers: { Authorization: "Basic " + btoa(PM_KEY + ":"), "Content-Type": "application/json" },
-      body: JSON.stringify({ data: { attributes: {
-        amount: Math.round(Number(r.amount) * 100),
-        payment_id: r.payment_id,
-        reason: "requested_by_customer",
-        notes: `Massage Buddy booking #${r.booking_id}: ${r.reason}`.slice(0, 200),
-      } } }),
-    });
-    const body = await res.json().catch(() => ({}));
+    let res: Response = new Response("", { status: 500 });
+    let body: any = {};
+    for (const key of KEYS) {
+      res = await fetch(`${PM_API}/v1/refunds`, {
+        method: "POST", headers: { Authorization: "Basic " + btoa(key + ":"), "Content-Type": "application/json" },
+        body: JSON.stringify({ data: { attributes: {
+          amount: Math.round(Number(r.amount) * 100),
+          payment_id: r.payment_id,
+          reason: "requested_by_customer",
+          notes: `Massage Buddy booking #${r.booking_id}: ${r.reason}`.slice(0, 200),
+        } } }),
+      });
+      body = await res.json().catch(() => ({}));
+      if (res.ok && body.data) break;
+      if (res.status !== 404 && res.status !== 400 && res.status !== 401) break;   // only try the other key when this one does not know the payment
+    }
     if (res.ok && body.data) {
       await result(id, true, body.data.id, "");
       return json({ ok: true, refund: body.data.id });

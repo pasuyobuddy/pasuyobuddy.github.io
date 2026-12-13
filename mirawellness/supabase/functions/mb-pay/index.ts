@@ -11,14 +11,20 @@
 // (so no secret ever has to be copied by hand).
 //
 // Secrets (Supabase > Edge Functions > Secrets):
-//   PAYMONGO_SECRET_KEY = sk_test_... (test) or sk_live_... (live)   <- typed by the owner, never shared
+//   PAYMONGO_TEST_KEY   = sk_test_...   <- used when Admin > Settings > GCash payments is "test"
+//   PAYMONGO_LIVE_KEY   = sk_live_...   <- used when it is "live" (typed by the owner, never shared)
+//   (old single PAYMONGO_SECRET_KEY still works as a fallback for either mode)
 //   MB_SITE_URL         = https://pasuyobuddy.com/mirawellness/            (optional, this is the default)
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const PM_KEY = Deno.env.get("PAYMONGO_SECRET_KEY") || "";
+const K_TEST = Deno.env.get("PAYMONGO_TEST_KEY") || "";
+const K_LIVE = Deno.env.get("PAYMONGO_LIVE_KEY") || "";
+const K_OLD = Deno.env.get("PAYMONGO_SECRET_KEY") || "";
+let PM_KEY = "";   // chosen per request from the Admin setting
+let PM_MODE = "test";
 const PM_API = Deno.env.get("PAYMONGO_API_URL") || "https://api.paymongo.com";
 const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/mirawellness/").replace(/\/?$/, "/");
 
@@ -30,6 +36,13 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const sb = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
+async function pickKey() {
+  const r = await fetch(`${SB_URL}/rest/v1/mb_settings?key=eq.online_payments&select=value`, { headers: sb });
+  const rows = await r.json().catch(() => []);
+  PM_MODE = Array.isArray(rows) && rows[0] && rows[0].value === "live" ? "live" : "test";
+  PM_KEY = (PM_MODE === "live" ? K_LIVE : K_TEST) || K_OLD;
+  if (PM_KEY.startsWith("sk_live_")) PM_MODE = "live"; else if (PM_KEY.startsWith("sk_test_")) PM_MODE = "test";
+}
 const pmAuth = () => "Basic " + btoa(PM_KEY + ":");
 
 async function currentUser(req: Request): Promise<{ id: string } | null> {
@@ -67,12 +80,12 @@ async function setupWebhook(userId: string) {
   }
   const secret = wh && wh.attributes && wh.attributes.secret_key;
   if (!secret) return json({ error: "PayMongo did not return a webhook secret." }, 502);
-  for (const [key, value] of [["paymongo_webhook_secret", secret], ["paymongo_webhook_id", wh.id]]) {
+  for (const [key, value] of [["paymongo_webhook_secret_" + PM_MODE, secret], ["paymongo_webhook_id_" + PM_MODE, wh.id], ["paymongo_webhook_secret", secret], ["paymongo_webhook_id", wh.id]]) {
     await fetch(`${SB_URL}/rest/v1/mb_private_settings?on_conflict=key`, {
       method: "POST", headers: { ...sb, Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key, value }),
     });
   }
-  return json({ ok: true, webhook_id: wh.id, mode: PM_KEY.startsWith("sk_live_") ? "live" : "test" });
+  return json({ ok: true, webhook_id: wh.id, mode: PM_MODE });
 }
 
 async function startPayment(userId: string, bookingId: number) {
@@ -153,7 +166,8 @@ async function startTopup(userId: string, amount: number) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    if (!PM_KEY) return json({ error: "GCash is not set up yet (PAYMONGO_SECRET_KEY missing)." }, 503);
+    await pickKey();
+    if (!PM_KEY) return json({ error: `GCash is not set up yet (PAYMONGO_${PM_MODE.toUpperCase()}_KEY missing).` }, 503);
     const user = await currentUser(req);
     if (!user) return json({ error: "Please log in first." }, 401);
     const body = await req.json().catch(() => ({}));
