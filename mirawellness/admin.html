@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.00">
+<link rel="stylesheet" href="style.css?v=2.01">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.00"></script>
-<script src="common.js?v=2.00"></script>
+<script src="config.js?v=2.01"></script>
+<script src="common.js?v=2.01"></script>
 <script>
 (function () {
   "use strict";
@@ -618,11 +618,13 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       <div class="card" id="addon-card"><h3>✨ Add-on services</h3><div class="spinner"></div></div>
       <div class="card" id="sound-card"><h3>🔔 Notification sounds</h3><div class="spinner"></div></div>
       <div class="card" id="travel-card"><h3>🚗 Transportation fee by distance</h3><div class="spinner"></div></div>
+      <div class="card" id="surge-card"><h3>⏰ Evening, rush-hour &amp; in-demand charges</h3><div class="spinner"></div></div>
       <div class="card" id="testers"><h3>🧪 App testers</h3><div class="spinner"></div></div>
       <div class="card" id="geo"><h3>🌏 Countries &amp; cities</h3><div class="spinner"></div></div></div>`;
     drawTesters();
     drawAddons();
     drawTravel();
+    drawSurge();
     drawSounds();
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
@@ -966,6 +968,36 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       if (e.target.dataset.tvdel) { const r = e.target.closest(".tv-r"); if (r) r.parentNode.removeChild(r); return; }
       if (e.target.id === "tv-add") { const rows = read(); const last = rows.length ? rows[rows.length - 1][0] : 0; drawTravel({ ...d, on: $("#tv-on", box).checked, tiers: rows.concat([[last + 10, 0]]) }); return; }
       if (e.target.id === "tv-save") await MB.busy(e.target, async () => { const x = await MB.rpc("mb_admin_travel_save", { p_on: $("#tv-on", box).checked, p_tiers: read() }); MB.toast("Transportation fee saved ✅"); drawTravel(x); });
+    };
+  }
+  async function drawSurge(d) {
+    const box = $("#surge-card"); if (!box) return;
+    const H = "<h3>⏰ Evening, rush-hour &amp; in-demand charges</h3>";
+    try { d = d || await MB.rpc("mb_admin_surge", {}, { quiet: true }); }
+    catch (e) { box.innerHTML = H + `<div class="small muted">Run SQL v1.46 to use time charges.</div>`; return; }
+    const rules = d.rules || [];
+    const row = (r) => `<div class="sg-r" style="margin-top:8px;padding:8px;border:1px solid var(--line,#D5E3D9);border-radius:12px">
+      <div class="row" style="gap:6px;align-items:center"><input class="sg-l grow" maxlength="30" placeholder="Name e.g. Evening" value="${esc(r.label || "")}"><label class="switch" style="margin:0"><input type="checkbox" class="sg-on" ${r.on === false ? "" : "checked"}><span></span></label></div>
+      <div class="row" style="gap:6px;margin-top:6px;align-items:center"><span class="small muted">from</span><input class="sg-f" type="time" value="${esc((r.from || "18:00").slice(0, 5))}"><span class="small muted">to</span><input class="sg-t" type="time" value="${esc((r.to || "22:00").slice(0, 5))}"><span class="muted">+₱</span><input class="sg-a" type="number" min="0" max="5000" value="${Number(r.amount || 0)}" style="width:80px"><button class="btn sm danger" data-sgdel>✕</button></div></div>`;
+    box.innerHTML = H + `
+      <div class="hint">Extra charge added to the total when the booking START time falls in a window (Philippine time). It is locked when the customer books. The therapist keeps 100% of it (commission is only on the massage price). Customers see "+₱" on the time button and as its own line in the Booking Summary.</div>
+      <div class="row" style="margin:8px 0"><span class="grow"><b>Time windows are ${d.on ? "ON" : "OFF"}</b></span><label class="switch" style="margin:0"><input type="checkbox" id="sg-master" ${d.on ? "checked" : ""}><span></span></label></div>
+      <div id="sg-rows">${rules.map(row).join("")}</div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm light" id="sg-add" ${rules.length >= 4 ? "disabled" : ""}>+ Add a time window</button></div>
+      <div class="small muted" style="margin-top:6px">Up to 4 windows. A window can cross midnight (22:00 to 02:00). If a booking is in two windows, both are added.</div>
+      <div class="sep"></div>
+      <div class="row" style="margin:6px 0"><span class="grow"><b>🔥 In demand is ${d.demand_on ? "ON" : "OFF"}</b><div class="small muted">One extra amount on EVERY new booking while it is ON. Switch it OFF when it is quiet again.</div></span><label class="switch" style="margin:0"><input type="checkbox" id="sg-dm" ${d.demand_on ? "checked" : ""}><span></span></label></div>
+      <div class="row" style="gap:6px;align-items:center"><input id="sg-dml" class="grow" maxlength="40" placeholder="Name shown to customers" value="${esc(d.demand_label || "High demand")}"><span class="muted">+₱</span><input id="sg-dma" type="number" min="0" max="5000" value="${Number(d.demand_amount || 0)}" style="width:90px"></div>
+      <button class="btn sm" id="sg-save" style="margin-top:10px">Save</button>`;
+    const read = () => $$("#sg-rows .sg-r", box).map((r) => ({ label: $(".sg-l", r).value.trim(), from: $(".sg-f", r).value, to: $(".sg-t", r).value, amount: Number($(".sg-a", r).value || 0), on: $(".sg-on", r).checked }));
+    const cur = () => ({ ...d, on: $("#sg-master", box).checked, rules: read(), demand_on: $("#sg-dm", box).checked, demand_label: $("#sg-dml", box).value, demand_amount: Number($("#sg-dma", box).value || 0) });
+    box.onclick = async (e) => {
+      if (e.target.dataset.sgdel !== undefined && e.target.closest(".sg-r")) { const r = e.target.closest(".sg-r"); r.parentNode.removeChild(r); return; }
+      if (e.target.id === "sg-add") { const c = cur(); c.rules.push({ label: "", from: "18:00", to: "22:00", amount: 100, on: true }); drawSurge(c); return; }
+      if (e.target.id === "sg-save") await MB.busy(e.target, async () => {
+        const c = cur();
+        const x = await MB.rpc("mb_admin_surge_save", { p_on: c.on, p_rules: c.rules, p_demand_on: c.demand_on, p_demand_amount: c.demand_amount, p_demand_label: c.demand_label });
+        MB.toast("Time charges saved ✅"); drawSurge(x); });
     };
   }
   async function drawGeo(d) {
