@@ -734,3 +734,5 @@ table.st tr.grand.loss td.num { color: #b42318; }
 .loc-set { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--line, #D5E3D9); border-radius: 12px; background: var(--card, #fff); }
 .loc-set > div { min-width: 0; word-break: break-word; }
 .chips .chip.chip-near { background: #FFF6DA; border-color: #E5B93C; color: #7A5A00; font-weight: 700; }
+
+.city-more { grid-column: 1 / -1; background: none; border: 0; color: var(--brand-dark); text-decoration: underline; font-weight: 600; padding: 8px; cursor: pointer; }

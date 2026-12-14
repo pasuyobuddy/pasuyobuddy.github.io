@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.99">
+<link rel="stylesheet" href="style.css?v=2.00">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=1.99"></script>
-<script src="common.js?v=1.99"></script>
+<script src="config.js?v=2.00"></script>
+<script src="common.js?v=2.00"></script>
 <script>
 (function () {
   "use strict";
@@ -238,7 +238,7 @@
       else if (S.me && S.me.area && MB.AREAS.includes(S.me.area)) f.area = S.me.area;
     }
     const ty = S.types.find((x) => x.id === f.type);
-    const shown = S.types.slice(0, 3), extra = S.types.length > 3 && !shown.some((x) => x.id === f.type) && f.type != null ? ty : null;
+    const hil = S.types.filter((x) => /hilot/i.test(x.name)), shown = [...hil, ...S.types.filter((x) => !hil.includes(x))].slice(0, 3), extra = S.types.length > 3 && !shown.some((x) => x.id === f.type) && f.type != null ? ty : null;
     const tb = (id, label, icon) => `<button class="tbtn ${String(f.type ?? "") === String(id) ? "on" : ""}" data-type="${id}"><span class="ic">${icon}</span><span class="lb">${esc(label)}</span></button>`;
     view.innerHTML = `${MB.setupBanner()}
       <div class="hero2 hero3" style="--hero-img:url(${ty ? MB.typeImg(ty.name) : "img/hero.jpg"})"><div class="txt">
@@ -344,9 +344,13 @@
     let cur = groups.find((g) => f.area && g.cities.includes(f.area)) || groups.find((g) => gk(g) === saved)
       || (counts ? groups.find((g) => total(g) > 0) : null) || groups[0];
     const rg = $("#regions");
+    let allCities = false;
     const drawCities = () => {
       const cities = cur ? cur.cities : MB.AREAS;
-      el.innerHTML = cities.map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("");
+      // only cities that have therapists; the rest sit behind "Show all cities"
+      const hid = counts && !allCities ? cities.filter((c) => !(n[c] || 0) && c !== f.area) : [];
+      el.innerHTML = cities.filter((c) => !hid.includes(c)).map((c) => { const k = counts ? (n[c] || 0) : null; return `<button class="city ${c === f.area ? "on" : ""}" data-c="${esc(c)}" ${k === 0 ? "disabled" : ""}>${esc(c)}${k != null ? ` <span>(${k})</span>` : ""}</button>`; }).join("")
+        + (hid.length ? `<button type="button" class="city-more" id="city-more">Show all cities (${hid.length} more)</button>` : (counts && allCities && cities.some((c) => !(n[c] || 0)) ? `<button type="button" class="city-more" id="city-less">Show fewer</button>` : ""));
     };
     const nearChip = `<button type="button" class="chip chip-near" id="near-me">📍 Near me</button>`;
     rg.innerHTML = nearChip;
@@ -361,7 +365,7 @@
     }
     $("#near-me").onclick = nearGo;
     drawCities();
-    el.onclick = (e) => { const x = e.target.closest("[data-c]"); if (!x || x.disabled) return; f.area = x.dataset.c; try { localStorage.setItem("mb_area", f.area); } catch (y) {} $$("#cities .city").forEach((b) => b.classList.toggle("on", b === x)); showTherapists(ty, true); };
+    el.onclick = (e) => { if (e.target.closest("#city-more,#city-less")) { allCities = !allCities; drawCities(); return; } const x = e.target.closest("[data-c]"); if (!x || x.disabled) return; f.area = x.dataset.c; try { localStorage.setItem("mb_area", f.area); } catch (y) {} $$("#cities .city").forEach((b) => b.classList.toggle("on", b === x)); showTherapists(ty, true); };
     $("#f-gender").onchange = (e) => { f.gender = e.target.value; showTherapists(ty); };
     $("#f-sort").onchange = (e) => { f.sort = e.target.value; showTherapists(ty); };
     if (f.area) showTherapists(ty);
@@ -399,7 +403,7 @@
           <img class="avatar lg" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
           <div class="grow">
             <h1 style="margin:0">${esc(t.display_name)}</h1>
-            <div>${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> <b>${Number(t.rating_avg).toFixed(1)}</b> <span class="muted">(${t.rating_count} reviews)</span>` : `<span class="badge">New therapist</span>`}</div>
+            <div>${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> <b>${Number(t.rating_avg).toFixed(1)}</b> <span class="muted">(${t.rating_count} ${t.rating_count === 1 ? "review" : "reviews"})</span>` : `<span class="badge">New therapist</span>`}</div>
             <div class="small muted">${esc(t.area)} · ${t.gender === "male" ? "Male" : t.gender === "female" ? "Female" : "Therapist"}${t.experience_years ? ` · ${t.experience_years} years experience` : ""}</div>
             <div class="small" id="t-areas" style="color:var(--brand)"></div>
           </div>
@@ -508,7 +512,7 @@
     const drawLoc = () => {
       const el = $("#b-loccard"); if (!el) return; const FL = S.form || {}, ad = $("#b-addr").value.trim();
       el.innerHTML = FL.lat && ad ? `<div class="loc-set"><div><b>${esc(ad)}</b><div class="small" style="color:var(--ok)">📍 Pin saved on the map ✅</div></div><button class="btn sm light" id="b-setloc" type="button">Change</button></div>`
-        : `<button class="btn block ${S.needLoc ? "" : "light"}" id="b-setloc" type="button">📍 Set your location</button><div class="small muted" style="margin-top:6px">${FL.lat ? "📍 Your pin is saved. Tap the button to type your address." : "Pin your exact place so your therapist can find you faster."}${ad && !FL.lat ? `<br>Address so far: <b>${esc(ad)}</b>` : ""}</div>`;
+        : `<button class="btn block ${S.needLoc ? "outline" : "light"}" id="b-setloc" type="button">📍 Set your location</button><div class="small muted" style="margin-top:6px">${FL.lat ? "📍 Your pin is saved. Tap the button to type your address." : "Pin your exact place so your therapist can find you faster."}${ad && !FL.lat ? `<br>Address so far: <b>${esc(ad)}</b>` : ""}</div>`;
       $("#b-setloc").onclick = pickOnMap; feeNote();
     };
     const nearMe = (lat, lng) => nearList(lat, lng, S.sel && S.sel.type_id);
