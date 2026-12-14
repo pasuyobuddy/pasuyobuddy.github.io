@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.00">
+<link rel="stylesheet" href="style.css?v=2.01">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.00"></script>
-<script src="common.js?v=2.00"></script>
+<script src="config.js?v=2.01"></script>
+<script src="common.js?v=2.01"></script>
 <script>
 (function () {
   "use strict";
@@ -621,19 +621,33 @@
       if (nx) { S.date = nx.d; S.slot = null; $$("#dates .chip").forEach((x) => x.classList.toggle("on", x.dataset.d === S.date)); const on = $("#dates .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" }); }
     }
   }
+  // extra charge for a start time (display only; the database decides the real amount). noDemand = leave the in-demand amount out
+  function surgeFor(iso, noDemand) {
+    const sg = S.surge; if (!sg) return 0;
+    const t = new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hour12: false }).slice(0, 5);
+    let n = 0;
+    (sg.rules || []).forEach((r) => { const f = r.from.slice(0, 5), o = r.to.slice(0, 5); if (f <= o ? (t >= f && t < o) : (t >= f || t < o)) n += Number(r.amount); });
+    return n + (!noDemand && sg.demand ? Number(sg.demand.amount) : 0);
+  }
   async function loadSlots() {
     const el = $("#slots"); el.innerHTML = `<div class="spinner"></div>`;
     const ar = ($("#b-area") && $("#b-area").value) || S.filters.area || null;
     await paintDays(ar);
     const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar });
     if (!slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free times on this day. Please pick another date.</div>`; drawSummary(); return; }
-    el.innerHTML = `<div class="slots">${slots.map((iso) => `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}</button>`).join("")}</div>`;
+    if (S.surge === undefined) S.surge = await MB.rpc("mb_surge_public", {}, { quiet: true }).catch(() => null);
+    const hh = (iso) => Number(new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hour12: false }).slice(0, 2)) % 24;
+    const slotBtn = (iso) => { const x = surgeFor(iso, true); return `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}${x > 0 ? `<span class="sg">+${peso(x)}</span>` : ""}</button>`; };
+    const grp = (title, ico, list) => list.length ? `<div class="slot-h">${ico} ${title}</div><div class="slots">${list.map(slotBtn).join("")}</div>` : "";
+    const dm = S.surge && S.surge.demand;
+    el.innerHTML = (dm ? `<div class="banner" style="margin:0 0 10px">🔥 <b>${esc(dm.label)}:</b> +${peso(dm.amount)} on every booking right now.</div>` : "")
+      + grp("Morning", "🌅", slots.filter((i) => hh(i) < 12)) + grp("Afternoon", "☀️", slots.filter((i) => hh(i) >= 12 && hh(i) < 18)) + grp("Evening", "🌙", slots.filter((i) => hh(i) >= 18));
     el.onclick = async (e) => {
       const w = e.target.closest("[data-w]");
       if (w) { if (!MB.session) return MB.toast("Please log in first.", true);
         if (await MB.confirm("Join the waitlist?", "Someone requested this time but it's not accepted yet. If it becomes free, we'll notify you first.", "Join waitlist")) {
           await MB.rpc("mb_join_waitlist", { p_therapist: S.therapist.id, p_start: w.dataset.w, p_duration: S.sel.duration_min }).catch(() => {}); MB.toast("You're on the waitlist ⏳"); } return; }
-      const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); };
+      const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); if (S.sel && S.surge && ((S.surge.rules || []).length || S.surge.demand)) getQuote(); };
     MB.rpc("mb_held_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar }, { quiet: true }).then((h) => {
       if (!h || !h.length || $("#slots") !== el) return;
       el.insertAdjacentHTML("beforeend", `<div class="small muted" style="margin:10px 0 6px">Requested by someone (not accepted yet):</div><div class="slots">${h.map((iso) => `<button class="chip held" data-w="${iso}">⏳ ${MB.fmtTime(iso)}</button>`).join("")}</div>`);
@@ -666,6 +680,7 @@
       </div>
       ${q && q.travel_too_far ? `<div class="banner bad" style="margin-top:8px">📍 ${esc(t.display_name)} is too far from your location (${Number(q.travel_km)} km). Please choose a therapist closer to you.</div>` : ""}
       ${q && q.travel_needs_gps ? `<div class="banner info" style="margin-top:8px">🚗 ${esc(t.display_name)} charges a transportation fee by distance. Go back and tap <b>Use my current location</b> to see the exact fee.</div>` : ""}
+      ${q && q.surcharge_items && q.surcharge_items.length ? `<div class="sum-rows">${q.surcharge_items.map((i) => `<div class="r"><span class="ic" style="font-size:15px">⏰</span><span class="k" style="width:auto;flex:1">${esc(i.label)} charge</span><span class="v" style="flex:none">+${peso(i.amount)}</span></div>`).join("")}</div>` : ""}
       <div class="total-row"><b>Total</b><b class="price">${peso(fin)}</b></div>
       ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:6px">🎉 You save ${peso(q.discount)}</div>` : ""}
       ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}${tiersHtml()}`;
@@ -678,7 +693,8 @@
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
     const FL = S.form || {};
-    let q = await MB.rpc("mb_quote_v3", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null }, { quiet: true }).catch(() => null);
+    let q = await MB.rpc("mb_quote_v4", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null, p_start: S.slot || null }, { quiet: true }).catch(() => null);
+    if (!q) q = await MB.rpc("mb_quote_v3", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null }, { quiet: true }).catch(() => null);
     if (!q) q = await MB.rpc("mb_quote_v2", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [] }, { quiet: true }).catch(() => null);
     if (S.sel !== sel) return;
     S.quote = q; S.quoteFor = sel.id;

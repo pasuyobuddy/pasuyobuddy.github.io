@@ -147,3 +147,15 @@ Sounds in the library: Jingle, Message ding-ding, Soft bell, Mira voice, Singing
 2. **Admin → Customers → "Repeat-unpaid rules"** is an ON / OFF switch. It starts **OFF** (closed testing): no pauses, no alerts, blocked numbers not checked. Turn it ON before you go live.
 3. The pauses stay as set in Admin → Settings (30 min, 1 h, 1 day). From the 3rd pause on, every admin gets a "⚠️ Repeat unpaid customer" notification.
 4. Admin → Customers has a **⚠️ Repeat unpaid** filter. **Block** now also blocks the customer's mobile number (a new account with the same number is blocked); **Unblock** frees the number.
+
+
+---
+
+## Evening / rush-hour / in-demand charges – v1.46 (app 2.01)
+
+1. Supabase → SQL Editor → run `mirawellness/sql/mirawellness_surge_update_v1.46_20261214.sql` → `ok = 1` (needs v1.45).
+2. Merge the PR. Admin → Settings → **⏰ Evening, rush-hour & in-demand charges**: master switch, up to 4 time windows
+   (name, from, to, +₱) and the **In demand** switch (one extra amount on every new booking). All OFF by default.
+3. Customers see the times grouped Morning / Afternoon / Evening, "+₱" on the buttons, and each charge as its own line in the Booking Summary.
+4. The charge is decided by the booking START time (Philippine time), locked at booking, added to the total (GCash/deposit use the total).
+   The therapist keeps 100% of it (commission is only on the massage price). The "Any available" request page does not show it before sending.
