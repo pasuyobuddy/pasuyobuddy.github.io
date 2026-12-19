@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.04">
+<link rel="stylesheet" href="style.css?v=2.05">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -28,8 +28,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.04"></script>
-<script src="common.js?v=2.04"></script>
+<script src="config.js?v=2.05"></script>
+<script src="common.js?v=2.05"></script>
 <script>
 (function () {
   "use strict";
@@ -235,7 +235,7 @@
 
   // ---------- Home: massage services ----------
   const tName = (n) => esc(/massage/i.test(n) ? n : n + " Massage");
-  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p>`;
+  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p><div class="ver">Mira Wellness v${MB.version}</div>`;
   async function pageHome() {
     const f = S.filters;
     S.wantType = null;
