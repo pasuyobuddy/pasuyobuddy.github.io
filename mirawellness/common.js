@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.10";
+  MB.version = C.appVersion || "2.11";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -849,19 +849,63 @@
 
   // ---------- native Android app (Capacitor): loud alert channel, battery + alarm setup ----------
   MB.isNative = () => { try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); } catch (e) { return false; } };
-  // Android app: Google Maps cannot run inside the app (it jumps to an intent:// link the app cannot open),
-  // so map links open the phone's own maps app with a geo: link. Browsers keep the normal Google Maps link.
-  MB.geoLink = (href) => {
+  // Map links open inside Mira. "Directions" opens Google Maps itself: the Android app may not show google.com
+  // pages inside (they jump to an intent:// link it cannot open), so that button uses google.com without "www",
+  // which is outside the app's allowNavigation list and is handed to the phone.
+  MB.mapTarget = (href) => {
     let u; try { u = new URL(href); } catch (e) { return null; }
-    if (!/(^|\.)google\.com$/.test(u.hostname) || !u.pathname.startsWith("/maps")) return null;
+    if (u.hostname !== "www.google.com" || !u.pathname.startsWith("/maps")) return null;
     const q = (u.searchParams.get("destination") || u.searchParams.get("query") || u.searchParams.get("q") || "").trim();
     if (!q) return null;
     const pin = q.replace(/\s/g, "").match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
-    return pin ? `geo:${pin[1]},${pin[2]}?q=${pin[1]},${pin[2]}` : "geo:0,0?q=" + encodeURIComponent(q);
+    return pin ? { lat: Number(pin[1]), lng: Number(pin[2]) } : { address: q };
+  };
+  // o: { lat, lng } for an exact pin, or { address }; getPin() may return the customer's exact pin
+  MB.showMap = async (o) => {
+    const ov = document.createElement("div"); ov.className = "pk-ov";
+    const go = (to) => "https://google.com/maps/dir/?api=1&destination=" + encodeURIComponent(to);
+    ov.innerHTML = `<div class="pk-head"><b>Map</b><button type="button" class="pk-x" aria-label="Close">✕</button></div>
+      ${o.address ? `<div class="pk-hint">📍 ${MB.esc(o.address)}</div>` : ""}
+      <div class="pk-map"><div class="pk-load">Loading the map…</div></div>
+      <div class="pk-msg hide" role="status"></div>
+      <div class="pk-foot"><a class="btn block" data-ext="1" target="_blank" rel="noopener" href="${MB.esc(go(o.lat != null ? o.lat + "," + o.lng : o.address))}">Directions in Google Maps ›</a></div>`;
+    document.body.appendChild(ov);
+    const close = () => { ov.remove(); document.removeEventListener("keydown", key); window.removeEventListener("hashchange", close); };
+    const key = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", key); window.addEventListener("hashchange", close);
+    ov.querySelector(".pk-x").onclick = close;
+    const load = ov.querySelector(".pk-load"), msg = ov.querySelector(".pk-msg");
+    const say = (t) => { msg.textContent = t; msg.classList.remove("hide"); };
+    let pin = o.lat != null ? [o.lat, o.lng] : null;
+    const exact = async () => { try { const p = o.getPin && await o.getPin(); if (p && p.has) return [Number(p.lat), Number(p.lng)]; } catch (e) {} return null; };
+    const [ok, mine] = await Promise.all([MB.loadLeaflet().then(() => true, () => false), pin ? null : exact()]);
+    if (!ov.isConnected) return;
+    if (mine) { pin = mine; ov.querySelector("[data-ext]").href = go(pin.join(",")); }
+    if (!ok) { load.textContent = "The map could not load."; say("Check your internet, or tap Directions to use Google Maps."); return; }
+    let spot = pin; const city = String(o.address || "").split(",").pop().trim(), center = MB.cityCenter(city);
+    if (!spot) {
+      const find = async (q) => {
+        const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ph&q=" + encodeURIComponent(q), { headers: { Accept: "application/json" } });
+        const x = r.ok ? (await r.json())[0] : null; if (!x) return null;
+        const p = [Number(x.lat), Number(x.lon)];   // a match far from the booking's city is a wrong match
+        return Math.hypot(p[0] - center[0], p[1] - center[1]) < 0.15 ? p : null;
+      };
+      const noNo = o.address.replace(/^\s*#?\d+[\w-]*\s+/, "");   // try again without the house number
+      try { spot = await find(o.address); if (!spot && noNo !== o.address) spot = await find(noNo); } catch (e) {}
+      if (!ov.isConnected) return;
+      say(spot ? "This place was found from the address, so it may not be exact. Please check with the customer." : "We could not find this exact address, so the map shows the city only. Please check with the customer.");
+    } else say("📍 This is the exact pin.");
+    const map = L.map(ov.querySelector(".pk-map"), { center: spot || center, zoom: pin ? 17 : spot ? 16 : 13 });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    if (spot) L.marker(spot, { icon: L.divIcon({ className: "pk-pin-ic", html: "📍", iconSize: [34, 34], iconAnchor: [17, 34] }), alt: "The place" }).addTo(map);
+    load.remove(); setTimeout(() => map.invalidateSize(), 150);
   };
   document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("a[href]"); if (!a || !MB.isNative()) return;
-    const g = MB.geoLink(a.href); if (g) { a.href = g; a.removeAttribute("target"); }
+    const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.dataset.ext) return;
+    const t = MB.mapTarget(a.href); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (a.dataset.pin) t.getPin = () => MB.rpc("mb_th_booking_pin", { p_booking: Number(a.dataset.pin) }, { quiet: true });
+    MB.showMap(t);
   }, true);
   const plug = (n) => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]; } catch (e) { return null; } };
   MB.pushSupported = () => MB.isNative() || !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
