@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.07">
+<link rel="stylesheet" href="style.css?v=2.08">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -29,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.07"></script>
-<script src="common.js?v=2.07"></script>
+<script src="config.js?v=2.08"></script>
+<script src="common.js?v=2.08"></script>
 <script>
 (function () {
   "use strict";
@@ -252,26 +252,31 @@
       ${list.length > 1 ? `<div class="hs-dots">${list.map((x, i) => `<button data-i="${i}" aria-label="Show message ${i + 1} of ${list.length}"></button>`).join("")}</div>` : ""}</div>`;
   let slideTimer = null;
   function startSlider() {
-    clearInterval(slideTimer);
+    clearTimeout(slideTimer);
     const box = $("#hsl"); if (!box) return;
     const track = box.querySelector(".hs-track"), dots = [...box.querySelectorAll(".hs-dots button")], n = dots.length;
     const now = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
     const mark = () => dots.forEach((d, i) => d.classList.toggle("on", i === now()));
     const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const go = (i) => track.scrollTo({ left: i * track.clientWidth, behavior: calm ? "auto" : "smooth" });
-    const stop = () => clearInterval(slideTimer);   // the customer took over: stop moving by itself
+    const next = (ms) => {   // go to the next slide after ms, then keep going
+      clearTimeout(slideTimer);
+      slideTimer = setTimeout(() => {
+        if (!track.isConnected) return;
+        if (document.visibilityState === "visible") go((now() + 1) % n);
+        next(5000);
+      }, ms);
+    };
+    const wait = () => next(8000);   // the customer touched it: give time to read, then move again
     box.onclick = (e) => {
       const b = e.target.closest("[data-go]"); if (b) { location.hash = b.dataset.go; return; }
-      const d = e.target.closest("[data-i]"); if (d) { stop(); go(Number(d.dataset.i)); }
+      const d = e.target.closest("[data-i]"); if (d) { wait(); go(Number(d.dataset.i)); }
     };
     if (n < 2) return;
     track.addEventListener("scroll", mark, { passive: true });
-    ["touchstart", "wheel", "mousedown"].forEach((ev) => track.addEventListener(ev, stop, { passive: true }));
+    ["touchstart", "touchend", "wheel", "mousedown"].forEach((ev) => track.addEventListener(ev, wait, { passive: true }));
     mark();
-    if (!calm) slideTimer = setInterval(() => {
-      if (!track.isConnected) return stop();
-      if (document.visibilityState === "visible") go((now() + 1) % n);
-    }, 5000);
+    next(5000);   // when the phone has animations off, the slide changes without the sliding movement
   }
 
   const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p>`;
