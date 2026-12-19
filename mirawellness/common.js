@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.09";
+  MB.version = C.appVersion || "2.10";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -849,6 +849,20 @@
 
   // ---------- native Android app (Capacitor): loud alert channel, battery + alarm setup ----------
   MB.isNative = () => { try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); } catch (e) { return false; } };
+  // Android app: Google Maps cannot run inside the app (it jumps to an intent:// link the app cannot open),
+  // so map links open the phone's own maps app with a geo: link. Browsers keep the normal Google Maps link.
+  MB.geoLink = (href) => {
+    let u; try { u = new URL(href); } catch (e) { return null; }
+    if (!/(^|\.)google\.com$/.test(u.hostname) || !u.pathname.startsWith("/maps")) return null;
+    const q = (u.searchParams.get("destination") || u.searchParams.get("query") || u.searchParams.get("q") || "").trim();
+    if (!q) return null;
+    const pin = q.replace(/\s/g, "").match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+    return pin ? `geo:${pin[1]},${pin[2]}?q=${pin[1]},${pin[2]}` : "geo:0,0?q=" + encodeURIComponent(q);
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[href]"); if (!a || !MB.isNative()) return;
+    const g = MB.geoLink(a.href); if (g) { a.href = g; a.removeAttribute("target"); }
+  }, true);
   const plug = (n) => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]; } catch (e) { return null; } };
   MB.pushSupported = () => MB.isNative() || !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
   // The Android WebView has no Notification object (the web pages read Notification.permission), so give it a stand-in.
