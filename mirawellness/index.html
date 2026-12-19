@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.05">
+<link rel="stylesheet" href="style.css?v=2.06">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -19,7 +19,8 @@
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
 </div></header>
 
-<main class="wrap" id="view"><div class="spinner"></div></main>
+<main class="wrap has-ver" id="view"><div class="spinner"></div></main>
+<div class="ver app-ver" id="app-ver"></div>
 
 <nav class="nav"><div class="nav-in">
   <a href="#" data-r="home" id="n-home"></a>
@@ -28,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.05"></script>
-<script src="common.js?v=2.05"></script>
+<script src="config.js?v=2.06"></script>
+<script src="common.js?v=2.06"></script>
 <script>
 (function () {
   "use strict";
@@ -43,6 +44,7 @@
   $("#n-home").innerHTML = MB.icons.home + "Home";
   $("#n-bookings").innerHTML = MB.icons.cal + "Bookings";
   $("#n-account").innerHTML = MB.icons.user + "Account";
+  $("#app-ver").textContent = "Mira Wellness v" + MB.version;   // version at the bottom of every page
   const bell = $("#bell");
   const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
@@ -235,7 +237,7 @@
 
   // ---------- Home: massage services ----------
   const tName = (n) => esc(/massage/i.test(n) ? n : n + " Massage");
-  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p><div class="ver">Mira Wellness v${MB.version}</div>`;
+  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p>`;
   async function pageHome() {
     const f = S.filters;
     S.wantType = null;
@@ -1071,7 +1073,7 @@
     if (!MB.session) {
       view.innerHTML = `${MB.setupBanner()}<div class="hero2"><div class="txt"><h1>Your wellness, our priority</h1><div class="line"></div><p>Log in to book trusted therapists at home.</p></div></div><div class="card" id="auth"></div>
         ${MB.setRow("therapist", "Therapist mode", "Give massages and earn with Mira Wellness", `<button class="btn sm light" id="to-ther">Switch</button>`)}
-        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
+        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist");
       if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Mira Wellness", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
       return;
@@ -1097,7 +1099,7 @@
       </div>
       <button class="btn block logout" id="p-out">${AI.out} Log Out</button>
       ${me.is_admin ? `<div class="card center small" style="margin-top:12px"><a href="admin.html">Open Admin</a></div>` : ""}
-      <div class="ver">Mira Wellness v${MB.version}</div>`;
+      `;
     const aa = $("#a-alerts"); if (aa) aa.onclick = () => MB.alertSetup(false);
     const sn = $("#a-snd"); if (sn) sn.onchange = () => { try { localStorage.setItem("mb_sound", sn.checked ? "1" : "0"); } catch (e) {} if (sn.checked) MB.ding(); };
     const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };

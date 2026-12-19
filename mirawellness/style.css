@@ -760,3 +760,7 @@ table.st tr.grand.loss td.num { color: #b42318; }
   #top-name { flex: 1; max-width: none; }
   #top-name b { font-size: 14px; }
 }
+
+/* version at the bottom of every page (above the menu bar) */
+.wrap.has-ver { padding-bottom: 8px; }
+.app-ver { margin: 12px 16px 104px; }
