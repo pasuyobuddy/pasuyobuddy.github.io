@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.01">
+<link rel="stylesheet" href="style.css?v=2.02">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -27,8 +27,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.01"></script>
-<script src="common.js?v=2.01"></script>
+<script src="config.js?v=2.02"></script>
+<script src="common.js?v=2.02"></script>
 <script>
 (function () {
   "use strict";
@@ -228,6 +228,7 @@
 
   // ---------- Home: massage services ----------
   const tName = (n) => esc(/massage/i.test(n) ? n : n + " Massage");
+  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p>`;
   async function pageHome() {
     const f = S.filters;
     S.wantType = null;
@@ -255,7 +256,7 @@
       <div class="sec-head" id="svc-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
       <div class="svc-list" id="svc-grid"><div class="spinner"></div></div>
       <div class="feel"><span class="lf">${MB.typeIcon("*all")}</span><div><b>Relax. Rejuvenate. Feel Better.</b><br><span>Your wellness is our priority.</span></div></div>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}`;
     const pickType = (id) => { f.type = id === "" || id == null ? null : Number(id); pageHome(); };
     $("#type-chips").onclick = (e) => {
       if (e.target.closest("#t-more")) {
@@ -1178,10 +1179,16 @@
       <div style="height:12px"></div>
       <button class="btn block" id="m-ther" style="min-height:64px;font-size:17px">I'm a massage therapist</button>
       <p class="small muted" style="margin-top:16px">You can switch anytime in Account. Same login for both.</p>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>
+      <p class="small" id="m-price" style="margin-top:6px"></p>
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}
     </div>`;
     $("#m-cust").onclick = () => { MB.setMode("customer"); $(".nav").classList.remove("hide"); init2(); };
     $("#m-ther").onclick = () => MB.switchTo("therapist");
+    // public starting price in pesos (from the therapists' own prices)
+    if (MB.configured) MB.rpc("mb_type_summary", { p_area: null }, { quiet: true }).then((ts) => {
+      const p = (ts || []).filter((x) => x.min_price != null).sort((x, y) => x.min_price - y.min_price)[0], el = $("#m-price");
+      if (p && el) el.innerHTML = `Massage from <b>${peso(p.min_price)}</b> for ${p.min_duration} minutes. Each therapist sets their own price, and you see the total before you book.`;
+    }).catch(() => {});
   }
 
   // ---------- start ----------
