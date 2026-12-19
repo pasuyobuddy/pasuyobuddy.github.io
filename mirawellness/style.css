@@ -741,3 +741,22 @@ table.st tr.grand.loss td.num { color: #b42318; }
 .slot-h:first-child { margin-top: 0; }
 .slots .chip .sg { display: block; font-size: 11px; font-weight: 700; color: #7A5A00; margin-top: 1px; }
 .slots .chip.on .sg { color: #FFE9A8; }
+
+/* customer's name in the top bar */
+.top-in:has(#top-name) .logo { flex: none; }
+.top-in:has(#top-name) .sp { min-width: 0; }
+.top-name { min-width: 0; max-width: 150px; color: #fff; text-decoration: none; text-align: right; line-height: 1.2; }
+.top-name small { display: block; font-size: 12px; opacity: .85; }
+.top-name b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-in:has(#top-name) .icon-btn { flex: none; }
+@media (max-width: 400px) {
+  #top-name:not(.hide) { font-size: 14px; }
+  .top-in:has(#top-name:not(.hide)) { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .top-in:has(#top-name:not(.hide)) .logo { font-size: 17px; gap: 7px; }
+  .top-in:has(#top-name:not(.hide)) .logo small { font-size: 11px; }
+  .top-in:has(#top-name:not(.hide)) .logo .mark { width: 40px; height: 40px; }
+  .top-in:has(#top-name:not(.hide)) .icon-btn { width: 40px; height: 40px; }
+  .top-in:has(#top-name:not(.hide)) .sp { display: none; }
+  #top-name { flex: 1; max-width: none; }
+  #top-name b { font-size: 14px; }
+}
