@@ -9,16 +9,18 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.03">
+<link rel="stylesheet" href="style.css?v=2.06">
 </head>
 <body>
 <header class="top"><div class="top-in">
   <a class="logo" href="#"><span class="mark"></span><span>Mira Wellness<small>Massage &amp; Wellness</small></span></a>
   <span class="sp"></span>
+  <a class="top-name hide" id="top-name" href="#account" aria-label="My account"></a>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
 </div></header>
 
-<main class="wrap" id="view"><div class="spinner"></div></main>
+<main class="wrap has-ver" id="view"><div class="spinner"></div></main>
+<div class="ver app-ver" id="app-ver"></div>
 
 <nav class="nav"><div class="nav-in">
   <a href="#" data-r="home" id="n-home"></a>
@@ -27,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.03"></script>
-<script src="common.js?v=2.03"></script>
+<script src="config.js?v=2.06"></script>
+<script src="common.js?v=2.06"></script>
 <script>
 (function () {
   "use strict";
@@ -42,13 +44,19 @@
   $("#n-home").innerHTML = MB.icons.home + "Home";
   $("#n-bookings").innerHTML = MB.icons.cal + "Bookings";
   $("#n-account").innerHTML = MB.icons.user + "Account";
+  $("#app-ver").textContent = "Mira Wellness v" + MB.version;   // version at the bottom of every page
   const bell = $("#bell");
   const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
   MB.onPushWhileOpen = () => { refreshMe(); if (location.hash === "#bookings") route(); };
 
+  // customer's first name at the top right (only when logged in)
+  const showName = () => {
+    const el = $("#top-name"), n = ((S.me && S.me.full_name) || "").trim().split(/\s+/)[0];
+    el.innerHTML = n ? `<small>Hello,</small><b>${esc(n)}</b>` : ""; el.classList.toggle("hide", !n);
+  };
   async function refreshMe() {
-    if (!MB.session) { S.me = null; bell.classList.add("hide"); return null; }
+    if (!MB.session) { S.me = null; showName(); bell.classList.add("hide"); return null; }
     try {
       S.me = await MB.rpc("mb_me", {}, { quiet: true }); bell.classList.remove("hide"); setUnread(S.me.unread);
       // every account must agree to the Terms (asked once per visit; booking is blocked until accepted)
@@ -58,6 +66,7 @@
       }
     }
     catch (e) { S.me = null; }
+    showName();
     return S.me;
   }
 
@@ -1064,7 +1073,7 @@
     if (!MB.session) {
       view.innerHTML = `${MB.setupBanner()}<div class="hero2"><div class="txt"><h1>Your wellness, our priority</h1><div class="line"></div><p>Log in to book trusted therapists at home.</p></div></div><div class="card" id="auth"></div>
         ${MB.setRow("therapist", "Therapist mode", "Give massages and earn with Mira Wellness", `<button class="btn sm light" id="to-ther">Switch</button>`)}
-        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">Mira Wellness v${MB.version}</div>`;
+        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist");
       if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Mira Wellness", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
       return;
@@ -1090,7 +1099,7 @@
       </div>
       <button class="btn block logout" id="p-out">${AI.out} Log Out</button>
       ${me.is_admin ? `<div class="card center small" style="margin-top:12px"><a href="admin.html">Open Admin</a></div>` : ""}
-      <div class="ver">Mira Wellness v${MB.version}</div>`;
+      `;
     const aa = $("#a-alerts"); if (aa) aa.onclick = () => MB.alertSetup(false);
     const sn = $("#a-snd"); if (sn) sn.onchange = () => { try { localStorage.setItem("mb_sound", sn.checked ? "1" : "0"); } catch (e) {} if (sn.checked) MB.ding(); };
     const nt = $("#a-notif"); if (nt) nt.onchange = async () => { if (nt.checked) { const ok = await MB.enablePush(true); if (!ok) nt.checked = false; } else { nt.checked = true; MB.toast("To turn notifications off, use your phone's browser settings.", false); } };
@@ -1127,7 +1136,7 @@
                 <p class="small muted center" style="margin:8px 0 0">After your first completed massage these details are verified and locked.</p>`}`;
     const sv = $("#p-save"); if (sv) sv.onclick = (e) => MB.busy(e.target, async () => {
       S.me = await MB.rpc("mb_save_profile", { p_name: $("#p-name").value, p_phone: $("#p-phone").value, p_address: $("#p-addr").value, p_area: $("#p-area").value });
-      MB.toast("Saved ✅"); location.hash = "account";
+      showName(); MB.toast("Saved ✅"); location.hash = "account";
     });
     const rq = $("#p-req"); if (rq) rq.onclick = () => requestChange(me);
     const cx = $("#cr-x"); if (cx) cx.onclick = (e) => MB.busy(e.target, async () => { S.me = await MB.rpc("mb_cancel_details_change"); route(); });

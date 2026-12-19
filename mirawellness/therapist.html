@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.03">
+<link rel="stylesheet" href="style.css?v=2.06">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -20,7 +20,8 @@
   <a class="icon-btn hide" id="prof-btn" href="#profile" aria-label="My profile"></a>
 </div></header>
 
-<main class="wrap" id="view"><div class="spinner"></div></main>
+<main class="wrap has-ver" id="view"><div class="spinner"></div></main>
+<div class="ver app-ver" id="app-ver"></div>
 
 <nav class="nav hide" id="nav"><div class="nav-in">
   <a href="#home" data-r="home"></a>
@@ -31,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.03"></script>
-<script src="common.js?v=2.03"></script>
+<script src="config.js?v=2.06"></script>
+<script src="common.js?v=2.06"></script>
 <script>
 (function () {
   "use strict";
@@ -100,6 +101,8 @@
   }
   window.addEventListener("hashchange", route);
 
+  $("#app-ver").textContent = "Mira Wellness Therapist v" + MB.version;   // version at the bottom of every page
+
   function pageLogin() {
     $("#nav").classList.add("hide");
     view.innerHTML = `<div class="hero2" style="--hero-img:url(img/shiatsu.jpg)"><div class="txt"><h1>Earn with Mira Wellness 🌿</h1><div class="line"></div><p>Set your own prices and schedule. Get home bookings in Metro Manila.</p></div></div>
@@ -110,7 +113,7 @@
         <li>We approve you, usually within 1–2 days.</li><li>Customers book you; you accept and go to them.</li>
         <li>Customer pays you cash. You pay Mira Wellness the small commission.</li></ol></div>
       ${MB.setRow("spa", "Customer mode", "Looking for a massage? Book one here", `<button class="btn sm light" data-to-cust>Switch</button>`)}
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div><div class="ver">v${MB.version}</div>`;
+      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { try { localStorage.removeItem("mb_kicked"); } catch (e) {} S.me = null; await MB.getSession(); await deviceGuard(true); await route(); MB.enablePush(false); } });
   }
 
@@ -947,7 +950,7 @@
           <a class="lr danger" href="delete-account.html"><span class="lr-ic">${IC.trash}</span><div class="grow"><b>Delete Account</b><div class="small muted">Permanently remove your account and data.</div></div></a>
         </div></div></details>
       <button class="btn block logout" id="t-out" style="margin-top:12px">${IC.out} Log Out</button>
-      <div class="ver">Mira Wellness Therapist v${MB.version}</div>`;
+      `;
     const drawGal = () => { $("#gal").innerHTML = F.photos.map((p, i) => `<div style="position:relative;flex:none"><img src="${esc(p)}" alt=""><button class="x" style="position:absolute;top:4px;right:4px;width:28px;height:28px;font-size:16px" data-rm="${i}">×</button></div>`).join(""); $("#g-add").classList.toggle("hide", F.photos.length >= 6); };
     drawGal();
     $("#gal").onclick = (e) => { const i = e.target.dataset.rm; if (i != null) { F.photos.splice(Number(i), 1); drawGal(); } };
