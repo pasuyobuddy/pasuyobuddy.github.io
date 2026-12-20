@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.21">
+<link rel="stylesheet" href="style.css?v=2.22">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.21"></script>
-<script src="common.js?v=2.21"></script>
+<script src="config.js?v=2.22"></script>
+<script src="common.js?v=2.22"></script>
 <script>
 (function () {
   "use strict";
@@ -183,13 +183,13 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <label class="switch" style="margin:0"><input type="checkbox" id="spa-sw" aria-label="Spa Partner feature on or off" ${d.on ? "checked" : ""}><span></span></label></div>
         <p class="small" style="margin:10px 0 0"><a href="spa.html" target="_blank">Look at the Spa Partner page</a></p></div>
       <div class="grid2">${d.spas.map((s) => `<div class="card" data-id="${s.id}"><div class="row"><div class="grow"><b>${esc(s.name)}</b><div class="small muted">${esc(s.area)} · ${esc(s.owner_name)}</div></div><span class="badge ${cls[s.status] || "bad"}">${lbl[s.status]}</span></div>
-        <div class="small" style="margin-top:8px">📞 ${esc(s.phone)} · ✉️ ${esc(s.email)}</div><div class="small">Team: <b>${s.team.length}</b>${s.code ? " · Code: " + esc(s.code) : ""}</div>${Number(s.jobs) || Number(s.earned) ? `<div class="small">Massages done: <b>${s.jobs}</b> · Money for this spa: <b>${peso(s.earned)}</b> (not paid out yet)</div>` : ""}
+        <div class="small" style="margin-top:8px">📞 ${esc(s.phone)} · ✉️ ${esc(s.email)}</div><div class="small">Team: <b>${s.team.length}</b>${s.code ? " · Code: " + esc(s.code) : ""}</div>${Number(s.jobs) || Number(s.earned) ? `<div class="small">Massages done: <b>${s.jobs}</b> · Earned: <b>${peso(s.earned)}</b>${s.wallet == null ? " (not paid out yet)" : ` · In wallet now: <b>${peso(s.wallet)}</b> <a href="#money">Open Money</a>`}</div>` : ""}
         <div class="small muted">Applied ${MB.fmtDate(s.created_at)}${s.admin_note ? " · Note: " + esc(s.admin_note) : ""}</div>
         <div class="btn-row" style="margin-top:10px"><button class="btn sm light" data-a="view">View details</button>
           ${s.status === "approved" ? `<button class="btn sm danger" data-a="suspended">Suspend</button>` : `<button class="btn sm" data-a="approved">${s.status === "suspended" ? "Reactivate" : "Approve"}</button>`}
           ${s.status === "pending" ? `<button class="btn sm danger" data-a="rejected">Reject</button>` : ""}</div></div>`).join("") || `<div class="empty">No spas yet.</div>`}</div>`;
     $("#spa-sw").onchange = async (e) => { const el = e.target, on = el.checked;
-      if (!(await MB.confirm(on ? "Turn Spa Partner ON?" : "Turn Spa Partner OFF?", on ? "Spa owners can apply, and customers see approved spas that have prices. Therapists in an active team then get bookings only from their spa." : "Spa owners can no longer use their page, and customers no longer see spas. Their therapists can be booked directly again. Nothing is deleted. Please check Bookings first for spa bookings that are not finished.", on ? "Yes, turn ON" : "Yes, turn OFF", !on))) { el.checked = !on; return; }
+      if (!(await MB.confirm(on ? "Turn Spa Partner ON?" : "Turn Spa Partner OFF?", on ? "Spa owners can apply, and customers see approved spas that have prices. Therapists in an active team then get bookings only from their spa." : "Spa owners can no longer use their page, and customers no longer see spas. Their therapists can be booked directly again. Nothing is deleted. Please check Bookings first for spa bookings that are not finished. Spas cannot ask for a withdrawal while it is OFF, so check Money for spa wallets that still have money.", on ? "Yes, turn ON" : "Yes, turn OFF", !on))) { el.checked = !on; return; }
       try { await MB.rpc("mb_admin_spa_switch", { p_on: on }); MB.toast(on ? "Spa Partner is ON ✅" : "Spa Partner is OFF"); } catch (x) {} route(); };
     view.querySelector(".grid2").onclick = async (e) => {
       const b = e.target.closest("[data-a]"); if (!b) return;
@@ -380,21 +380,23 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         ${L("Top-ups received from therapists", m(d.topups))}
         ${L("Commission taken from wallets", m(d.commission_cash))}
         ${L("Withdrawals paid to therapists", m(d.withdrawn))}
+        ${n(d.spa_withdrawn) ? L("Withdrawals paid to spas", m(d.spa_withdrawn)) : ""}
         ${L("Refunds to customers", m(d.refunds))}
         ${L("Expenses recorded", m(e.total))}
       </tbody></table>
       <h2>C. Position today</h2>
       <table class="st"><tbody>
         ${L("Owed to therapists (money in wallets)", m(d.bal_main))}
-        ${L("Withdrawal requests waiting to be sent", m(d.w_pending))}
-        ${L("Keep at least this much in your bank / GCash", m(n(d.bal_main) + n(d.w_pending)), "tot")}
+        ${n(d.spa_bal) ? L("Owed to spas (money in spa wallets)", m(d.spa_bal)) : ""}
+        ${L("Withdrawal requests waiting to be sent", m(n(d.w_pending) + n(d.spa_pending)))}
+        ${L("Keep at least this much in your bank / GCash", m(n(d.bal_main) + n(d.w_pending) + n(d.spa_bal) + n(d.spa_pending)), "tot")}
         ${L("Free credit left in wallets (a promise, not cash)", m(d.bal_free))}
       </tbody></table>
       <h2>D. Activity</h2>
       <table class="st"><tbody>
         ${L("Massages finished", n(d.jobs))}
         ${L("Total paid by customers (cash " + m(d.gross_cash) + ", GCash/card " + m(d.gross_gcash) + ")", m(d.gross))}
-        ${L("Earned by therapists", m(d.th_earning))}
+        ${L(n(d.spa_earning) ? "Earned by therapists and spas" : "Earned by therapists", m(d.th_earning))}
         ${L("Cancelled / declined bookings", n(d.cancelled))}
         ${L("Discounts given (Mira paid " + m(d.disc_mira) + ")", m(d.disc_total))}
       </tbody></table>
@@ -428,9 +430,9 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           <div class="card" style="flex:1;min-width:140px;margin:0"><div class="small muted">Therapists earned</div><div class="price" style="font-size:20px">${peso(d.th_earning)}</div></div></div>
         ${sec("1. Massages finished", row("Total paid by customers", d.gross, "", "includes add-ons and transportation fees") + row("Paid in cash", d.gross_cash) + row("Paid by GCash / card", d.gross_gcash) + row("of which add-ons", d.addons) + row("of which transportation fees", d.travel, "", "therapists keep 100% of this"))}
         ${sec("2. Mira income", row("Commission earned", d.commission, "", "already after the discounts Mira paid") + row("Cancellation fees kept", kept, "", "fees charged minus the therapists' share") + row("Penalties from therapists", d.penalties) + row("Total Mira income (estimate)", income, "ok"))}
-        ${sec("3. Therapists", row("Earned from massages", d.th_earning) + row("Cancellation fee share", d.fee_share) + row("Refunds to customers", d.refunds, "bad", "money returned for cancelled bookings"))}
+        ${sec("3. Therapists", row("Earned from massages", d.th_earning) + (n(d.spa_earning) ? row("of which spas", d.spa_earning, "", "paid to the spa, and the spa pays its therapists") : "") + row("Cancellation fee share", d.fee_share) + row("Refunds to customers", d.refunds, "bad", "money returned for cancelled bookings"))}
         ${sec("4. Discounts", row("All discounts given", d.disc_total) + row("Paid by Mira", d.disc_mira, "", "comes out of the commission") + row("Paid by therapists", d.disc_th))}
-        ${sec("5. Wallets (real money)", row("Top-ups paid in", d.topups) + row("Commission taken from wallets", d.commission_cash) + row("Withdrawals sent", d.withdrawn) + row("Withdrawal requests waiting", d.w_pending) + row("Money in wallets right now", d.bal_main, "", "what Mira owes therapists, not income"))}
+        ${sec("5. Wallets (real money)", row("Top-ups paid in", d.topups) + row("Commission taken from wallets", d.commission_cash) + row("Withdrawals sent", d.withdrawn) + row("Withdrawal requests waiting", d.w_pending) + row("Money in wallets right now", d.bal_main, "", "what Mira owes therapists, not income") + (n(d.spa_bal) || n(d.spa_pending) || n(d.spa_withdrawn) ? row("Spa withdrawals sent", d.spa_withdrawn) + row("Spa withdrawal requests waiting", d.spa_pending) + row("Money in spa wallets right now", d.spa_bal, "", "what Mira owes spas, not income") : ""))}
         ${sec("6. Free credit (not real money)", row("Free credit given", d.free_given, "", "welcome and referral credit, a cost to Mira") + row("Free credit used on commission", d.free_used, "", "commission that was not paid in cash") + row("Free credit expired", d.free_expired) + row("Free credit left in wallets", d.bal_free))}
         ${sec("7. Bookings", cnt("Completed", d.jobs) + cnt("Cancelled / declined", d.cancelled))}
         <h3 style="margin:16px 0 4px">By therapist</h3><div style="overflow-x:auto"><table class="t"><thead><tr><th>Therapist</th><th>Jobs</th><th>Paid</th><th>Commission</th><th>Earned</th></tr></thead><tbody>
@@ -447,7 +449,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           ["Commission earned", d.commission], ["Cancellation fees kept", kept], ["Penalties from therapists", d.penalties], ["Mira income (estimate)", income],
           ["Therapists earned", d.th_earning], ["Cancellation fee share", d.fee_share], ["Refunds", d.refunds],
           ["Discounts total", d.disc_total], ["Discounts paid by Mira", d.disc_mira], ["Discounts paid by therapists", d.disc_th],
-          ["Top-ups paid in", d.topups], ["Commission taken from wallets", d.commission_cash], ["Withdrawals sent", d.withdrawn], ["Money in wallets now", d.bal_main],
+          ["Top-ups paid in", d.topups], ["Commission taken from wallets", d.commission_cash], ["Withdrawals sent", d.withdrawn], ["Money in wallets now", d.bal_main], ["Spas earned (inside therapists earned)", d.spa_earning || 0], ["Spa withdrawals sent", d.spa_withdrawn || 0], ["Money in spa wallets now", d.spa_bal || 0],
           ["Free credit given", d.free_given], ["Free credit used", d.free_used], ["Free credit expired", d.free_expired], ["Free credit left", d.bal_free], [],
           ["Therapist", "Jobs", "Paid", "Commission", "Earned"], ...(d.therapists || []).map((x) => [x.name, x.jobs, x.gross, x.commission, x.th]), [],
           ["Date", "Jobs", "Paid", "Commission", "Therapists"], ...(d.days || []).map((x) => [x.d, x.jobs, x.gross, x.commission, x.th])];
@@ -458,6 +460,43 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     $("#fin-r").onclick = (e) => { const c = e.target.closest("[data-r]"); if (!c) return; F.r = c.dataset.r; $$("#fin-r .chip").forEach((x) => x.classList.toggle("on", x === c)); $("#fin-b").innerHTML = `<div class="spinner"></div>`; load(); };
     load();
   }
+  // spa wallets: shown only when there is a spa (needs the v1.54 database update)
+  const STX = { earning: "💰 Booking", fee_share: "💸 Cancellation fee share", withdraw: "💸 Withdrawal", withdraw_back: "↩️ Withdrawal returned", adjust: "Adjustment" };
+  async function spaMoney() {
+    const box = $("#spa-money"); if (!box) return;
+    let d; try { d = await MB.rpc("mb_admin_spa_money", {}, { quiet: true }); } catch (e) { return; }
+    if (!box.isConnected || (!d.wallets.length && !d.withdrawals.length)) return;
+    const req = d.withdrawals.filter((w) => w.status === "requested").length;
+    box.innerHTML = `<h2>🏢 Spa withdrawal requests ${req ? `<span class="badge pending">${req}</span>` : ""}</h2>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Spa</th><th>Amount</th><th>Send to GCash</th><th>Status</th><th></th></tr></thead><tbody>
+      ${d.withdrawals.slice(0, 40).map((w) => `<tr data-w="${w.id}"><td>${esc(w.name)}${w.spa_status === "suspended" ? ` <span class="badge bad">suspended</span>` : ""}<div class="small muted">${MB.fmtDate(w.created_at)}</div></td><td><b>${money2(w.amount)}</b></td><td>${esc(w.gcash_number)}<div class="small muted">${esc(w.gcash_name)}</div></td>
+        <td><span class="badge ${w.status === "paid" ? "ok" : w.status === "rejected" ? "bad" : "warn"}">${w.status === "requested" ? "to send" : esc(w.status)}</span>${w.reference || w.note ? `<div class="small muted">${esc(w.reference)} ${esc(w.note)}</div>` : ""}</td>
+        <td>${w.status === "requested" ? `<button class="btn sm gold" data-sa="paid">Mark sent</button> <button class="btn sm danger" data-sa="rejected">Reject</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="center muted">No spa withdrawal requests.</td></tr>`}</tbody></table></div>
+      <h2>🏢 Spa wallets</h2>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Spa</th><th>In wallet</th><th>Spa owes its therapists</th><th></th></tr></thead><tbody>
+      ${d.wallets.map((w) => `<tr data-s="${w.id}"><td>${esc(w.name)}<div class="small muted">${esc(w.phone)} · ${w.jobs} done${w.status !== "approved" ? " · " + esc(w.status) : ""}</div></td><td><b>${money2(w.main)}</b></td><td>${money2(w.owed)}</td>
+        <td><button class="btn sm light" data-sa="hist">History</button> <button class="btn sm" data-sa="adj">Add / take</button></td></tr>`).join("")}</tbody></table></div>`;
+    box.onclick = async (e) => {
+      const a = e.target.dataset.sa; if (!a) return;
+      const w = d.withdrawals.find((x) => String(x.id) === (e.target.closest("[data-w]") || { dataset: {} }).dataset.w), s = d.wallets.find((x) => x.id === (e.target.closest("[data-s]") || { dataset: {} }).dataset.s);
+      if (a === "paid") {
+        const body = MB.modal("Mark spa withdrawal as sent", `<p class="small">Send <b>${money2(w.amount)}</b> to ${esc(w.name)} (GCash ${esc(w.gcash_number)}, ${esc(w.gcash_name)}) first, then save the reference number here.</p>
+          <label>GCash reference no.</label><input id="sw-ref"><button class="btn block gold" id="sw-go" style="margin-top:14px">Mark as sent</button>`);
+        $("#sw-go", body).onclick = (ev) => MB.busy(ev.target, async () => { await MB.rpc("mb_admin_spa_withdrawal_set", { p_id: w.id, p_status: "paid", p_reference: $("#sw-ref", body).value, p_note: "" }); MB.closeModal(); MB.toast("Saved ✅ The spa was told."); route(); }).catch(() => {});
+      } else if (a === "rejected") {
+        const why = await MB.prompt("Reject spa withdrawal", "The money goes back to the spa wallet. Tell the spa why.", "e.g. GCash name does not match", "Reject"); if (why == null) return;
+        try { await MB.rpc("mb_admin_spa_withdrawal_set", { p_id: w.id, p_status: "rejected", p_reference: "", p_note: why }); MB.toast("Rejected. Money returned to the spa wallet."); route(); } catch (x) {}
+      } else if (a === "hist") {
+        const list = await MB.rpc("mb_admin_spa_tx", { p_spa: s.id });
+        MB.modal("Wallet history: " + s.name, list.map((t) => { const n = Number(t.amount); return `<div class="list-item row"><span class="grow">${esc(STX[t.kind] || t.kind)}<div class="small muted">${esc(t.note)} · ${MB.fmtDate(t.created_at)}</div></span><span style="text-align:right"><b style="color:${n >= 0 ? "var(--ok)" : "var(--danger)"}">${n >= 0 ? "+" : "−"} ${money2(Math.abs(n))}</b><div class="small muted">= ${money2(t.after)}</div></span></div>`; }).join("") || `<p class="muted">No activity yet.</p>`);
+      } else if (a === "adj") {
+        const body = MB.modal("Add / take money: " + s.name, `<p class="small muted">Use a minus amount to take money out (e.g. <b>-200</b>).</p><label>Amount (₱)</label><input id="sj-amt" type="number" inputmode="decimal" placeholder="e.g. 500 or -200">
+          <label>Note (the spa sees it)</label><input id="sj-note" placeholder="e.g. Correction for booking #12"><button class="btn block" id="sj-go" style="margin-top:14px">Save</button>`);
+        $("#sj-go", body).onclick = (ev) => MB.busy(ev.target, async () => { await MB.rpc("mb_admin_spa_adjust", { p_spa: s.id, p_amount: Number($("#sj-amt", body).value), p_note: $("#sj-note", body).value }); MB.closeModal(); MB.toast("Saved ✅"); route(); }).catch(() => {});
+      }
+    };
+  }
+  const money2 = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: Number(n || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   async function pMoney() {
     let d;
     try { d = await MB.rpc("mb_admin_wallets", {}, { quiet: true }); } catch (e) { return pMoneyOld(); }
@@ -465,12 +504,12 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const st = await MB.rpc("mb_admin_settings", {}, { quiet: true }).catch(() => ({ settings: {} }));
     const min = Number(st.settings.wallet_min_balance || 0);
     const req = d.withdrawals.filter((w) => w.status === "requested");
-    setTimeout(drawFin, 0);
+    setTimeout(() => { drawFin(); spaMoney(); }, 0);
     view.innerHTML = `<h1>Money</h1>
       <p class="small muted">👛 Every therapist has a wallet. Commission on cash bookings is taken from it automatically when the massage is completed (free credit first).
       GCash earnings and cancellation fee shares are added to it. Therapists top up by GCash and ask for withdrawals here.
       <b style="color:var(--danger)">Red</b> = below ${peso(min)}, can't accept cash bookings.</p>
-      <div id="fin"></div>
+      <div id="fin"></div><div id="spa-money"></div>
       <h2>Withdrawal requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       <div class="card" style="overflow-x:auto"><table class="t" id="wd"><thead><tr><th>Therapist</th><th>Amount</th><th>Send to GCash</th><th>Status</th><th></th></tr></thead><tbody>
       ${d.withdrawals.slice(0, 40).map((w) => `<tr data-w="${w.id}" data-amt="${w.amount}" data-n="${esc(w.name)}"><td>${esc(w.name)}<div class="small muted">${MB.fmtDate(w.created_at)}</div></td><td><b>${peso(w.amount)}</b></td>

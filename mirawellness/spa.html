@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.21">
+<link rel="stylesheet" href="style.css?v=2.22">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,14 +31,14 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.21"></script>
-<script src="common.js?v=2.21"></script>
+<script src="config.js?v=2.22"></script>
+<script src="common.js?v=2.22"></script>
 <script>
 (function () {
   "use strict";
   const { $, $$, esc, peso } = MB;
   const IC = MB.ic, pgHead = MB.pgHead;
-  const S = { me: null, team: [], book: null, menu: null };
+  const S = { me: null, team: [], book: null, menu: null, wallet: null };
   const view = $("#view"), bell = $("#bell");
   $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
   const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.cal, "Bookings"], prices: [IC.tag, "Prices"], team: [MB.icons.list, "My Team"], account: [MB.icons.user, "Account"] };
@@ -66,7 +66,7 @@
     const before = S.me.spa && S.me.spa.status, on = S.me.allowed;
     try { await load(); } catch (e) { return; }
     const editing = $("#s-save");   // never draw over a form that is being filled in
-    if (before !== (S.me.spa && S.me.spa.status) || on !== S.me.allowed || (!editing && /^#(home|team|bookings)?$/.test(location.hash || "#home"))) { const y = window.scrollY; await route(); window.scrollTo(0, y); }
+    if (before !== (S.me.spa && S.me.spa.status) || on !== S.me.allowed || (!editing && /^#(home|team|bookings|wallet)?$/.test(location.hash || "#home"))) { const y = window.scrollY; await route(); window.scrollTo(0, y); }
   }
 
   let seq = 0;
@@ -88,9 +88,9 @@
       if (r === "account") return pageAccount();
       // bookings and prices need the v1.53 database update; until then the rest of the page still works
       const opt = (fn) => MB.rpc(fn, {}, { quiet: true }).catch((e) => { if (/schema cache|does not exist/i.test(e.message || "")) return null; throw e; });
-      const [tm, bk, mn] = await Promise.all([MB.rpc("mb_spa_team", {}, { quiet: true }), opt("mb_spa_bookings"), opt("mb_spa_menu")]); if (my !== seq) return;
-      S.team = tm; S.book = bk; S.menu = mn;
-      return r === "team" ? pageTeam() : r === "bookings" ? pageBookings() : r === "prices" ? pagePrices() : pageHome();
+      const [tm, bk, mn, wl] = await Promise.all([MB.rpc("mb_spa_team", {}, { quiet: true }), opt("mb_spa_bookings"), opt("mb_spa_menu"), opt("mb_spa_wallet")]);   // the wallet needs v1.54 if (my !== seq) return;
+      S.team = tm; S.book = bk; S.menu = mn; S.wallet = wl;
+      return r === "team" ? pageTeam() : r === "bookings" ? pageBookings() : r === "prices" ? pagePrices() : r === "wallet" ? pageWallet() : pageHome();
     } catch (e) {
       if (my !== seq) return;
       if (/mb_my_spa|schema cache|does not exist/i.test(e.message || "")) { $("#nav").classList.add("hide"); return pageOff(); }
@@ -187,11 +187,67 @@
       ${w ? `<div class="banner"><b>${w} therapist${w > 1 ? "s" : ""} waiting for you.</b> <a href="#team">Confirm now →</a></div>` : ""}
       ${S.menu && todo.length ? `<div class="card"><h3 style="margin-top:0">Before customers can book you</h3>${todo.map((x) => `<div class="list-item row"><span>⬜</span><span class="grow">${x[1]}</span>${x[2] ? `<a class="btn sm light" href="${x[2]}">Open</a>` : ""}</div>`).join("")}</div>` : ""}
       ${S.menu && S.menu.open ? `<div class="banner ok">✅ Customers can book your spa in ${esc(S.menu.areas.join(", "))}.</div>` : ""}
+      ${S.wallet ? `<a href="#wallet" style="display:block;text-decoration:none;color:inherit"><div class="wallet-card sm wallet"><div class="row"><div class="lbl grow">👛 Spa Wallet</div><span class="pill">Open</span></div>
+        <div class="amt">${cash(S.wallet.main)}</div>${Number(S.wallet.owed) > 0 ? `<div class="small">You owe your therapists ${cash(S.wallet.owed)}</div>` : ""}</div></a>` : ""}
       <div class="stats"><div class="stat"><div class="n">${q}</div><div class="l">New requests</div></div><div class="stat"><div class="n">${conf.length}</div><div class="l">Confirmed</div></div><div class="stat"><div class="n">${n("active")}</div><div class="l">Active therapists</div></div></div>
       <div style="height:12px"></div>${inviteCard()}
-      ${S.menu ? `<div class="banner info"><b>Your money:</b> Mira Wellness keeps a record of every paid booking. The spa wallet, where you can withdraw it, is coming next.</div>`
+      ${S.wallet ? "" : S.menu ? `<div class="banner info"><b>Your money:</b> Mira Wellness keeps a record of every paid booking. The spa wallet, where you can withdraw it, is coming next.</div>`
         : `<div class="banner info"><b>Bookings are coming next.</b> For now you can build your team. We will tell you when customers can book your spa.</div>`}`;
     view.onclick = (e) => { const a = e.target.dataset.a; if (a === "share") share(); else if (a === "copy") copy(); if (e.target.dataset.t) bTab = e.target.dataset.t; };
+  }
+
+  // ---------- spa wallet ----------
+  const cash = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: Number(n || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const WTX = { earning: ["💰", "Booking"], fee_share: ["💸", "Cancellation fee share"], withdraw: ["⬇", "Withdrawal"], withdraw_back: ["↩", "Withdrawal returned"], adjust: ["✎", "Changed by Mira Wellness"] };
+  function pageWallet() {
+    const w = S.wallet; if (!w) { view.innerHTML = soon("Spa Wallet"); return; }
+    const m = w.month, wait = w.withdrawals.filter((x) => x.status === "requested"), can = Number(w.main) >= Number(w.withdraw_min);
+    view.innerHTML = `${pgHead("Spa Wallet", "#home")}
+      <div class="wallet-card wallet"><div class="lbl">👛 Money you can withdraw</div><div class="amt">${cash(w.main)}</div><div class="small">After Mira Wellness commission</div></div>
+      <button class="btn block gold" id="w-wd" ${can ? "" : "disabled"}>💸 Withdraw to GCash</button>
+      ${can ? "" : `<p class="small muted center" style="margin:8px 0 0">The smallest withdrawal is ${cash(w.withdraw_min)}.</p>`}
+      ${wait.length ? `<div class="banner info" style="margin-top:12px">⏳ On the way: ${wait.map((x) => `<b>${cash(x.amount)}</b> to ${esc(x.gcash_number)}`).join(", ")}</div>` : ""}
+      <h2>Pay your therapists</h2>
+      <p class="small muted" style="margin-top:0">You pay them yourself (cash or GCash). Then tap <b>I paid</b> so you both see the same record.</p>
+      <div class="card">${w.pay.map((p) => `<div class="list-item row" data-id="${esc(p.id)}"><img class="avatar sm" src="${esc(p.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><span class="grow"><b>${esc(p.name)}</b>
+          <div class="small muted">${p.jobs} massage${Number(p.jobs) === 1 ? "" : "s"} · earned ${cash(p.earned)} · paid ${cash(p.paid)}</div>
+          <div class="small">${Number(p.owed) > 0 ? `You owe <b style="color:var(--danger)">${cash(p.owed)}</b>` : `<b style="color:var(--ok)">✓ All paid</b>`}</div></span>${Number(p.owed) > 0 ? `<button class="btn sm" data-a="pay">I paid</button>` : ""}</div>`).join("") || `<p class="muted small">After a massage is finished, the service fee you owe shows here.</p>`}</div>
+      ${w.pays.length ? `<h3>Payments you marked</h3><div class="card">${w.pays.map((p) => `<div class="list-item row" data-p="${p.id}"><span class="grow">${esc(p.name)}<div class="small muted">${MB.fmtDate(p.created_at)}${p.note ? " · " + esc(p.note) : ""}</div></span><b>${cash(p.amount)}</b>${p.can_undo ? ` <button class="btn sm ghost" data-a="undo">Undo</button>` : ""}</div>`).join("")}</div>` : ""}
+      <h2>Last 30 days</h2>
+      <div class="card"><div class="pay-lines">${line("Customers paid (" + m.jobs + " massage" + (Number(m.jobs) === 1 ? "" : "s") + ")", cash(m.paid))}${line("Mira Wellness commission", "−" + cash(m.commission))}${line("Service fee of therapists", "−" + cash(m.fees))}${line("Left for your spa", cash(m.net), "total")}</div></div>
+      <h2>Wallet history</h2>
+      <div class="card">${w.tx.map((t) => { const k = WTX[t.kind] || ["•", t.kind], a = Number(t.amount); return `<div class="tx"><span class="ti ${a < 0 ? "out" : ""}">${k[0]}</span><span class="grow">${k[1]}<div class="small muted">${esc(t.note)} · ${MB.fmtDate(t.created_at)}</div></span><b style="color:${a >= 0 ? "var(--ok)" : "var(--danger)"}">${a >= 0 ? "+" : "−"} ${cash(Math.abs(a))}</b></div>`; }).join("") || `<p class="muted small">No money yet. Each finished booking shows here.</p>`}</div>
+      ${w.withdrawals.length ? `<h2>Withdrawals</h2><div class="card">${w.withdrawals.map((x) => `<div class="list-item row"><span class="grow">${cash(x.amount)} → ${esc(x.gcash_number)}<div class="small muted">${MB.fmtDate(x.created_at)}${x.reference ? " · ref " + esc(x.reference) : ""}${x.note ? " · " + esc(x.note) : ""}</div></span>
+        <span class="badge ${x.status === "paid" ? "ok" : x.status === "rejected" ? "bad" : "warn"}">${x.status === "requested" ? "on the way" : x.status === "paid" ? "sent" : "returned"}</span></div>`).join("")}</div>` : ""}`;
+    $("#w-wd").onclick = withdrawBox;
+    view.onclick = async (e) => {
+      const b = e.target.closest("[data-a]"); if (!b) return;
+      if (b.dataset.a === "pay") return payBox(w.pay.find((x) => x.id === b.closest("[data-id]").dataset.id));
+      const p = w.pays.find((x) => String(x.id) === b.closest("[data-p]").dataset.p);
+      if (!(await MB.confirm("Undo this payment?", `${p.name} · ${cash(p.amount)}. It will show as not paid again, and ${p.name} will be told.`, "Yes, undo"))) return;
+      MB.busy(b, async () => { S.wallet = await MB.rpc("mb_spa_pay_undo", { p_id: p.id }); MB.toast("Undone ✅"); pageWallet(); }).catch(() => {});
+    };
+  }
+  function withdrawBox() {
+    const w = S.wallet, owed = Number(w.owed);
+    const body = MB.modal("💸 Withdraw to GCash", `<p class="small muted">You can withdraw up to <b>${cash(w.main)}</b>. Mira Wellness sends it to your GCash, usually within 7 days.</p>
+      ${owed > 0 ? `<div class="banner">Remember: you still owe your therapists <b>${cash(owed)}</b>.</div>` : ""}
+      <label>Amount (₱)</label><input id="wd-amt" type="number" inputmode="decimal" value="${Math.floor(Number(w.main))}">
+      <label>GCash number</label><input id="wd-num" inputmode="tel" value="${esc(S.me.spa.phone || "")}">
+      <label>Name on GCash</label><input id="wd-name" value="${esc(S.me.spa.owner_name || "")}">
+      <button class="btn block gold" id="wd-go" style="margin-top:14px">Request withdrawal</button>`);
+    $("#wd-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      S.wallet = await MB.rpc("mb_spa_withdraw", { p_amount: Number($("#wd-amt", body).value), p_gcash_number: $("#wd-num", body).value, p_gcash_name: $("#wd-name", body).value });
+      MB.closeModal(); MB.toast("Withdrawal requested ✅"); pageWallet(); }).catch(() => {});
+  }
+  function payBox(p) {
+    const body = MB.modal("I paid " + p.name, `<p class="small muted">Pay ${esc(p.name)} first, then save it here. This is only a record: no money leaves your wallet. ${esc(p.name)} will be told.</p>
+      <label>Amount you paid (₱)</label><input id="py-amt" type="number" inputmode="decimal" value="${Number(p.owed)}">
+      <label>Note (optional)</label><input id="py-note" maxlength="120" placeholder="e.g. GCash, or cash at the spa">
+      <button class="btn block" id="py-go" style="margin-top:14px">Yes, I paid this</button>`);
+    $("#py-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      S.wallet = await MB.rpc("mb_spa_pay", { p_therapist: p.id, p_amount: Number($("#py-amt", body).value), p_note: $("#py-note", body).value });
+      MB.closeModal(); MB.toast("Saved ✅ " + p.name + " was told."); pageWallet(); }).catch(() => {});
   }
 
   // ---------- bookings: the spa chooses who goes ----------
