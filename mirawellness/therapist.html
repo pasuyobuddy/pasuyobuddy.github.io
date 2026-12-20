@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.13">
+<link rel="stylesheet" href="style.css?v=2.14">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.13"></script>
-<script src="common.js?v=2.13"></script>
+<script src="config.js?v=2.14"></script>
+<script src="common.js?v=2.14"></script>
 <script>
 (function () {
   "use strict";
@@ -306,6 +306,21 @@
     : b.paid_at && Number(b.deposit_amount) > 0
       ? `Deposit ${peso(b.deposit_amount)} (Paid ✅) · Collect <b>${peso(b.price - b.deposit_amount)}</b> cash`
       : `Collect <b>${peso(b.price)}</b> cash · you keep <b>${peso(b.therapist_earning)}</b>`;
+  // full payment breakdown, shown before the therapist accepts (open requests and direct requests)
+  const fullAddr = (a, area) => a + (area && !String(a).toLowerCase().includes(String(area).toLowerCase()) ? ", " + area : "");
+  const breakdown = (b) => {
+    const n = (v) => Number(v || 0), earn = n(b.therapist_earning ?? b.earning), dep = b.payment_method === "cash" ? n(b.deposit_amount) : 0;
+    const add = n(b.addons_total), r = (l, v, cls) => `<div class="r ${cls || ""}"><span>${l}</span><b>${v}</b></div>`;
+    return `<div class="pay-lines small" style="margin:10px 0">${r("Massage price", peso(n(b.list_price || b.price) - add))}
+      ${add > 0 ? r("Add-ons", "+" + peso(add)) : ""}
+      ${n(b.discount) > 0 ? r("Discount" + (b.discount_label ? " (" + esc(b.discount_label) + ")" : ""), "−" + peso(b.discount)) : ""}
+      ${n(b.time_surcharge) > 0 ? r(esc(b.time_surcharge_label || "Time") + " charge (yours)", "+" + peso(b.time_surcharge)) : ""}
+      ${n(b.travel_fee) > 0 ? r(`Transportation fee, ${n(b.travel_km)} km (yours)`, "+" + peso(b.travel_fee)) : ""}
+      ${r("Customer pays (" + (b.payment_method === "gcash" ? "GCash" : "cash") + ")", peso(b.price))}
+      ${dep > 0 ? r("GCash deposit", peso(dep)) + r("Cash to collect", peso(n(b.price) - dep)) : ""}
+      ${r("Mira commission", (n(b.commission) < 0 ? "+" : "−") + peso(Math.abs(n(b.commission))))}
+      ${r("You earn", peso(earn), "big")}</div>`;
+  };
   const stateBadge = (b) => `<span class="state-badge ${b.status === "pending" ? "new" : ""}">${esc(b.status === "pending" ? "New" : b.status === "on_the_way" ? "On the way" : b.status === "awaiting_payment" ? "Awaiting payment" : b.status === "in_progress" ? "In progress" : (MB.STATUS[b.status] || b.status))}</span>`;
   // arrival + no-show block (shared by the card and the detail page)
   function arrivalBlock(b) {
@@ -323,7 +338,7 @@
       <div class="bk" data-id="${b.id}" style="margin-top:8px"><button class="btn sm ${ready ? "danger" : "ghost"}" data-a="noshow" ${ready ? "" : "disabled"}>🚫 Customer no-show</button>${hint ? `<div class="small muted" style="margin-top:4px">${hint}</div>` : ""}</div></div>`;
   }
   function bookingCard(b) {
-    const c = b.customer || {}, off = isOff(b);
+    const c = b.customer || {}, off = isOff(b), ask = b.status === "pending";
     const act = {
       confirmed: `<button class="btn sm" data-a="on_the_way">🚗 On the way</button><button class="btn sm light" data-a="in_progress">Start</button><button class="btn sm danger" data-a="cancel">Cancel</button>`,
       on_the_way: `<button class="btn sm" data-a="in_progress">▶ Start massage</button><button class="btn sm danger" data-a="cancel">Cancel</button>`,
@@ -335,9 +350,10 @@
       <div class="ir"><span class="i">${IC.cal}</span><span><b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</span></div>
       ${off ? "" : `<div class="ir"><span class="i">${IC.pin}</span><span>${esc(b.address)}${b.area ? ", " + esc(b.area) : ""}${hasMap(b) ? ` · <a ${b.has_cust_location ? `data-pin="${b.id}"` : ""} href="${mapLink(b.address + (b.area ? ", " + b.area : ""))}" target="_blank" rel="noopener">Map</a>` : ""}</span></div>`}
       ${!off && b.addons && b.addons.length ? `<div class="ir"><span class="i">✨</span><span><b>Add-ons:</b> ${b.addons.map((a) => esc(a.name)).join(", ")}</span></div>` : ""}
-      ${!off && Number(b.time_surcharge) > 0 ? `<div class="ir"><span class="i">⏰</span><span><b>${esc(b.time_surcharge_label || "Time")} charge:</b> ${peso(b.time_surcharge)} · you keep all of it</span></div>` : ""}
-      ${!off && Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Transportation fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
-      <div class="ir"><span class="i">${IC.wallet}</span><span>${off ? offLine(b) : payLine(b)}</span></div>
+      ${!off && !ask && Number(b.time_surcharge) > 0 ? `<div class="ir"><span class="i">⏰</span><span><b>${esc(b.time_surcharge_label || "Time")} charge:</b> ${peso(b.time_surcharge)} · you keep all of it</span></div>` : ""}
+      ${!off && !ask && Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Transportation fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
+      ${ask && b.paid_at ? `<div class="ir"><span class="i">${IC.wallet}</span><span>${payLine(b)}</span></div>` : ""}
+      ${ask ? breakdown(b) : `<div class="ir"><span class="i">${IC.wallet}</span><span>${off ? offLine(b) : payLine(b)}</span></div>`}
       ${!off && b.notes ? `<div class="ir"><span class="i">${IC.note}</span><span>${esc(b.notes)}</span></div>` : ""}
       ${b.status === "awaiting_payment" ? `<div class="banner" style="margin:6px 0">⏳ You accepted. Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}. Don't go yet: we'll tell you when it's confirmed.</div>` : ""}
       ${b.status === "pending" && b.payment_method === "cash" && depOn(b) && needFor(b) === 0 ? `<div class="small" style="color:var(--brand-dark)">✅ No wallet top-up needed. The customer's ${peso(b.deposit_amount)} GCash deposit covers our commission.</div>` : ""}
@@ -413,9 +429,12 @@
     $("#bk-seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bTab = b.dataset.tab; pageBookings(); } };
     const items = bTab === "req" ? reqs : bTab === "up" ? ups : hist;
     const openHtml = open.length ? `<h2>🔔 Open bookings near you</h2><p class="small muted" style="margin-top:-6px">Customers asking any free therapist. First to accept gets it.</p>` + open.map((o) => `
-      <div class="card open-req" data-req="${o.id}"><div class="row"><div class="grow"><b>${tName(o.type_name)} · ${o.duration_min} min</b><div class="small muted">📍 ${esc(o.area)} · ${o.payment_method === "gcash" ? "💙 GCash" : "💵 Cash"}</div></div>
+      <div class="card open-req" data-req="${o.id}"><div class="row"><div class="grow"><b>${tName(o.type_name)} · ${o.duration_min} min</b><div class="small muted">${o.address ? "" : `📍 ${esc(o.area)} · `}${o.payment_method === "gcash" ? "💙 GCash" : "💵 Cash"}</div></div>
         <div class="right"><div class="price">${peso(o.price)}</div><div class="small">you earn ${peso(o.earning)}</div></div></div>
+        ${o.address ? `<div class="small" style="margin-top:6px">👤 <b>${esc(o.customer_name || "Customer")}</b></div>
+        <div class="small">📍 ${esc(fullAddr(o.address, o.area))} · <a href="${mapLink(fullAddr(o.address, o.area))}" target="_blank" rel="noopener"><b>View on Map ›</b></a></div>` : ""}
         <div class="small">📅 <b>${MB.fmtWhen(o.start_at)}</b></div>${o.notes ? `<div class="small">📝 ${esc(o.notes)}</div>` : ""}
+        ${o.list_price != null ? breakdown(o) : ""}
         <div class="small muted">Open until ${MB.fmtTime(o.expires_at)}</div>
         <button class="btn block pill-lg" data-take style="margin-top:8px;min-height:50px;font-size:16px">✋ Accept this booking</button></div>`).join("") + (items.length ? `<h2>Requests for you</h2>` : "") : "";
     $("#bl").innerHTML = openHtml + (items.length ? items.map(bookingCard).join("") : (open.length ? "" : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>Nothing here yet.</p></div>`));
