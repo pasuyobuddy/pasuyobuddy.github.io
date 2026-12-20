@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.19">
+<link rel="stylesheet" href="style.css?v=2.20">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -29,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.19"></script>
-<script src="common.js?v=2.19"></script>
+<script src="config.js?v=2.20"></script>
+<script src="common.js?v=2.20"></script>
 <script>
 (function () {
   "use strict";
@@ -1241,11 +1241,15 @@
       <button class="btn block gold" id="m-cust" style="min-height:64px;font-size:17px;margin-top:16px">I want a massage</button>
       <div style="height:12px"></div>
       <button class="btn block" id="m-ther" style="min-height:64px;font-size:17px">I'm a massage therapist</button>
+      <div id="m-spa-box" class="hide"><div style="height:12px"></div><button class="btn block outline" id="m-spa" style="min-height:64px;font-size:17px">I own a spa</button></div>
       <p class="small" id="m-price" style="margin-top:6px"></p>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}
     </div>`;
     $("#m-cust").onclick = () => { MB.setMode("customer"); $(".nav").classList.remove("hide"); init2(); };
     $("#m-ther").onclick = () => MB.switchTo("therapist");
+    $("#m-spa").onclick = () => MB.switchTo("spa");
+    // shown only while admin has the Spa Partner feature ON
+    if (MB.configured) MB.rpc("mb_spa_on", {}, { quiet: true }).then((on) => { const b = $("#m-spa-box"); if (on === true && b) b.classList.remove("hide"); }).catch(() => {});
     // public starting price in pesos (from the therapists' own prices)
     if (MB.configured) MB.rpc("mb_type_summary", { p_area: null }, { quiet: true }).then((ts) => {
       const p = (ts || []).filter((x) => x.min_price != null).sort((x, y) => x.min_price - y.min_price)[0], el = $("#m-price");
@@ -1256,6 +1260,7 @@
   // ---------- start ----------
   const startMode = MB.getMode();
   if (startMode === "therapist" && !location.hash) { location.replace("therapist.html"); return; }
+  if (startMode === "spa" && !location.hash) { location.replace("spa.html"); return; }
   if (!startMode && !location.hash) { chooseMode(); return; }
   if (!startMode) MB.setMode("customer");
   init2();

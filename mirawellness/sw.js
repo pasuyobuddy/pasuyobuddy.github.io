@@ -2,7 +2,7 @@
 // - makes the apps installable and opens the last good copy when offline
 // - shows phone notifications sent through Firebase (only if Firebase is set in config.js)
 // Pages are always fetched fresh first, so updates appear right away.
-const CACHE = "mirawellness-v2.19";
+const CACHE = "mirawellness-v2.20";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(   // remove copies from older versions, then take over
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mirawellness-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mira Wellness Spa Partner</title>
+<meta name="description" content="Mira Wellness for spa owners: manage your own team of therapists.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F5A45">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=2.20">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="#home"><span class="mark"></span><span>Mira Wellness<small>Spa Partner</small></span></a>
+  <span class="sp"></span>
+  <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
+</div></header>
+
+<main class="wrap has-ver" id="view"><div class="spinner"></div></main>
+<div class="ver app-ver" id="app-ver"></div>
+
+<nav class="nav hide" id="nav"><div class="nav-in">
+  <a href="#home" data-r="home"></a>
+  <a href="#team" data-r="team"></a>
+  <a href="#account" data-r="account"></a>
+</div></nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=2.20"></script>
+<script src="common.js?v=2.20"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, $$, esc, peso } = MB;
+  const IC = MB.ic, pgHead = MB.pgHead;
+  const S = { me: null, team: [] };
+  const view = $("#view"), bell = $("#bell");
+  $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
+  const navLabels = { home: [MB.icons.home, "Home"], team: [MB.icons.list, "My Team"], account: [MB.icons.user, "Account"] };
+  $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
+  const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
+  bell.onclick = () => MB.openNotifications(setUnread);
+  MB.onPushWhileOpen = () => refresh();
+  $("#app-ver").textContent = "Mira Wellness Spa Partner v" + MB.version;
+
+  const DOCS = [["business", "DTI or SEC registration", "🧾"], ["permit", "Mayor's or business permit", "🏛️"], ["bir", "BIR registration (Form 2303)", "📄"],
+    ["ownerid", "Owner's valid government ID", "🪪"], ["selfie", "Owner's selfie holding the ID", "🤳"], ["place", "Photo of your spa", "🏠"]];
+  const RULES = ["All my therapists are 18 years old or above and join by their own choice.",
+    "I never keep a therapist's ID, and I never stop a therapist from leaving.",
+    "I am responsible for my therapists' pay, benefits and taxes.",
+    "Professional massage only. No sexual services.",
+    "Mira Wellness can check, suspend or close my spa account if a rule is broken."];
+  const feeTxt = (m) => m.fee_type === "percent" ? `${Number(m.fee_value)}% of the massage price` : m.fee_type ? `${peso(m.fee_value)} for each massage` : "not set";
+  const links = `<div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
+  const switchRow = MB.setRow("spa", "Customer mode", "Looking for a massage? Book one here", `<button class="btn sm light" data-to-cust>Switch</button>`);
+  const inviteUrl = () => { const u = new URL("therapist.html", location.href); u.search = "?spa=" + S.me.spa.code; u.hash = ""; return u.href; };
+
+  async function load() { S.me = await MB.rpc("mb_my_spa", {}, { quiet: true }); setUnread(S.me.unread); }
+  async function refresh() {
+    if (!MB.session || !S.me || $("#mb-modal")) return;
+    const before = S.me.spa && S.me.spa.status, on = S.me.allowed;
+    try { await load(); } catch (e) { return; }
+    const editing = $("#s-save");   // never draw over a form that is being filled in
+    if (before !== (S.me.spa && S.me.spa.status) || on !== S.me.allowed || (!editing && /^#(home|team)?$/.test(location.hash || "#home"))) route();
+  }
+
+  let seq = 0;
+  async function route() {
+    const my = ++seq;
+    window.scrollTo(0, 0); view.onclick = null;
+    if (!MB.configured) { view.innerHTML = MB.setupBanner(); return; }
+    if (!MB.session) return pageLogin(my);
+    bell.classList.remove("hide");
+    try {
+      if (!S.me) { view.innerHTML = `<div class="spinner"></div>`; await load(); if (my !== seq) return; }
+      const s = S.me.spa, ok = S.me.allowed && s && s.status === "approved";
+      $("#nav").classList.toggle("hide", !ok);
+      if (!S.me.allowed) return pageOff();
+      if (!s || s.status === "rejected") return pageApply();
+      if (s.status !== "approved") return pageWait();
+      const r = location.hash.replace(/^#/, "").split("/")[0] || "home";
+      $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (navLabels[r] ? r : "home")));
+      if (r === "account") return pageAccount();
+      S.team = await MB.rpc("mb_spa_team", {}, { quiet: true }); if (my !== seq) return;
+      return r === "team" ? pageTeam() : pageHome();
+    } catch (e) {
+      if (my !== seq) return;
+      if (/mb_my_spa|schema cache|does not exist/i.test(e.message || "")) { $("#nav").classList.add("hide"); return pageOff(); }
+      view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+    }
+  }
+  window.addEventListener("hashchange", route);
+
+  // ---------- before login, and while the feature is off ----------
+  function pageOff() {
+    view.innerHTML = `<div class="card center" style="margin-top:24px"><h2>Spa Partner is not available right now</h2><p class="small muted">Please check again later.</p>
+      <button class="btn" data-to-cust>Open Mira Wellness</button>${MB.session ? `<div style="margin-top:12px"><button class="btn ghost sm" id="s-out">Log out</button></div>` : ""}</div>${links}`;
+  }
+  async function pageLogin(my) {
+    $("#nav").classList.add("hide"); bell.classList.add("hide");
+    const on = await MB.rpc("mb_spa_on", {}, { quiet: true }).catch(() => false);
+    if (my !== seq) return;
+    view.innerHTML = `<div class="hero2" style="--hero-img:url(img/relax.jpg)"><div class="txt"><h1>Mira for your spa 🌿</h1><div class="line"></div><p>Bring your own team of therapists to Mira Wellness.</p></div></div>
+      ${on ? "" : `<div class="banner info">Spa Partner is not open yet. You can log in, but you cannot apply now.</div>`}
+      <div class="card" id="auth"></div>
+      <div class="card small"><b>How to join</b><ol style="padding-left:18px;margin:6px 0 0"><li>Create an account for your spa.</li><li>Upload your business papers and the owner's ID.</li>
+        <li>We check them and approve your spa.</li><li>Send your link to your therapists so they can join your team.</li></ol></div>${switchRow}${links}`;
+    MB.renderAuth($("#auth"), { title: "Spa Partner login", onDone: async () => { S.me = null; await route(); MB.enablePush(false); } });
+  }
+
+  // ---------- application ----------
+  function form(s, locked) {
+    return `<label>Name of your spa</label><input id="s-name" maxlength="80" value="${esc(s.name || "")}" placeholder="e.g. Calm Garden Spa" ${locked ? "disabled" : ""}>
+      <label>Owner's full name</label><input id="s-owner" maxlength="80" value="${esc(s.owner_name || S.me.full_name || "")}" ${locked ? "disabled" : ""}>
+      ${locked ? `<div class="hint">To change the spa or owner name, please contact Mira Wellness.</div>` : ""}
+      <label>Mobile number</label><input id="s-phone" type="tel" maxlength="30" value="${esc(s.phone || S.me.phone || "")}" placeholder="0917 123 4567">
+      <label>City</label><select id="s-area">${MB.cityOptions(s.area, "Choose your city")}</select>
+      <label>Full address of your spa</label><textarea id="s-addr" rows="2" maxlength="300" placeholder="Unit, street, barangay, city">${esc(s.address || "")}</textarea>`;
+  }
+  const save = (docs, agree) => MB.rpc("mb_save_spa", { p_name: $("#s-name").value, p_owner_name: $("#s-owner").value, p_phone: $("#s-phone").value,
+    p_address: $("#s-addr").value, p_area: $("#s-area").value, p_docs: docs, p_agree: agree }, { quiet: true });
+
+  function pageApply() {
+    const s = S.me.spa || {}, F = {}, had = s.docs || {};
+    view.innerHTML = `${S.me.on ? "" : `<div class="banner info">👀 Admin preview. The Spa Partner feature is OFF for everyone else.</div>`}
+      <div class="hero"><h1 style="color:#fff">Become a Spa Partner</h1><p>Tell us about your spa. We check every spa before it can join.</p></div>
+      ${s.status === "rejected" ? `<div class="banner bad"><b>Please fix this and send again:</b> ${esc(s.admin_note || "Please contact support.")}</div>` : ""}
+      <div class="card"><h2 style="margin-top:0">1. Your spa</h2>${form(s)}</div>
+      <div class="card"><h2 style="margin-top:0">2. Documents</h2><p class="small muted" style="margin:4px 0 0">🔒 Only Mira Wellness admin can see these. Please take clear photos.</p>
+        ${DOCS.map(([k, l, ic]) => `<label>${esc(l)}</label><div class="upload-box" id="u-${k}">${had[k] ? "✅ Uploaded" : ic}<div class="small">${had[k] ? "Tap to replace" : "Tap to upload a photo"}</div></div><input type="file" accept="image/*" id="f-${k}" class="hide">`).join("")}</div>
+      <div class="card"><h2 style="margin-top:0">3. Spa Partner rules</h2><ul style="padding-left:18px;margin:6px 0">${RULES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+        <label class="terms-check"><input type="checkbox" id="s-agree"><span>I agree to these rules, the <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and the <a href="privacy.html" target="_blank">Privacy Policy</a>, and I confirm that my documents are true.</span></label></div>
+      <div id="s-err" class="banner bad hide" style="margin-bottom:10px"></div>
+      <button class="btn block gold" id="s-save">Send application</button>
+      <div class="center" style="margin-top:14px"><button class="btn ghost sm" id="s-out">Log out</button></div>${links}`;
+    DOCS.forEach(([k, l]) => { const box = $("#u-" + k), inp = $("#f-" + k);
+      box.onclick = () => inp.click();
+      inp.onchange = async () => { const f = inp.files[0]; inp.value = ""; if (!f) return; const old = box.innerHTML; box.innerHTML = `<div class="small">Uploading…</div>`;
+        try { F[k] = await MB.upload("mb-docs", f, "spa-" + k); box.innerHTML = `✅ Uploaded<div class="small">Tap to replace</div>`; } catch (e) { box.innerHTML = old; MB.toast(MB.errMsg(e), true); } }; });
+    $("#s-save").onclick = (e) => MB.busy(e.target, async () => {
+      const err = $("#s-err"), show = (m) => { err.textContent = "⚠️ " + m; err.classList.remove("hide"); err.scrollIntoView({ behavior: "smooth", block: "center" }); };
+      err.classList.add("hide");
+      const miss = [[$("#s-name").value.trim(), "name of your spa"], [$("#s-owner").value.trim(), "owner's name"], [$("#s-phone").value.trim(), "mobile number"], [$("#s-area").value, "city"], [$("#s-addr").value.trim(), "address"]]
+        .concat(DOCS.map(([k, l]) => [F[k] || had[k], l])).concat([[$("#s-agree").checked, "tick the box to agree to the rules"]]).filter((x) => !x[0]).map((x) => x[1]);
+      if (miss.length) return show("Please complete: " + miss.join(", ") + ".");
+      try { S.me = await save(F, true); } catch (x) { return show(MB.errMsg(x)); }
+      MB.rpc("mb_accept_terms", { p_version: MB.TERMS_VERSION }, { quiet: true }).catch(() => {});
+      MB.toast("Application sent! 🎉"); MB.enablePush(true); route();
+    });
+  }
+
+  function pageWait() {
+    const s = S.me.spa, sus = s.status === "suspended";
+    view.innerHTML = `<div class="card center" style="margin-top:20px"><h2>${esc(s.name)}</h2>
+      ${sus ? `<div class="banner bad"><b>Your spa account is suspended.</b> ${esc(s.admin_note)}</div><p class="small muted">Please contact Mira Wellness if you have questions.</p>`
+        : `<div class="banner"><b>⏳ Waiting for approval.</b> We are checking your documents. You will get a notification.</div>`}
+      <button class="btn ghost sm" id="s-out">Log out</button></div>${switchRow}${links}`;
+  }
+
+  // ---------- approved spa ----------
+  const inviteCard = () => `<div class="card"><h2 style="margin-top:0">Invite your therapists</h2>
+    <p class="small muted" style="margin:4px 0 10px">Send this link. Each therapist registers with their own ID and selfie, then you confirm them here.</p>
+    <div class="center" style="font-size:24px;font-weight:800;letter-spacing:2px;color:var(--brand-dark)" id="s-code">${esc(S.me.spa.code)}</div>
+    <div class="btn-row" style="margin-top:12px"><button class="btn" data-a="share">Send link</button><button class="btn light" data-a="copy">Copy link</button></div></div>`;
+  async function copy() { try { await navigator.clipboard.writeText(inviteUrl()); MB.toast("Link copied ✅"); } catch (e) { MB.modal("Your link", `<p style="word-break:break-all;user-select:all">${esc(inviteUrl())}</p>`); } }
+  async function share() {
+    if (!navigator.share) return copy();
+    try { await navigator.share({ title: "Mira Wellness", text: `Join the ${S.me.spa.name} team on Mira Wellness. Code: ${S.me.spa.code}`, url: inviteUrl() }); } catch (e) { if (e.name !== "AbortError") copy(); }
+  }
+  function pageHome() {
+    const n = (st) => S.team.filter((m) => m.status === st).length, w = n("waiting");
+    view.innerHTML = `${S.me.on ? "" : `<div class="banner info">👀 Admin preview. The Spa Partner feature is OFF for everyone else.</div>`}
+      <div class="hero"><h1 style="color:#fff">${esc(S.me.spa.name)}</h1><p>✓ Approved Spa Partner${S.me.spa.area ? " · " + esc(S.me.spa.area) : ""}</p></div>
+      ${w ? `<div class="banner"><b>${w} therapist${w > 1 ? "s" : ""} waiting for you.</b> <a href="#team">Confirm now →</a></div>` : ""}
+      <div class="stats"><div class="stat"><div class="n">${n("active")}</div><div class="l">Active therapists</div></div><div class="stat"><div class="n">${w}</div><div class="l">Waiting for you</div></div></div>
+      <div style="height:12px"></div>${inviteCard()}
+      <div class="banner info"><b>Bookings are coming next.</b> For now you can build your team. We will tell you when customers can book your spa.</div>`;
+    view.onclick = (e) => { const a = e.target.dataset.a; if (a === "share") share(); else if (a === "copy") copy(); };
+  }
+
+  const tab = { waiting: ["Waiting for you", "pending"], active: ["Active", "ok"], paused: ["Paused", "warn"] };
+  function pageTeam() {
+    view.innerHTML = `${pgHead("My Team", "#home")}${S.team.map((m) => `<div class="card" data-id="${esc(m.id)}">
+        <div class="row"><img class="avatar sm" src="${esc(m.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><div class="grow"><b>${esc(m.name)}</b>
+          <div class="small muted">${esc([m.area, m.gender, m.rating_count ? Number(m.rating_avg).toFixed(1) + "★ (" + m.rating_count + ")" : "no reviews yet"].filter(Boolean).join(" · "))}</div></div>
+          <span class="badge ${tab[m.status][1]}">${tab[m.status][0]}</span></div>
+        <div class="small" style="margin-top:8px">📞 <a href="tel:${esc(String(m.phone).replace(/[^\d+]/g, ""))}">${esc(m.phone)}</a> · NBI ${m.nbi ? "✓" : "✗"} · NC II ${m.ncii ? "✓" : "✗"}</div>
+        ${m.status === "waiting" ? "" : `<div class="small">Service fee: <b>${esc(feeTxt(m))}</b></div>`}
+        ${m.mira_status === "approved" ? "" : `<div class="small muted">${m.mira_status === "suspended" ? "⛔ Suspended by Mira Wellness" : "⏳ Mira Wellness is still checking the documents"}</div>`}
+        <div class="btn-row" style="margin-top:10px">${m.status === "waiting" ? `<button class="btn sm" data-a="confirm">Yes, my therapist</button>` : `<button class="btn sm light" data-a="fee">Change fee</button><button class="btn sm light" data-a="${m.status === "active" ? "pause" : "resume"}">${m.status === "active" ? "Pause" : "Resume"}</button>`}
+          <button class="btn sm danger" data-a="remove">${m.status === "waiting" ? "Not mine" : "Remove"}</button></div></div>`).join("") || `<div class="empty"><p>No therapists yet.</p></div>`}${inviteCard()}`;
+    view.onclick = async (e) => {
+      const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+      if (a === "share") return share(); if (a === "copy") return copy();
+      const m = S.team.find((x) => x.id === b.closest("[data-id]").dataset.id);
+      if (a === "confirm" || a === "fee") return feeBox(m, a);
+      if (a === "remove" && !(await MB.confirm(m.status === "waiting" ? "Not your therapist?" : "Remove " + m.name + "?", m.name + " will be told. Their own Mira Wellness account stays.", "Yes, remove", true))) return;
+      try { await MB.busy(b, async () => { S.team = await MB.rpc("mb_spa_member", { p_therapist: m.id, p_action: a }); }); } catch (x) { return route(); }
+      MB.toast("Done ✅"); pageTeam();
+    };
+  }
+  function feeBox(m, action) {
+    const body = MB.modal(action === "confirm" ? "Confirm " + m.name : "Service fee of " + m.name, `<p class="small muted">How much do you pay ${esc(m.name)} for each massage? Use the fee you both agreed on. ${esc(m.name)} will see it.</p>
+      <label>Type of fee</label><select id="fee-t"><option value="fixed">Fixed amount (₱)</option><option value="percent" ${m.fee_type === "percent" ? "selected" : ""}>Percent of the price (%)</option></select>
+      <label id="fee-l">Amount</label><input id="fee-v" type="number" inputmode="decimal" min="1" value="${m.fee_value == null ? "" : Number(m.fee_value)}" placeholder="e.g. 500">
+      <button class="btn block" id="fee-go" style="margin-top:14px">${action === "confirm" ? "Add to my team" : "Save fee"}</button>`);
+    const t = $("#fee-t", body), v = $("#fee-v", body), lab = () => { $("#fee-l", body).textContent = t.value === "fixed" ? "Amount in pesos" : "Percent"; v.placeholder = t.value === "fixed" ? "e.g. 500" : "e.g. 40"; };
+    t.onchange = lab; lab();
+    $("#fee-go", body).onclick = (e) => { const n = Number(v.value);
+      if (!(n >= 1) || (t.value === "percent" && n > 100)) return MB.toast(t.value === "percent" ? "Please enter a percent from 1 to 100." : "Please enter the amount.", true);
+      MB.busy(e.target, async () => { S.team = await MB.rpc("mb_spa_member", { p_therapist: m.id, p_action: action, p_fee_type: t.value, p_fee_value: n }); MB.closeModal(); MB.toast(action === "confirm" ? m.name + " is in your team ✅" : "Fee saved ✅"); pageTeam(); }).catch(() => {}); };
+  }
+
+  function pageAccount() {
+    view.innerHTML = `${pgHead("Account", "#home")}<div class="card">${form(S.me.spa, true)}<button class="btn block" id="s-save" style="margin-top:14px">Save</button></div>
+      <div class="card"><b>Team code</b><p class="small muted" style="margin:4px 0 10px">If a stranger has your link, make a new code. The old link stops working. Your team stays.</p><button class="btn light sm" id="s-new">Make a new code</button></div>
+      <div class="card"><b>Spa Partner rules</b><ul class="small" style="padding-left:18px;margin:6px 0 0">${RULES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
+      ${switchRow}<button class="btn ghost block" id="s-out">Log out</button>${links}`;
+    $("#s-save").onclick = (e) => MB.busy(e.target, async () => { try { S.me = await save({}, true); MB.toast("Saved ✅"); } catch (x) { MB.toast(MB.errMsg(x), true); } });
+    $("#s-new").onclick = async (e) => { if (!(await MB.confirm("Make a new code?", "The old link and code will stop working.", "Yes, new code"))) return;
+      MB.busy(e.target, async () => { S.me.spa.code = await MB.rpc("mb_spa_new_code"); MB.toast("New code: " + S.me.spa.code); }).catch(() => {}); };
+  }
+
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-to-cust]")) MB.switchTo("customer"); else if (e.target.closest("#s-out")) MB.logout(); });
+
+  (async function init() {
+    MB.registerSW();
+    if (MB.configured) {
+      await Promise.all([MB.getSession(), MB.loadCities()]);
+      MB.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") S.me = null; });
+      if (MB.session) MB.enablePush(false);
+      MB.onResume(refresh);
+      setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 60000);
+    }
+    route();
+  })();
+})();
+</script>
+</body>
+</html>
