@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.19">
+<link rel="stylesheet" href="style.css?v=2.20">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.19"></script>
-<script src="common.js?v=2.19"></script>
+<script src="config.js?v=2.20"></script>
+<script src="common.js?v=2.20"></script>
 <script>
 (function () {
   "use strict";
@@ -46,6 +46,9 @@
   $("#prof-btn").innerHTML = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
   const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.list, "Bookings"], schedule: [MB.icons.cal, "Schedule"], services: [MB.icons.leaf.replace(/#0F5A45/g, "currentColor").replace(/width="20" height="20"/, ""), "Services"], earnings: [MB.icons.peso, "Earnings"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
+  // a spa's invitation link (therapist.html?spa=CODE): remember the code, then clean the address
+  const SK = "mb_spa_code", spaCode = () => { try { return localStorage.getItem(SK) || ""; } catch (e) { return ""; } }, spaForget = () => { try { localStorage.removeItem(SK); } catch (e) {} };
+  try { const c = new URLSearchParams(location.search).get("spa"); if (c) { localStorage.setItem(SK, c.slice(0, 20)); history.replaceState(null, "", location.pathname + location.hash); } } catch (e) {}
   const bell = $("#bell");
   const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
@@ -83,7 +86,8 @@
     if (!MB.configured) { view.innerHTML = MB.setupBanner(); return; }
     if (!MB.session) return pageLogin();
     if (!S.me) { view.innerHTML = `<div class="spinner"></div>`; try { await loadAll(); } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; } }
-    if (!S.t) return pageProfile(true);
+    if (!S.t) { pageProfile(true); spaHello(); return; }
+    if (!/^#?(home)?$/.test(location.hash)) spaAsk();   // Home asks after the therapist rules
     if (S.rel === undefined) loadRel(); else drawTopOn();
     const r = location.hash.replace(/^#/, "").split("/")[0] || "home";
     $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === r));
@@ -115,6 +119,54 @@
       ${MB.setRow("spa", "Customer mode", "Looking for a massage? Book one here", `<button class="btn sm light" data-to-cust>Switch</button>`)}
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { try { localStorage.removeItem("mb_kicked"); } catch (e) {} S.me = null; await MB.getSession(); await deviceGuard(true); await route(); MB.enablePush(false); } });
+    spaHello();
+  }
+
+  // ---------- spa team (only when a spa invited this therapist, or the feature is ON) ----------
+  const spaFee = (m) => m.fee_type === "percent" ? Number(m.fee_value) + "% of the massage price" : m.fee_type ? peso(m.fee_value) + " for each massage" : "";
+  const spaTeam = async () => { try { return await MB.rpc("mb_my_spa_team", {}, { quiet: true }); } catch (e) { return null; } };
+  const spaInvite = async (code) => code ? MB.rpc("mb_spa_invite", { p_code: code }, { quiet: true }) : null;
+  // before login and on the application: tell who invited them
+  async function spaHello() {
+    const box = view.firstElementChild, code = spaCode(); if (!code) return;
+    try { const i = await spaInvite(code); if (i && box && box.isConnected) box.insertAdjacentHTML("afterend", `<div class="banner info">🏢 <b>${esc(i.name)}</b> invited you to join their team. ${MB.session ? "Send your application first, then you can accept." : "Log in or create your own account to continue."}</div>`); } catch (e) {}
+  }
+  // after the application is sent: ask once for each visit, the Home page keeps the invitation
+  async function spaAsk() {
+    const code = spaCode(); if (!code || S.spaAsked || $("#mb-modal")) return;
+    try {
+      const [i, t] = await Promise.all([spaInvite(code), spaTeam()]);
+      if (!i || (t && t.member)) { if (t && t.on) spaForget(); return; }
+      if (!$("#mb-modal") && !S.spaAsked) { S.spaAsked = true; spaJoin(code, i); }
+    } catch (e) {}
+  }
+  function spaJoin(code, i) {
+    const body = MB.modal("Join " + i.name + "?", `<p>If you join this spa team:</p><ul style="padding-left:18px;margin:6px 0"><li>The spa can give you customers' bookings.</li><li>Customers pay the spa online. The spa pays you the service fee you both agreed on.</li>
+      <li>The spa sees your name, photo, mobile number, city, rating, and NBI and NC II marks. It never sees your ID or documents here.</li><li>You can leave the team any time. Nobody may keep your ID or stop you from leaving.</li></ul>
+      <label class="terms-check"><input type="checkbox" id="sp-ok"><span>I know this spa, I am 18 or older, and I agree to join by my own choice.</span></label>
+      <div class="btn-row" style="margin-top:14px"><button class="btn ghost" id="sp-no">No, thanks</button><button class="btn" id="sp-yes">Join</button></div>`);
+    $("#sp-no", body).onclick = () => { spaForget(); MB.closeModal(); if (/^#?(home)?$/.test(location.hash)) route(); };
+    $("#sp-yes", body).onclick = (e) => { if (!$("#sp-ok", body).checked) return MB.toast("Please tick the box first.", true);
+      MB.busy(e.target, async () => { await MB.rpc("mb_spa_join", { p_code: code, p_agree: true }); spaForget(); MB.closeModal(); MB.toast("Sent ✅ " + i.name + " will confirm you."); route(); }).catch(() => {}); };
+  }
+  function spaType() {
+    const body = MB.modal("Join a spa team", `<p class="small muted">Type the code from your spa.</p><label>Spa code</label><input id="sp-code" maxlength="20" autocapitalize="characters" placeholder="SPA……" style="text-transform:uppercase"><button class="btn block" id="sp-go" style="margin-top:14px">Continue</button>`);
+    $("#sp-go", body).onclick = (e) => MB.busy(e.target, async () => { const c = $("#sp-code", body).value.trim(), i = await spaInvite(c).catch(() => null); if (!i) return MB.toast("That spa code was not found.", true); spaJoin(c, i); });
+  }
+  async function spaCard() {
+    const box = $("#spa-card"); if (!box) return;
+    const t = await spaTeam(), m = t && t.member, code = spaCode(); if (!box.isConnected) return;
+    if (m) {
+      const st = m.spa_status !== "approved" ? ["This spa is suspended by Mira Wellness.", "bad", "Suspended"] : m.status === "waiting" ? ["Waiting for the spa to confirm you.", "pending", "Waiting"] : m.status === "paused" ? ["The spa paused you. You get no new jobs from them for now.", "warn", "Paused"] : ["Your service fee: " + spaFee(m), "ok", "Active"];
+      box.innerHTML = `<div class="card"><div class="row"><div class="grow"><div class="small muted">My spa team</div><b>🏢 ${esc(m.spa)}</b></div><span class="badge ${st[1]}">${st[2]}</span></div><div class="small" style="margin-top:6px">${esc(st[0])}</div>
+        <div class="btn-row" style="margin-top:10px"><a class="btn sm light" href="tel:${esc(String(m.phone).replace(/[^\d+]/g, ""))}">Call the spa</a><button class="btn sm ghost" id="sp-leave">${m.status === "waiting" ? "Cancel" : "Leave team"}</button></div></div>`;
+      $("#sp-leave", box).onclick = async (e) => { if (!(await MB.confirm("Leave " + m.spa + "?", "You will get no more jobs from this spa. Your own Mira Wellness account stays.", "Yes, leave", true))) return;
+        MB.busy(e.target, async () => { await MB.rpc("mb_spa_leave"); MB.toast("You left the team."); route(); }).catch(() => {}); };
+    } else if (code) {
+      const i = await spaInvite(code).catch(() => null); if (!i || !box.isConnected) return;
+      box.innerHTML = `<div class="banner info">🏢 <b>${esc(i.name)}</b> invited you to join their team.<div style="margin-top:8px"><button class="btn sm" id="sp-see">See invitation</button></div></div>`;
+      $("#sp-see", box).onclick = () => spaJoin(code, i);
+    }
   }
 
   // ---------- Home ----------
@@ -225,7 +277,7 @@
     S.rulesAsked = true;
     const body = MB.modal("New therapist rules", `<p class="small">We updated the rules to protect customers and keep Mira Wellness reliable. Please read and agree.</p>${rulesHtml(rel)}
       <button class="btn block" id="ru-ok" style="margin-top:10px">I understand and agree</button>`);
-    $("#ru-ok", body).onclick = (e) => MB.busy(e.target, async () => { S.rel = await MB.rpc("mb_accept_therapist_rules", { p_version: RULES_VERSION }); MB.closeModal(); MB.toast("Thank you ✅"); }).catch(() => {});
+    $("#ru-ok", body).onclick = (e) => MB.busy(e.target, async () => { S.rel = await MB.rpc("mb_accept_therapist_rules", { p_version: RULES_VERSION }); MB.closeModal(); MB.toast("Thank you ✅"); spaAsk(); }).catch(() => {});
   }
 
   const paneTabs = (segSel, key) => { const sg = $(segSel); if (!sg) return;
@@ -271,7 +323,7 @@
         <a href="#bookings" data-go="conf"><b class="n">${list.filter(isConf).length}</b><span>Confirmed ›</span></a>
         <a href="#earnings"><b class="n">${earn ? peso(earn.today.net) : "–"}</b><span>Earned Today ›</span></a></div>
         ${nWait ? `<a class="g-wait" href="#bookings" data-go="wait">⏳ <b>${nWait}</b> waiting for the customer to pay <span>›</span></a>` : ""}</div>
-      ${relCard(rel)}${walletBanner()}
+      <div id="spa-card"></div>${relCard(rel)}${walletBanner()}
       <div class="tiles3" style="grid-template-columns:repeat(2,1fr)">
         <a class="tile" href="#promos"><span class="ti">${IC.tag}</span><b>Promos</b></a>
         <a class="tile" href="${sup ? "tel:" + esc(sup) : "mailto:pasuyolabs@gmail.com"}"><span class="ti">${IC.help}</span><b>Support</b></a>
@@ -280,7 +332,7 @@
       <h2>New requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       ${req.length ? req.map(bookingCard).join("") : `<div class="card muted small">No new requests right now.</div>`}
       ${next ? `<h2>Next booking</h2>${bookingCard(next)}` : ""}`;
-    bindRel(); checkRules();
+    bindRel(); checkRules(); spaCard(); spaAsk();
     $$("#h [data-go]").forEach((a) => { a.onclick = () => { bTab = a.dataset.go; }; });   // the link then opens Bookings on that tab
     const hp = $("#h-push"); if (hp) hp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) pageHome(); });
     const hb = $("#h-base"); if (hb) hb.onclick = (e) => saveBase(e, pageHome);
@@ -992,6 +1044,7 @@
           ${MB.isNative() ? `<button class="lr" type="button" id="t-alerts"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Alerts &amp; battery</b><div class="small muted">Make sure you never miss a booking.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
           <div class="lr"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Alert sound</b><div class="small muted">Chime and voice when the app is open</div></div><label class="switch" style="margin:0"><input type="checkbox" id="t-snd" ${MB.soundOn() ? "checked" : ""}><span></span></label></div>
           ${MB.pushSupported() ? `<div class="lr"><span class="lr-ic">${IC.bell}</span><div class="grow"><b>Phone notifications</b><div class="small muted">New bookings and reminders</div></div><label class="switch" style="margin:0"><input type="checkbox" id="t-push" ${Notification.permission === "granted" ? "checked" : ""}><span></span></label></div>` : ""}
+          ${isNew ? "" : `<button class="lr hide" type="button" id="t-spa"><span class="lr-ic">${IC.user}</span><div class="grow"><b>Join a spa team</b><div class="small muted">Use the code from your spa.</div></div><span class="chev">${IC.chev}</span></button>`}
           <button class="lr" type="button" data-to-cust><span class="lr-ic">${IC.spa}</span><div class="grow"><b>Customer mode</b><div class="small muted">Book a massage for yourself. Same login.</div></div><span class="chev">${IC.chev}</span></button>
           <button class="lr" type="button" id="t-pw"><span class="lr-ic">${IC.key}</span><div class="grow"><b>Change Password</b><div class="small muted">Update your account password.</div></div><span class="chev">${IC.chev}</span></button>
           ${!isNew && t.status === "approved" ? `<button class="lr" type="button" id="t-refer"><span class="lr-ic">🤝</span><div class="grow"><b>Refer a therapist</b><div class="small muted">Share your code and earn free credit.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
@@ -1073,6 +1126,7 @@
         MB.closeModal(); MB.toast("Password changed ✅");
       });
     };
+    const tsp = $("#t-spa"); if (tsp) { tsp.onclick = spaType; spaTeam().then((t) => { if (t && t.on && !t.member) tsp.classList.remove("hide"); }); }
     const rf = $("#t-refer"); if (rf) rf.onclick = () => showReferral();
     const rl = $("#t-rel"); if (rl) rl.onclick = async () => {
       try { const rel = S.rel || await loadRel(); if (rel) return showRel(rel); } catch (e) { console.error(e); }

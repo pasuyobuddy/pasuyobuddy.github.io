@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.19";
+  MB.version = C.appVersion || "2.20";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -237,7 +237,7 @@
   MB.setMode = (m) => { try { localStorage.setItem("mb_mode", m); } catch (e) {} };
   MB.switchTo = (m, hash) => {
     MB.setMode(m);
-    location.href = (m === "therapist" ? "therapist.html" : "./") + (hash ? "#" + hash : "");
+    location.href = (m === "therapist" ? "therapist.html" : m === "spa" ? "spa.html" : "./") + (hash ? "#" + hash : "");
   };
 
   // ---------- small helpers ----------
