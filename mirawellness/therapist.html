@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.21">
+<link rel="stylesheet" href="style.css?v=2.22">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.21"></script>
-<script src="common.js?v=2.21"></script>
+<script src="config.js?v=2.22"></script>
+<script src="common.js?v=2.22"></script>
 <script>
 (function () {
   "use strict";
@@ -884,7 +884,7 @@
 
   async function pageEarnings() {
     view.innerHTML = `${pgHead("Earnings", "#home")}<div class="spinner"></div>`;
-    const [e, w] = await Promise.all([MB.rpc("mb_my_earnings"), loadWallet()]);
+    const [e, w, sp] = await Promise.all([MB.rpc("mb_my_earnings"), loadWallet(), MB.rpc("mb_my_spa_pay", {}, { quiet: true }).catch(() => [])]);
     if (!w) return pageEarningsOld(e);
     const [, sub, tid] = location.hash.replace(/^#/, "").split("/");
     let note = "";
@@ -928,6 +928,10 @@
         <button class="qa" id="w-wd"><span class="ico orange">💸</span>Withdraw Funds</button>
       </div>
       ${pend.length ? `<div class="banner info">⏳ Withdrawal${pend.length > 1 ? "s" : ""} on the way: ${pend.map((x) => `<b>${peso(x.amount)}</b> to ${esc(x.gcash_number)}`).join(", ")}</div>` : ""}
+      ${(sp || []).map((x) => `<div class="card spa-pay"><div class="row"><div class="grow"><div class="small muted">Paid to you by your spa</div><b>🏢 ${esc(x.spa)}</b></div><span class="badge ${Number(x.owed) > 0 ? "warn" : "ok"}">${Number(x.owed) > 0 ? "To receive " + peso(x.owed) : "All paid"}</span></div>
+        <div class="small" style="margin-top:8px">${x.jobs} massage${Number(x.jobs) === 1 ? "" : "s"} · earned <b>${peso(x.earned)}</b> · paid <b>${peso(x.paid)}</b></div>
+        ${x.pays.map((y) => `<div class="small muted">✓ ${peso(y.amount)} · ${MB.fmtDate(y.created_at)}${y.note ? " · " + esc(y.note) : ""}</div>`).join("")}
+        <div class="hint">The spa pays you directly, so this money is not in your Mira wallet. If something is wrong, please talk to your spa.</div></div>`).join("")}
       <div class="stats">
         <div class="stat"><div class="n">${peso(e.today.net)}</div><div class="l">Today · ${e.today.count} done</div></div>
         <div class="stat"><div class="n">${peso(e.week.net)}</div><div class="l">Last 7 days · ${e.week.count}</div></div>
