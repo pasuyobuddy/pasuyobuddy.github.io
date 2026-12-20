@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.18">
+<link rel="stylesheet" href="style.css?v=2.19">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.18"></script>
-<script src="common.js?v=2.18"></script>
+<script src="config.js?v=2.19"></script>
+<script src="common.js?v=2.19"></script>
 <script>
 (function () {
   "use strict";
@@ -214,7 +214,7 @@
       <p><b>1. Cancelling an accepted booking</b></p>
       <ul><li>More than 24 hours before: warning only</li><li>Within 24 hours: <b>1 strike</b></li><li>Within 3 hours or after "On the way": <b>2 strikes</b></li></ul>
       <p><b>2. Strikes in ${rel ? rel.window_days : 30} days</b>: ${rel ? rel.s1_points : 3} = suspended ${rel ? rel.s1_days : 3} days · 5 = 14 days · 7 = account on hold (admin review). Strikes expire after ${rel ? rel.window_days : 30} days.</p>
-      <p><b>3. Penalty</b>: if the customer already paid, the payment refund fee is taken from your wallet. With a strike, the customer gets an apology voucher, also paid from your wallet.</p>
+      <p><b>3. No money is taken</b> from your wallet when you cancel. Only the warning or strikes above apply.</p>
       <p><b>4. Can't work?</b> Go <b>Offline</b> or add <b>Holidays</b> in Schedule. No strike!</p>
       <p><b>5. Travel time</b> between bookings: ${t.same} min same city, ${t.diff} min other city, ${t.rush} min in rush hour (weekdays ${esc(t.rush_hours || "")}).</p>
       <p class="muted">Emergency with proof (e.g. hospital)? Contact support; admin can excuse a strike.</p></div>`;
@@ -396,9 +396,9 @@
       if (pv && pv.accepted) {
         const after = pv.current + pv.points;
         const lvl = after >= pv.hold_points ? "your account will be put ON HOLD" : after >= pv.s2_points && pv.current < pv.s2_points ? `you will be suspended for ${pv.s2_days} days` : after >= pv.s1_points && pv.current < pv.s1_points ? `you will be suspended for ${pv.s1_days} days` : "";
-        const money = Number(pv.fee) + Number(pv.apology);
+        const money = Number(pv.fee) + Number(pv.apology);   // 0 since database v1.51: cancelling only gives strikes
         const msg = pv.points === 0 ? "You already accepted this booking. Cancelling more than 24 hours before gives no strike this time, but the customer is disappointed. Tip: go Offline instead of accepting when you're not sure."
-          : `⚠️ This gives you ${pv.points} strike${pv.points > 1 ? "s" : ""} (you'll have ${after} in ${pv.window_days} days).${lvl ? " At that point " + lvl + "." : ""}${money > 0 ? ` ₱${money} will be taken from your wallet${Number(pv.apology) ? " (apology voucher for the customer" + (Number(pv.fee) ? " + refund fee" : "") + ")" : " (refund fee)"}.` : ""}`;
+          : `⚠️ This gives you ${pv.points} strike${pv.points > 1 ? "s" : ""} (you'll have ${after} in ${pv.window_days} days).${lvl ? " At that point " + lvl + "." : ` At ${pv.current < pv.s1_points ? pv.s1_points : pv.current < pv.s2_points ? pv.s2_points : pv.hold_points} strikes ${pv.current < pv.s1_points ? `you will be suspended for ${pv.s1_days} days` : pv.current < pv.s2_points ? `you will be suspended for ${pv.s2_days} days` : "your account will be put on hold"}.`}${money > 0 ? ` ₱${money} will be taken from your wallet${Number(pv.apology) ? " (apology voucher for the customer" + (Number(pv.fee) ? " + refund fee" : "") + ")" : " (refund fee)"}.` : ""}`;
         if (!(await MB.confirm("Cancel an accepted booking?", msg, "Yes, cancel anyway", true))) return;
       }
       const why = await MB.prompt("Cancel booking", "Tell the customer why (they will see this).", "e.g. Sorry, I am sick today", "Cancel booking");
