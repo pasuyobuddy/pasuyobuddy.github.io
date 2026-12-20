@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.22">
+<link rel="stylesheet" href="style.css?v=2.23">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -31,8 +31,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.22"></script>
-<script src="common.js?v=2.22"></script>
+<script src="config.js?v=2.23"></script>
+<script src="common.js?v=2.23"></script>
 <script>
 (function () {
   "use strict";
@@ -140,7 +140,7 @@
         <label class="terms-check"><input type="checkbox" id="s-agree"><span>I agree to these rules, the <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and the <a href="privacy.html" target="_blank">Privacy Policy</a>, and I confirm that my documents are true.</span></label></div>
       <div id="s-err" class="banner bad hide" style="margin-bottom:10px"></div>
       <button class="btn block gold" id="s-save">Send application</button>
-      <div class="center" style="margin-top:14px"><button class="btn ghost sm" id="s-out">Log out</button></div>${links}`;
+      <div class="center" style="margin-top:14px"><button class="btn ghost sm" id="s-out">Log out</button></div>${switchRow}${links}`;
     DOCS.forEach(([k, l]) => { const box = $("#u-" + k), inp = $("#f-" + k);
       box.onclick = () => inp.click();
       inp.onchange = async () => { const f = inp.files[0]; inp.value = ""; if (!f) return; const old = box.innerHTML; box.innerHTML = `<div class="small">Uploading…</div>`;
