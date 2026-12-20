@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.15">
+<link rel="stylesheet" href="style.css?v=2.16">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.15"></script>
-<script src="common.js?v=2.15"></script>
+<script src="config.js?v=2.16"></script>
+<script src="common.js?v=2.16"></script>
 <script>
 (function () {
   "use strict";
@@ -90,7 +90,7 @@
     try {
       if (r === "booking") { $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === "bookings")); return await pageBookingDetail(Number(location.hash.split("/")[1])); }
       if (r === "bookings") return await pageBookings();
-      if (r === "chat") { const id = Number(location.hash.split("/")[1]); bTab = "up"; await pageBookings(); return MB.openChat(id, () => { history.replaceState(null, "", "#bookings"); S.bookings = null; pageBookings(); }); }
+      if (r === "chat") { const id = Number(location.hash.split("/")[1]); const cb = (await loadBookings()).find((x) => x.id === id); bTab = !cb || isConf(cb) ? "conf" : isWait(cb) ? "wait" : cb.status === "pending" ? "req" : "hist"; await pageBookings(); return MB.openChat(id, () => { history.replaceState(null, "", "#bookings"); S.bookings = null; pageBookings(); }); }
       if (r === "schedule") return pageSchedule();
       if (r === "services") return pageServices();
       if (r === "promos") { $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === "services")); return await pagePromos(); }
@@ -265,11 +265,12 @@
     if (bs && bs.on !== false) checks.splice(2, 0, [!!bs.set, "Set your base location so customers are charged a transportation fee", "base"]);
     if (MB.pushSupported()) checks.push([Notification.permission === "granted", "Turn on phone notifications for new bookings", "push"]);
     const todo = checks.filter((c) => !c[0]);
-    const W = S.wallet, sup = S.settings.support_phone || "";
+    const W = S.wallet, sup = S.settings.support_phone || "", nWait = list.filter(isWait).length;
     $("#h").innerHTML = `<div class="card glance"><h3 style="margin:0 0 10px">Today at a Glance</h3><div class="g3">
-        <div><b class="n red">${req.length}</b><span>New Requests</span></div>
-        <div><b class="n">${list.filter((x) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(x.status)).length}</b><span>Upcoming</span></div>
-        <a href="#earnings" style="text-decoration:none;color:inherit"><b class="n" style="display:block">${earn ? peso(earn.today.net) : "–"}</b><span>Earned Today</span></a></div></div>
+        <a href="#bookings" data-go="req"><b class="n red">${req.length}</b><span>New Requests ›</span></a>
+        <a href="#bookings" data-go="conf"><b class="n">${list.filter(isConf).length}</b><span>Confirmed ›</span></a>
+        <a href="#earnings"><b class="n">${earn ? peso(earn.today.net) : "–"}</b><span>Earned Today ›</span></a></div>
+        ${nWait ? `<a class="g-wait" href="#bookings" data-go="wait">⏳ <b>${nWait}</b> waiting for the customer to pay <span>›</span></a>` : ""}</div>
       ${relCard(rel)}${walletBanner()}
       <div class="tiles3" style="grid-template-columns:repeat(2,1fr)">
         <a class="tile" href="#promos"><span class="ti">${IC.tag}</span><b>Promos</b></a>
@@ -280,6 +281,7 @@
       ${req.length ? req.map(bookingCard).join("") : `<div class="card muted small">No new requests right now.</div>`}
       ${next ? `<h2>Next booking</h2>${bookingCard(next)}` : ""}`;
     bindRel(); checkRules();
+    $$("#h [data-go]").forEach((a) => { a.onclick = () => { bTab = a.dataset.go; }; });   // the link then opens Bookings on that tab
     const hp = $("#h-push"); if (hp) hp.onclick = (e) => MB.busy(e.target, async () => { if (await MB.enablePush(true)) pageHome(); });
     const hb = $("#h-base"); if (hb) hb.onclick = (e) => saveBase(e, pageHome);
     const hm = $("#h-basemap"); if (hm) hm.onclick = () => openBaseMap(pageHome);
@@ -407,12 +409,16 @@
       if (a === "declined" && !(await MB.confirm("Decline this request?", "The customer will be asked to choose another time.", "Decline", true))) return;
       if (a === "completed" && !(await MB.confirm("Complete booking?", (S.bookings || []).some((x) => x.id === id && x.payment_method === "gcash") ? "Confirm the massage is done. Your earning goes to your wallet." : "Confirm the massage is done and you received the cash. The commission is taken from your wallet.", "Yes, complete"))) return;
       const res = await MB.busy(btn, () => MB.rpc("mb_set_booking_status", { p_booking: id, p_status: a }));
+      if (a === "confirmed") bTab = res && isWait(res) ? "wait" : "conf";   // show the booking in its new tab
       if (res && res.status === "awaiting_payment") MB.toast("Accepted ✅ The customer pays now. Don't go yet: we'll tell you when it's confirmed.");
       else MB.toast({ confirmed: "Accepted ✅ The customer was notified.", declined: "Declined.", on_the_way: "Customer notified: you're on the way.", in_progress: "Massage started.", completed: "Completed 🎉" }[a]);
     }
     } catch (err) { /* message already shown */ }
     S.bookings = null; route();
   }
+  // Bookings tabs: req = Requests, wait = accepted but not paid yet, conf = paid or confirmed, hist = History
+  const isWait = (b) => b.status === "awaiting_payment";
+  const isConf = (b) => ["confirmed", "on_the_way", "in_progress"].includes(b.status);
   let bTab = "req";
   async function pageBookings() {
     view.innerHTML = `${statusBanner()}${pgHead("Bookings", "#home")}<div id="bk-seg"></div><div id="bl"><div class="spinner"></div></div>`;
@@ -420,14 +426,17 @@
     S.unread = unread;
     const sorted = (arr) => arr.sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
     const reqs = sorted(list.filter((b) => b.status === "pending"));
-    const ups = sorted(list.filter((b) => ["awaiting_payment", "confirmed", "on_the_way", "in_progress"].includes(b.status)));
+    const waits = sorted(list.filter(isWait)), confs = sorted(list.filter(isConf));
     const hist = list.filter((b) => !MB.ACTIVE.includes(b.status));
     let open = [];
     if (bTab === "req") open = await MB.rpc("mb_open_requests", {}, { quiet: true }).catch(() => []);
     const nReq = reqs.length + open.length;
-    $("#bk-seg").innerHTML = `<div class="seg"><button data-tab="req" class="${bTab === "req" ? "on" : ""}">Requests${nReq ? `<span class="cnt">${nReq}</span>` : ""}</button><button data-tab="up" class="${bTab === "up" ? "on" : ""}">Upcoming${ups.length ? `<span class="cnt" style="background:var(--brand)">${ups.length}</span>` : ""}</button><button data-tab="hist" class="${bTab === "hist" ? "on" : ""}">History</button></div>`;
+    const tabBtn = (k, label, n) => `<button data-tab="${k}" class="${bTab === k ? "on" : ""}">${label}${n ? `<span class="cnt ${k}">${n}</span>` : ""}</button>`;
+    $("#bk-seg").innerHTML = `<div class="seg four">${tabBtn("req", "Requests", nReq)}${tabBtn("wait", "Waiting", waits.length)}${tabBtn("conf", "Confirmed", confs.length)}${tabBtn("hist", "History", 0)}</div>`;
+    const help = { wait: "⏳ You accepted these, but the customer has not paid yet. Don't go yet.", conf: "✅ These bookings are confirmed. Be there on time." }[bTab];
+    const none = { req: "No new requests right now.", wait: "No bookings are waiting for payment.", conf: "No confirmed bookings yet.", hist: "Nothing here yet." }[bTab];
     $("#bk-seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bTab = b.dataset.tab; pageBookings(); } };
-    const items = bTab === "req" ? reqs : bTab === "up" ? ups : hist;
+    const items = { req: reqs, wait: waits, conf: confs, hist }[bTab];
     const openHtml = open.length ? `<h2>🔔 Open bookings near you</h2><p class="small muted" style="margin-top:-6px">Customers asking any free therapist. First to accept gets it.</p>` + open.map((o) => `
       <div class="card open-req" data-req="${o.id}"><div class="row"><div class="grow"><b>${tName(o.type_name)} · ${o.duration_min} min</b><div class="small muted">${o.address ? "" : `📍 ${esc(o.area)} · `}${o.payment_method === "gcash" ? "💙 GCash" : "💵 Cash"}</div></div>
         <div class="right"><div class="price">${peso(o.price)}</div><div class="small">you earn ${peso(o.earning)}</div></div></div>
@@ -437,7 +446,7 @@
         ${o.list_price != null ? breakdown(o) : ""}
         <div class="small muted">Open until ${MB.fmtTime(o.expires_at)}</div>
         <button class="btn block pill-lg" data-take style="margin-top:8px;min-height:50px;font-size:16px">✋ Accept this booking</button></div>`).join("") + (items.length ? `<h2>Requests for you</h2>` : "") : "";
-    $("#bl").innerHTML = openHtml + (items.length ? items.map(bookingCard).join("") : (open.length ? "" : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>Nothing here yet.</p></div>`));
+    $("#bl").innerHTML = openHtml + (items.length ? (help ? `<p class="small muted" style="margin:0 4px 10px">${help}</p>` : "") + items.map(bookingCard).join("") : (open.length ? "" : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${none}</p></div>`));
     $("#bl").onclick = async (e) => {
       const tk = e.target.closest("[data-take]");
       if (tk) {
@@ -445,7 +454,7 @@
         if (!(await MB.confirm("Accept this booking?", "You must be able to go at that time. Cancelling after accepting gives strikes.", "Yes, accept"))) return;
         try { const x = await MB.busy(tk, () => MB.rpc("mb_take_request", { p_id: id }));
           MB.toast(x.status === "awaiting_payment" ? "Accepted ✅ Waiting for the customer to pay." : "Accepted ✅ Booking confirmed.");
-          S.bookings = null; bTab = "up"; pageBookings(); } catch (x) { pageBookings(); }
+          S.bookings = null; bTab = isWait(x) ? "wait" : "conf"; pageBookings(); } catch (x) { pageBookings(); }
         return;
       }
       return onBookingAction(e);
