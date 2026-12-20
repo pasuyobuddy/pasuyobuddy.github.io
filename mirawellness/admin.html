@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.16">
+<link rel="stylesheet" href="style.css?v=2.18">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.16"></script>
-<script src="common.js?v=2.16"></script>
+<script src="config.js?v=2.18"></script>
+<script src="common.js?v=2.18"></script>
 <script>
 (function () {
   "use strict";
@@ -98,8 +98,12 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
 
   // ---------- Therapists ----------
   let tFilter = "pending";
+  const docsOk = (t) => !!(t.id_doc_path && t.selfie_doc_path && t.loi_doc_path && t.terms_accepted_at);   // NBI is optional, it has its own label
   async function pTherapists() {
-    const list = await MB.rpc("mb_admin_therapists", { p_status: tFilter || null });
+    const [list, quals] = await Promise.all([MB.rpc("mb_admin_therapists", { p_status: tFilter || null }), MB.rpc("mb_admin_quals", {}, { quiet: true }).catch(() => null)]);
+    list.forEach((t) => { t.q = quals ? quals[t.id] || {} : null; });
+    // NBI and NC II: not submitted / to check / confirmed. Customers see a check only when confirmed.
+    const qBadge = (path, ok, l) => !path ? `<span class="badge warn">${l} not submitted</span>` : ok ? `<span class="badge ok">${l} ✓</span>` : `<span class="badge pending">🔎 ${l} to check</span>`;
     view.innerHTML = `<h1>Therapists</h1>
       <div class="card" id="rel"><div class="spinner"></div></div>
       <div class="card" id="refs"></div>
@@ -112,7 +116,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           <div class="small" style="margin-top:8px">📞 ${esc(t.phone)} · ✉️ ${esc(t.email)}</div>
           <div class="small">Services: ${t.services} · Schedule: ${t.has_schedule ? "yes" : "<b>not set</b>"} · Completed: ${t.completed} · ${t.rating_count ? Number(t.rating_avg).toFixed(1) + "★ (" + t.rating_count + ")" : "no reviews"}</div>
           <div class="small muted">Applied ${MB.fmtDate(t.created_at)}${t.admin_note ? " · Note: " + esc(t.admin_note) : ""}</div>
-          ${t.docs_complete === undefined ? "" : t.docs_complete ? `<div style="margin-top:6px"><span class="badge ok">📄 Documents complete</span></div>` : `<div style="margin-top:6px"><span class="badge bad">📄 Documents missing</span></div>`}
+          ${t.docs_complete === undefined ? "" : `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${docsOk(t) ? `<span class="badge ok">📄 Required documents complete</span>` : `<span class="badge bad">📄 Documents missing</span>`}${qBadge(t.nbi_doc_path, t.q && t.q.nbi, "NBI")}${qBadge(t.cert_doc_path, t.q && t.q.ncii, "NC II")}</div>`}
           <div class="btn-row" style="margin-top:10px">
             <button class="btn sm light" data-a="view">View profile & ID</button>
             ${t.status !== "approved" ? `<button class="btn sm" data-a="approved">Approve</button>` : ""}
@@ -132,6 +136,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     drawRel(); drawRefs();
     clearInterval(window.__relT); window.__relT = setInterval(() => { if (!$("#rel") || document.hidden) return; drawRel(); }, 20000);
   }
+  const QK = { nbi: ["nbi", "NBI", "Check that the name matches the ID and that it is not expired."], cert: ["ncii", "NC II", "Check that the name matches the ID and that it says Massage Therapy NC II."] };
   async function showTherapist(t) {
     const body = MB.modal(t.display_name, `
       <img src="${esc(t.photo_url || MB.PLACEHOLDER)}" class="doc-thumb" alt="">
@@ -139,9 +144,17 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       ${t.photos.length ? `<div class="gallery">${t.photos.map((p) => `<img src="${esc(p)}" alt="">`).join("")}</div>` : ""}
       <p class="small">Years in service: <b>${Number(t.experience_years) >= 20 ? "20+" : Number(t.experience_years) || "Less than 1"} ${Number(t.experience_years) === 1 ? "year" : "years"}</b> · Terms accepted: <b>${t.terms_accepted_at ? MB.fmtDate(t.terms_accepted_at) : "not yet"}</b></p>
       <div class="card" style="margin:12px 0;background:#FFF8E6"><b>🆘 Safety info (private)</b><div id="d-safety" class="small" style="margin-top:6px"><div class="spinner"></div></div></div>
-      ${[["id", "1. Valid ID", t.id_doc_path], ["nbi", "2. NBI Clearance", t.nbi_doc_path], ["selfie", "3. Selfie holding ID", t.selfie_doc_path],
-         ["loi", "4. Signed Letter of Intent", t.loi_doc_path], ["barangay", "5. Barangay Clearance (optional)", t.barangay_doc_path], ["cert", "6. Certificate (optional)", t.cert_doc_path]]
-        .map(([k, label, path]) => `<h3 style="margin-top:14px">${label}</h3><div id="d-${k}" class="small ${path ? "muted" : ""}">${path ? "Loading…" : '<span class="badge bad">Not uploaded</span>'}</div>`).join("")}`);
+      ${[["id", "1. Valid ID", t.id_doc_path], ["nbi", "2. NBI Clearance (optional)", t.nbi_doc_path], ["selfie", "3. Selfie holding ID", t.selfie_doc_path],
+         ["loi", "4. Signed Letter of Intent", t.loi_doc_path], ["barangay", "5. Barangay Clearance (optional)", t.barangay_doc_path], ["cert", "6. NC II / TESDA certificate (optional)", t.cert_doc_path]]
+        .map(([k, label, path]) => `<h3 style="margin-top:14px">${label}</h3><div id="d-${k}" class="small ${path ? "muted" : ""}">${path ? "Loading…" : '<span class="badge bad">Not uploaded</span>'}</div>${path && QK[k] ? `<div class="card" style="margin:8px 0" data-qk="${QK[k][0]}"></div>` : ""}`).join("")}`);
+    const drawQ = () => Object.values(QK).forEach(([k, l, hint]) => { const el = $(`[data-qk="${k}"]`, body); if (!el) return;
+      if (!t.q) { el.innerHTML = `<span class="small muted">Run the v1.50 database update to show ✓ to customers.</span>`; return; }
+      el.innerHTML = `<div class="small">Customers see: <b>${l} ${t.q[k] ? "✓" : "✗"}</b></div>${t.q[k] ? "" : `<div class="small muted">${hint}</div>`}<button class="btn sm ${t.q[k] ? "light" : ""}" style="margin-top:8px">${t.q[k] ? "Remove the ✓" : `I checked it, show ${l} ✓`}</button>`;
+      el.querySelector("button").onclick = async (e) => { const ok = !t.q[k], path = k === "nbi" ? t.nbi_doc_path : t.cert_doc_path;
+        try { await MB.busy(e.target, () => MB.rpc("mb_admin_set_qual", { p_id: t.id, p_key: k, p_ok: ok, p_path: path })); } catch (x) { return; }
+        t.q[k] = ok; drawQ(); MB.toast(ok ? `Customers now see ${l} ✓` : `Customers now see ${l} ✗`); if (location.hash.startsWith("#therapists")) route(); };
+    });
+    drawQ();
     MB.rpc("mb_admin_therapist_safety", { p_id: t.id }, { quiet: true }).then((x) => {
       const tel = (n) => `<a href="tel:${esc(String(n).replace(/[^\d+]/g, ""))}">${esc(n)}</a>`;
       $("#d-safety", body).innerHTML = x && x.home_address ? `🏠 Home: ${esc(x.home_address)}<br>👤 Emergency: <b>${esc(x.emergency_name)}</b>${x.emergency_relation ? " (" + esc(x.emergency_relation) + ")" : ""} · 📞 ${tel(x.emergency_phone)}` : `<span class="badge bad">Not provided yet</span>`;

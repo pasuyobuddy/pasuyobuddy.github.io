@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.16">
+<link rel="stylesheet" href="style.css?v=2.18">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.16"></script>
-<script src="common.js?v=2.16"></script>
+<script src="config.js?v=2.18"></script>
+<script src="common.js?v=2.18"></script>
 <script>
 (function () {
   "use strict";
@@ -66,7 +66,7 @@
   const statusBanner = () => {
     if (!S.t) return "";
     if (S.t.status === "pending") {
-      const miss = S.t.docs_v2 ? [[S.t.has_id_doc, "valid ID"], [S.t.has_nbi_doc, "NBI Clearance"], [S.t.has_selfie_doc, "selfie with ID"], [S.t.has_loi_doc, "signed Letter of Intent"], [S.t.terms_accepted, "Terms agreement"]].filter((x) => !x[0]).map((x) => x[1]) : [];
+      const miss = S.t.docs_v2 ? [[S.t.has_id_doc, "valid ID"], [S.t.has_selfie_doc, "selfie with ID"], [S.t.has_loi_doc, "signed Letter of Intent"], [S.t.terms_accepted, "Terms agreement"]].filter((x) => !x[0]).map((x) => x[1]) : [];
       if (miss.length) return `<div class="banner bad"><b>📄 Documents needed before approval:</b> ${esc(miss.join(", "))}. <a href="#profile">Upload now →</a></div>`;
       return `<div class="banner"><b>⏳ Waiting for approval.</b> We are checking your documents. Meanwhile, set up your <a href="#services">services</a> and <a href="#schedule">schedule</a> so you're ready.</div>`;
     }
@@ -960,12 +960,13 @@
         <div class="gallery" id="gal"></div>
         <button class="btn sm light" id="g-add" type="button" style="margin-top:8px">+ Add photo</button><input type="file" accept="image/*" id="f-gal" class="hide">
       </div></details>
-      <details class="card docs-fold lr-fold" ${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? "" : "open"}>
-        <summary><span class="lr-ic">${IC.doc}</span><div class="grow"><b>Documents</b><div class="small muted">ID, certificates, requirements</div></div>${t.has_id_doc && t.has_nbi_doc && t.has_selfie_doc && t.has_loi_doc ? `<span class="badge ok">✓</span>` : `<span class="badge bad">⚠️ missing</span>`}<span class="chev">${IC.chev}</span></summary><div class="fold-body">
+      <details class="card docs-fold lr-fold" ${t.has_id_doc && t.has_selfie_doc && t.has_loi_doc ? "" : "open"}>
+        <summary><span class="lr-ic">${IC.doc}</span><div class="grow"><b>Documents</b><div class="small muted">ID, certificates, requirements</div></div>${t.has_id_doc && t.has_selfie_doc && t.has_loi_doc ? `<span class="badge ok">✓</span>` : `<span class="badge bad">⚠️ missing</span>`}<span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <p class="small muted" style="margin:4px 0 0">Only admin can see these. We check every therapist to keep customers safe. Clear photos only.</p>
         <label>1. Valid government ID (required)</label>
         ${docBox("id", t.has_id_doc, "ID uploaded", "🪪", "Tap to upload a photo of your ID")}
-        <label>2. NBI Clearance (required)</label>
+        <label>2. NBI Clearance (optional, you can add it later)</label>
+        <p class="small muted" style="margin:0 0 6px">Customers see <b>NBI ✓</b> or <b>✗</b> and <b>NC II ✓</b> or <b>✗</b> on your profile, never the document. ✓ appears after we check it.</p>
         ${docBox("nbi", t.has_nbi_doc, "NBI Clearance uploaded", "🧾", "Tap to upload a photo of your NBI Clearance")}
         <label>3. Selfie holding your ID (required)</label>
         ${docBox("selfie", t.has_selfie_doc, "Selfie uploaded", "🤳", "Take a selfie holding your ID next to your face")}
@@ -973,7 +974,7 @@
         <div class="upload-box" id="u-loi">${t.has_loi_doc ? "✅ Letter of Intent signed" : "✍️ <b>Sign now</b>"}<div class="small">${t.has_loi_doc ? "Tap to sign again" : "No printing. Read it and sign with your finger."}</div></div>
         <label>5. Barangay Clearance (optional)</label>
         ${docBox("barangay", t.has_barangay_doc, "Barangay Clearance uploaded", "🏠", "Tap to upload")}
-        <label>6. Massage certificate / TESDA (optional)</label>
+        <label>6. NC II / TESDA massage certificate (optional)</label>
         ${docBox("cert", t.has_cert_doc, "Certificate uploaded", "📜", "Tap to upload")}
       </div></details>
       ${isNew ? `<div class="card"><label style="margin-top:0">Referral code <span class="muted" style="font-weight:500">(Optional)</span></label><input id="t-refcode" maxlength="12" autocapitalize="characters" placeholder="From the therapist who invited you" style="text-transform:uppercase"></div>` : ""}
@@ -1027,7 +1028,6 @@
       const need = [];
       if ($("#t-exp").value === "") need.push("years in service");
       if (!t.has_id_doc && !F.id_doc) need.push("valid ID");
-      if (!t.has_nbi_doc && !F.nbi) need.push("NBI Clearance");
       if (!t.has_selfie_doc && !F.selfie) need.push("selfie with ID");
       if (!t.has_loi_doc && !F.loi) need.push("sign the Letter of Intent");
       if (isNew && (!$("#sf-addr").value.trim() || !$("#sf-name").value.trim() || !$("#sf-phone").value.trim())) need.push("home address and emergency contact");
