@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.22";
+  MB.version = C.appVersion || "2.23";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -239,6 +239,10 @@
     MB.setMode(m);
     location.href = (m === "therapist" ? "therapist.html" : m === "spa" ? "spa.html" : "./") + (hash ? "#" + hash : "");
   };
+
+  // "I own a spa" buttons (class spa-only hide): shown only while admin has the Spa Partner feature ON
+  MB.spaOnly = () => { if (MB.configured) MB.rpc("mb_spa_on", {}, { quiet: true }).then((on) => { if (on === true) document.querySelectorAll(".spa-only").forEach((x) => x.classList.remove("hide")); }).catch(() => {}); };
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-to-spa]")) MB.switchTo("spa"); });
 
   // ---------- small helpers ----------
   MB.$ = (s, el) => (el || document).querySelector(s);
