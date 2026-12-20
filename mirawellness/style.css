@@ -647,6 +647,10 @@ button.btn.logout, .btn.block.logout { background: #FBE9E4 !important; color: va
 .btn.outline { background: #fff; color: var(--brand-dark); border: 2px solid var(--brand); box-shadow: none; }
 .state-badge { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); }
 .state-badge.new { background: #FDE8E4; color: var(--danger); }
+/* NBI / NC II marks on the therapist */
+.quals { display: flex; flex-wrap: wrap; gap: 6px; } .quals:not(:empty) { margin: 5px 0; }
+.qual { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.qual.yes { background: var(--ok-soft); color: var(--ok); } .qual.no { background: #F1F1F1; color: #6B6B6B; }
 .cbtn { flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; text-decoration: none; }
 .pay-lines .r { display: flex; padding: 8px 0; border-top: 1px solid var(--line); }
 .pay-lines .r:first-child { border-top: 0; } .pay-lines .r span:first-child { flex: 1; } .pay-lines .r.big { font-weight: 900; color: var(--brand-dark); background: var(--brand-soft); border-radius: 12px; padding: 10px; margin-top: 6px; border: 0; }

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.17">
+<link rel="stylesheet" href="style.css?v=2.18">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.17"></script>
-<script src="common.js?v=2.17"></script>
+<script src="config.js?v=2.18"></script>
+<script src="common.js?v=2.18"></script>
 <script>
 (function () {
   "use strict";
@@ -966,6 +966,7 @@
         <label>1. Valid government ID (required)</label>
         ${docBox("id", t.has_id_doc, "ID uploaded", "🪪", "Tap to upload a photo of your ID")}
         <label>2. NBI Clearance (optional, you can add it later)</label>
+        <p class="small muted" style="margin:0 0 6px">Customers see <b>NBI ✓</b> or <b>✗</b> and <b>NC II ✓</b> or <b>✗</b> on your profile, never the document. ✓ appears after we check it.</p>
         ${docBox("nbi", t.has_nbi_doc, "NBI Clearance uploaded", "🧾", "Tap to upload a photo of your NBI Clearance")}
         <label>3. Selfie holding your ID (required)</label>
         ${docBox("selfie", t.has_selfie_doc, "Selfie uploaded", "🤳", "Take a selfie holding your ID next to your face")}
@@ -973,7 +974,7 @@
         <div class="upload-box" id="u-loi">${t.has_loi_doc ? "✅ Letter of Intent signed" : "✍️ <b>Sign now</b>"}<div class="small">${t.has_loi_doc ? "Tap to sign again" : "No printing. Read it and sign with your finger."}</div></div>
         <label>5. Barangay Clearance (optional)</label>
         ${docBox("barangay", t.has_barangay_doc, "Barangay Clearance uploaded", "🏠", "Tap to upload")}
-        <label>6. Massage certificate / TESDA (optional)</label>
+        <label>6. NC II / TESDA massage certificate (optional)</label>
         ${docBox("cert", t.has_cert_doc, "Certificate uploaded", "📜", "Tap to upload")}
       </div></details>
       ${isNew ? `<div class="card"><label style="margin-top:0">Referral code <span class="muted" style="font-weight:500">(Optional)</span></label><input id="t-refcode" maxlength="12" autocapitalize="characters" placeholder="From the therapist who invited you" style="text-transform:uppercase"></div>` : ""}

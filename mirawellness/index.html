@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.17">
+<link rel="stylesheet" href="style.css?v=2.18">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -29,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.17"></script>
-<script src="common.js?v=2.17"></script>
+<script src="config.js?v=2.18"></script>
+<script src="common.js?v=2.18"></script>
 <script>
 (function () {
   "use strict";
@@ -119,6 +119,13 @@
       <div class="grow"><b>🔥 ${esc(c.name)}</b><span>${Math.round(c.pct)}% OFF${c.max_off ? ` (up to ${peso(c.max_off)})` : ""} · until ${until(c.ends_at)}</span>${c.description ? `<span class="d">${esc(c.description)}</span>` : ""}</div>
       <span class="go">See therapists →</span></a>`).join("");
   }
+  // NBI / NC II marks: a check only when admin confirmed the document. The document itself is never shown to customers.
+  async function fillQuals() {
+    const els = $$("[data-q]"), ids = [...new Set(els.map((e) => e.dataset.q))].filter(Boolean); if (!ids.length) return;
+    const q = await MB.rpc("mb_quals", { p_ids: ids }, { quiet: true }).catch(() => null); if (!q) return;
+    const mark = (ok, l) => `<span class="qual ${ok ? "yes" : "no"}" aria-label="${l} ${ok ? "checked" : "not submitted or not yet checked"}">${l} ${ok ? "✓" : "✗"}</span>`;
+    els.forEach((e) => { const x = q[e.dataset.q]; if (x) e.innerHTML = mark(x.nbi, "NBI") + mark(x.ncii, "NC II") + (e.dataset.why ? `<div class="small muted" style="flex-basis:100%">✓ = we checked the document. ✗ = not submitted or not yet checked.</div>` : ""); });
+  }
   function tCard(t) {
     const o = offerFor(t.id);
     return `
@@ -129,6 +136,7 @@
           ${o ? `<div>${offBadge(o)} <span class="small" style="color:var(--danger);font-weight:700">${esc(o.label)}</span></div>` : ""}
           <div class="small">${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> ${Number(t.rating_avg).toFixed(1)} (${t.rating_count})` : `<span class="badge">New</span>`}
             <span class="muted"> · 📍 ${esc(t.area)}${(t.service_areas || []).length ? ` +${t.service_areas.length} ${t.service_areas.length > 1 ? "cities" : "city"}` : ""}${t.experience_years ? ` · ${t.experience_years} yrs exp.` : ""}</span></div>
+          <div class="quals" data-q="${t.id}"></div>
           <div class="small muted ellip">${esc(t.bio)}</div>
           <div class="tags">${(t.types || []).slice(0, 4).map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>
         </div>
@@ -145,6 +153,7 @@
         <div class="small">Until ${until(c.ends_at)}${c.max_off ? ` · up to ${peso(c.max_off)} off` : ""} · discount applied automatically</div></div>
       <div class="sec-head"><h2>Therapists in this promo</h2></div>
       <div id="list">${list.length ? list.map(tCard).join("") : `<div class="empty">No therapists yet.</div>`}</div>`;
+    fillQuals();
   }
 
   // ---------- Any available therapist (open request) ----------
@@ -361,8 +370,9 @@
     const box = ov.children[2];
     const list = await MB.rpc("mb_therapists_near", { p_lat: lat, p_lng: lng, p_type: typeId || null }, { quiet: true }).catch(() => null);
     if (!list) { box.innerHTML = `<div class="empty"><p>We could not load the list. Please try again.</p></div>`; return; }
-    box.innerHTML = list.length ? list.map((t) => `<a class="card row" href="#t/${t.id}" style="gap:12px;align-items:center;text-decoration:none;color:inherit"><img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><div class="grow"><b>${esc(t.display_name)}</b><div class="small muted">${esc(t.area || "")}${t.rating_count ? ` · ⭐ ${Number(t.rating_avg).toFixed(1)}` : ""}</div><div class="small">about <b>${t.km} km</b> away · Transportation fee: <b>${Number(t.fee) > 0 ? peso(t.fee) : "Free"}</b></div></div><span class="go">›</span></a>`).join("")
+    box.innerHTML = list.length ? list.map((t) => `<a class="card row" href="#t/${t.id}" style="gap:12px;align-items:center;text-decoration:none;color:inherit"><img class="avatar" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><div class="grow"><b>${esc(t.display_name)}</b><div class="small muted">${esc(t.area || "")}${t.rating_count ? ` · ⭐ ${Number(t.rating_avg).toFixed(1)}` : ""}</div><div class="small">about <b>${t.km} km</b> away · Transportation fee: <b>${Number(t.fee) > 0 ? peso(t.fee) : "Free"}</b></div><div class="quals" data-q="${t.id}"></div></div><span class="go">›</span></a>`).join("")
       : `<div class="empty"><p>No therapist with a set location covers this place yet. Try another city below, or move the pin.</p></div>`;
+    fillQuals();
     box.onclick = (e) => { if (e.target.closest("a")) ov.remove(); };
   }
   // ---------- Book a service: 1) city  2) therapist ----------
@@ -432,6 +442,7 @@
     const has = (t) => !!offerFor(t.id, null);
     const anyCard = `<a class="card any-card" href="#any/${ty.id}"><span class="set-ic">⚡</span><div class="grow"><b>Any available therapist</b><div class="small muted">Send your request to all free therapists in ${esc(f.area || "your city")}. First to accept gets it.</div></div><span class="go">›</span></a>`;
     el.innerHTML = anyCard + [...list.filter(has), ...list.filter((t) => !has(t))].map(tCard).join("");
+    fillQuals();
   }
 
   // ---------- Therapist profile ----------
@@ -456,6 +467,7 @@
             <div>${t.rating_count ? `<span class="stars">${MB.stars(t.rating_avg)}</span> <b>${Number(t.rating_avg).toFixed(1)}</b> <span class="muted">(${t.rating_count} ${t.rating_count === 1 ? "review" : "reviews"})</span>` : `<span class="badge">New therapist</span>`}</div>
             <div class="small muted">${esc(t.area)} · ${t.gender === "male" ? "Male" : t.gender === "female" ? "Female" : "Therapist"}${t.experience_years ? ` · ${t.experience_years} years experience` : ""}</div>
             <div class="small" id="t-areas" style="color:var(--brand)"></div>
+            <div class="quals" data-q="${t.id}" data-why="1"></div>
           </div>
         </div>
         ${t.bio ? `<p style="white-space:pre-line">${esc(t.bio)}</p>` : ""}
@@ -490,6 +502,7 @@
       $("#sel-sum").classList.remove("hide"); $("#sel-name").textContent = `${s.type_name} · ${s.duration_min} min`; $("#sel-amt").textContent = peso(offPrice(offerFor(t.id, s.id), s.price));
       const g = $("#go-book"); g.disabled = false; g.textContent = "📅 Choose date & time";
     };
+    fillQuals();
     $("#go-book").onclick = () => { location.hash = "book"; };
     if (S.wantType && !S.sel) {   // came from "Book <massage>": pick that massage (shortest) for the customer
       const pick = t.services.filter((x) => x.type_id === S.wantType).sort((x, y) => x.duration_min - y.duration_min)[0];
@@ -938,10 +951,11 @@
     if (!list.length && !reqHtml) { el.innerHTML = bookTab === "up"
       ? `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><h2>Wellness on the way!</h2><p>Your upcoming bookings will appear here.</p><a class="btn ghost" href="#pick" style="min-width:220px">Book a Massage</a></div>`
       : `<div class="empty"><div class="big">${MB.LOTUS_GREEN}</div><p>${pastTab === "cancel" ? "No cancelled bookings. 🌿" : pastTab === "other" ? "Nothing here." : "No completed bookings yet."}</p></div>`; el.insertAdjacentHTML("beforeend", takeCare()); return; }
+    setTimeout(fillQuals, 0);   // after the cards below are on the page
     el.innerHTML = reqHtml + list.map((b) => `
       <div class="card" data-id="${b.id}">
         <div class="row"><img class="bk-thumb" src="${esc((b.therapist && b.therapist.photo_url) || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER">
-          <div class="grow"><span class="bk-state">${MB.badge(b.status)}</span><b style="display:block;font-size:17px;color:var(--brand-dark)">${esc(b.type_name)} Massage</b><div class="small muted">${b.duration_min} min · ${esc(b.therapist ? b.therapist.name : "")}</div></div></div>
+          <div class="grow"><span class="bk-state">${MB.badge(b.status)}</span><b style="display:block;font-size:17px;color:var(--brand-dark)">${esc(b.type_name)} Massage</b><div class="small muted">${b.duration_min} min · ${esc(b.therapist ? b.therapist.name : "")}</div>${b.therapist && MB.ACTIVE.includes(b.status) ? `<div class="quals" data-q="${b.therapist.id}"></div>` : ""}</div></div>
         <div class="sep"></div>
         <div class="bk-row"><span class="i red">${MB.icons.cal}</span>${MB.fmtWhen(b.start_at)}</div>
         <div class="bk-row"><span class="i">📍</span>${esc(b.address)}</div>
