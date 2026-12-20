@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.20">
+<link rel="stylesheet" href="style.css?v=2.21">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -24,22 +24,24 @@
 
 <nav class="nav hide" id="nav"><div class="nav-in">
   <a href="#home" data-r="home"></a>
+  <a href="#bookings" data-r="bookings"></a>
+  <a href="#prices" data-r="prices"></a>
   <a href="#team" data-r="team"></a>
   <a href="#account" data-r="account"></a>
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.20"></script>
-<script src="common.js?v=2.20"></script>
+<script src="config.js?v=2.21"></script>
+<script src="common.js?v=2.21"></script>
 <script>
 (function () {
   "use strict";
   const { $, $$, esc, peso } = MB;
   const IC = MB.ic, pgHead = MB.pgHead;
-  const S = { me: null, team: [] };
+  const S = { me: null, team: [], book: null, menu: null };
   const view = $("#view"), bell = $("#bell");
   $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
-  const navLabels = { home: [MB.icons.home, "Home"], team: [MB.icons.list, "My Team"], account: [MB.icons.user, "Account"] };
+  const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.cal, "Bookings"], prices: [IC.tag, "Prices"], team: [MB.icons.list, "My Team"], account: [MB.icons.user, "Account"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
   const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
   bell.onclick = () => MB.openNotifications(setUnread);
@@ -64,7 +66,7 @@
     const before = S.me.spa && S.me.spa.status, on = S.me.allowed;
     try { await load(); } catch (e) { return; }
     const editing = $("#s-save");   // never draw over a form that is being filled in
-    if (before !== (S.me.spa && S.me.spa.status) || on !== S.me.allowed || (!editing && /^#(home|team)?$/.test(location.hash || "#home"))) route();
+    if (before !== (S.me.spa && S.me.spa.status) || on !== S.me.allowed || (!editing && /^#(home|team|bookings)?$/.test(location.hash || "#home"))) { const y = window.scrollY; await route(); window.scrollTo(0, y); }
   }
 
   let seq = 0;
@@ -84,8 +86,11 @@
       const r = location.hash.replace(/^#/, "").split("/")[0] || "home";
       $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (navLabels[r] ? r : "home")));
       if (r === "account") return pageAccount();
-      S.team = await MB.rpc("mb_spa_team", {}, { quiet: true }); if (my !== seq) return;
-      return r === "team" ? pageTeam() : pageHome();
+      // bookings and prices need the v1.53 database update; until then the rest of the page still works
+      const opt = (fn) => MB.rpc(fn, {}, { quiet: true }).catch((e) => { if (/schema cache|does not exist/i.test(e.message || "")) return null; throw e; });
+      const [tm, bk, mn] = await Promise.all([MB.rpc("mb_spa_team", {}, { quiet: true }), opt("mb_spa_bookings"), opt("mb_spa_menu")]); if (my !== seq) return;
+      S.team = tm; S.book = bk; S.menu = mn;
+      return r === "team" ? pageTeam() : r === "bookings" ? pageBookings() : r === "prices" ? pagePrices() : pageHome();
     } catch (e) {
       if (my !== seq) return;
       if (/mb_my_spa|schema cache|does not exist/i.test(e.message || "")) { $("#nav").classList.add("hide"); return pageOff(); }
@@ -172,13 +177,117 @@
   }
   function pageHome() {
     const n = (st) => S.team.filter((m) => m.status === st).length, w = n("waiting");
+    const bs = (S.book && S.book.bookings) || [], q = S.book ? S.book.requests.length : 0, conf = bs.filter(isConf), al = bs.filter((b) => needsHelp(b)).length, M = S.menu || { services: [], areas: [] };
+    const todo = [[M.services.length && M.areas.length, "Set your cities and prices", "#prices"], [S.team.some((m) => m.status === "active" && m.mira_status === "approved"), "Have one active therapist who is approved by Mira Wellness", "#team"],
+      [M.online, "Online payment is not open yet. Mira Wellness will tell you.", ""]].filter((x) => !x[0]);
     view.innerHTML = `${S.me.on ? "" : `<div class="banner info">👀 Admin preview. The Spa Partner feature is OFF for everyone else.</div>`}
       <div class="hero"><h1 style="color:#fff">${esc(S.me.spa.name)}</h1><p>✓ Approved Spa Partner${S.me.spa.area ? " · " + esc(S.me.spa.area) : ""}</p></div>
+      ${q ? `<div class="banner bad"><b>🔔 ${q} new booking request${q > 1 ? "s" : ""}.</b> <a href="#bookings" data-t="req">Choose a therapist now →</a></div>` : ""}
+      ${al ? `<div class="banner bad"><b>⚠️ ${al} booking${al > 1 ? "s need" : " needs"} another therapist.</b> <a href="#bookings" data-t="conf">Fix it now →</a></div>` : ""}
       ${w ? `<div class="banner"><b>${w} therapist${w > 1 ? "s" : ""} waiting for you.</b> <a href="#team">Confirm now →</a></div>` : ""}
-      <div class="stats"><div class="stat"><div class="n">${n("active")}</div><div class="l">Active therapists</div></div><div class="stat"><div class="n">${w}</div><div class="l">Waiting for you</div></div></div>
+      ${S.menu && todo.length ? `<div class="card"><h3 style="margin-top:0">Before customers can book you</h3>${todo.map((x) => `<div class="list-item row"><span>⬜</span><span class="grow">${x[1]}</span>${x[2] ? `<a class="btn sm light" href="${x[2]}">Open</a>` : ""}</div>`).join("")}</div>` : ""}
+      ${S.menu && S.menu.open ? `<div class="banner ok">✅ Customers can book your spa in ${esc(S.menu.areas.join(", "))}.</div>` : ""}
+      <div class="stats"><div class="stat"><div class="n">${q}</div><div class="l">New requests</div></div><div class="stat"><div class="n">${conf.length}</div><div class="l">Confirmed</div></div><div class="stat"><div class="n">${n("active")}</div><div class="l">Active therapists</div></div></div>
       <div style="height:12px"></div>${inviteCard()}
-      <div class="banner info"><b>Bookings are coming next.</b> For now you can build your team. We will tell you when customers can book your spa.</div>`;
-    view.onclick = (e) => { const a = e.target.dataset.a; if (a === "share") share(); else if (a === "copy") copy(); };
+      ${S.menu ? `<div class="banner info"><b>Your money:</b> Mira Wellness keeps a record of every paid booking. The spa wallet, where you can withdraw it, is coming next.</div>`
+        : `<div class="banner info"><b>Bookings are coming next.</b> For now you can build your team. We will tell you when customers can book your spa.</div>`}`;
+    view.onclick = (e) => { const a = e.target.dataset.a; if (a === "share") share(); else if (a === "copy") copy(); if (e.target.dataset.t) bTab = e.target.dataset.t; };
+  }
+
+  // ---------- bookings: the spa chooses who goes ----------
+  const isWait = (b) => b.status === "awaiting_payment", isConf = (b) => ["confirmed", "on_the_way", "in_progress"].includes(b.status);
+  const needsHelp = (b) => !!b.spa_alert && ["awaiting_payment", "confirmed", "on_the_way"].includes(b.status);
+  let bTab = "req";
+  const soon = (t) => `${pgHead(t, "#home")}<div class="empty"><p>This page is not ready yet. Please check again later.</p></div>`;
+  const mins = (iso) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 60e3));
+  const line = (l, v, c) => `<div class="r ${c || ""}"><span>${l}</span><b>${v}</b></div>`;
+  function money(b, fee) {
+    const net = Number(b.price) - Number(b.commission), sur = Number(b.time_surcharge || 0);
+    return `<div class="pay-lines small" style="margin:10px 0">${line("Massage price", peso(b.list_price))}${sur > 0 ? line(esc(b.time_surcharge_label || "Time") + " charge (yours)", "+" + peso(sur)) : ""}
+      ${line("Customer pays (GCash)", peso(b.price))}${line("Mira commission", "−" + peso(b.commission))}
+      ${fee == null ? line("Your spa gets", peso(net), "big") : line("Therapist's service fee", "−" + peso(fee)) + line("Your spa keeps", (net - fee < 0 ? "−" : "") + peso(Math.abs(net - fee)), "big")}</div>`;
+  }
+  const what = (b, right) => `<div class="row"><div class="grow"><b style="font-size:17px;color:var(--brand-dark)">${esc(b.type_name)}</b><div class="small muted">${b.duration_min} minutes</div></div>${right}</div>
+      <div class="small" style="margin-top:8px">📅 <b>${MB.fmtWhen(b.start_at)}</b></div>`;
+  const where = (name, b) => `<div class="small">👤 ${esc(name || "Customer")}</div><div class="small">📍 ${esc(b.address)}${b.area && !String(b.address).toLowerCase().includes(String(b.area).toLowerCase()) ? ", " + esc(b.area) : ""}</div>${b.notes ? `<div class="small">📝 ${esc(b.notes)}</div>` : ""}`;
+  function reqCard(r) {
+    return `<div class="card" data-rq="${r.id}">${what(r, `<span class="badge pending">${mins(r.expires_at)} min left</span>`)}${where(r.customer_name, r)}
+      ${r.gender ? `<div class="small">🙋 Asked for a <b>${esc(r.gender)}</b> therapist</div>` : ""}${money(r)}
+      <div class="btn-row"><button class="btn ghost" data-a="decline">Decline</button><button class="btn" data-a="assign">Choose therapist</button></div></div>`;
+  }
+  function jobCard(b) {
+    const off = ["cancelled", "declined"].includes(b.status), th = b.therapist ? b.therapist.name : "", can = ["awaiting_payment", "confirmed", "on_the_way"].includes(b.status);
+    const why = b.cancel_reason === "Payment not completed" ? "The customer did not pay in time." : (b.cancelled_by === "customer" ? "Cancelled by the customer. " : b.cancelled_by === "spa" ? "Cancelled by you. " : "Cancelled by Mira Wellness. ") + (b.cancel_reason || "");
+    return `<div class="card" data-bk="${b.id}">${what(b, MB.badge(b.status, b.status === "on_the_way" ? "On the way" : ""))}${off ? "" : where(b.customer && b.customer.name, b)}
+      <div class="small">💆 Therapist: <b>${esc(th)}</b></div>
+      ${needsHelp(b) ? `<div class="banner bad" style="margin:8px 0"><b>⚠️ ${esc(th)} can't do this job:</b> ${esc(b.spa_alert)}</div>` : ""}
+      ${isWait(b) ? `<div class="banner" style="margin:8px 0">⏳ Waiting for the customer to pay${b.pay_deadline ? " until " + MB.fmtTime(b.pay_deadline) : ""}.</div>` : ""}
+      ${off ? `<div class="small muted" style="margin-top:6px">${esc(why)}</div>${Number(b.therapist_fee_share) > 0 ? `<div class="small">💸 Cancellation fee for your spa: <b>${peso(b.therapist_fee_share)}</b></div>` : ""}` : money(b, Number(b.spa_fee))}
+      ${can ? `<div class="btn-row"><button class="btn sm danger" data-a="cancel">Cancel</button>${b.arrived_at ? "" : `<button class="btn sm ${needsHelp(b) ? "" : "light"}" data-a="change">Change therapist</button>`}</div>` : ""}</div>`;
+  }
+  function pageBookings() {
+    if (!S.book) { view.innerHTML = soon("Bookings"); return; }
+    const up = (a) => a.sort((x, y) => new Date(x.start_at) - new Date(y.start_at)), bs = S.book.bookings, rq = S.book.requests;
+    const waits = up(bs.filter(isWait)), confs = up(bs.filter(isConf)), hist = bs.filter((b) => !MB.ACTIVE.includes(b.status));
+    const tb = (k, l, n) => `<button data-tab="${k}" class="${bTab === k ? "on" : ""}">${l}${n ? `<span class="cnt ${k}">${n}</span>` : ""}</button>`;
+    const list = { req: rq.map(reqCard), wait: waits.map(jobCard), conf: confs.map(jobCard), hist: hist.map(jobCard) }[bTab];
+    const none = { req: "No new requests right now.", wait: "No bookings are waiting for payment.", conf: "No confirmed bookings yet.", hist: "Nothing here yet." }[bTab];
+    view.innerHTML = `${pgHead("Bookings", "#home")}<div class="seg four">${tb("req", "Requests", rq.length)}${tb("wait", "Waiting", waits.length)}${tb("conf", "Confirmed", confs.length)}${tb("hist", "History", 0)}</div>
+      ${bTab === "req" && rq.length ? `<p class="small muted" style="margin:0 4px 10px">Choose who goes before the time runs out. The customer pays after you choose.</p>` : ""}${list.join("") || `<div class="empty"><p>${none}</p></div>`}`;
+    view.onclick = async (e) => {
+      const t = e.target.closest("[data-tab]"); if (t) { bTab = t.dataset.tab; return pageBookings(); }
+      const b = e.target.closest("[data-a]"); if (!b) return;
+      const rc = b.closest("[data-rq]"), bc = b.closest("[data-bk]"), r = rc && rq.find((x) => x.id === Number(rc.dataset.rq)), j = bc && bs.find((x) => x.id === Number(bc.dataset.bk));
+      if (b.dataset.a === "assign") return choose(r, null);
+      if (b.dataset.a === "change") return choose(null, j);
+      const why = b.dataset.a === "decline" ? await MB.prompt("Decline this request?", "The customer will see your reason. They paid nothing.", "e.g. No free therapist at that time", "Decline")
+        : await MB.prompt("Cancel this booking?", `The customer will see your reason${j.paid_at ? " and gets a full refund" : ""}. Tip: you can choose another therapist instead.`, "e.g. Sorry, we have an emergency", "Cancel booking");
+      if (why == null) return;
+      try { await MB.busy(b, async () => { S.book = r ? await MB.rpc("mb_spa_decline", { p_request: r.id, p_reason: why }) : await MB.rpc("mb_spa_cancel", { p_booking: j.id, p_reason: why }); }); MB.toast("Done ✅ The customer was told."); } catch (x) { return route(); }
+      pageBookings();
+    };
+  }
+  async function choose(r, j) {
+    const b = r || j, body = MB.modal(r ? "Who will go?" : "Change therapist", `<p class="small">${esc(b.type_name)} ${b.duration_min} min · ${MB.fmtWhen(b.start_at)} · ${esc(b.area)}</p>${j && j.paid_at ? `<p class="small muted">The customer will be told, and can then cancel for free.</p>` : ""}<div id="ch"><div class="spinner"></div></div>`);
+    let list, pick = null; const net = Number(b.price) - Number(b.commission);
+    try { list = await MB.rpc("mb_spa_choices", { p_request: r ? r.id : null, p_booking: j ? j.id : null }); } catch (e) { MB.closeModal(); return route(); }
+    const el = $("#ch", body); if (!el) return;
+    if (!list.length) { el.innerHTML = `<div class="empty"><p>You have no active therapists.</p></div>`; return; }
+    const draw = () => {
+      el.innerHTML = list.map((t) => `<button class="svc ${pick === t ? "on" : ""}" data-id="${esc(t.id)}" ${t.why ? 'disabled style="opacity:.55"' : ""}><img class="avatar sm" style="margin-right:10px" src="${esc(t.photo_url || MB.PLACEHOLDER)}" alt="" onerror="this.src=MB.PLACEHOLDER"><span class="grow" style="text-align:left">${esc(t.name)}
+          <span class="small muted" style="display:block;font-weight:400">${t.why ? esc(t.why) : `Fee ${peso(t.fee)} · you keep ${net - t.fee < 0 ? "−" : ""}${peso(Math.abs(net - t.fee))}`}</span>${!t.why && !t.in_hours ? `<span class="small" style="display:block;font-weight:400;color:#8A5A00">Outside their working hours. Ask them first.</span>` : ""}</span></button>`).join("")
+        + `${list.every((t) => t.why) ? `<div class="banner">Nobody is free. ${r ? "Please decline so the customer can look for another time." : "You can cancel the booking with a full refund."}</div>` : ""}<button class="btn block" id="ch-go" style="margin-top:14px" ${pick ? "" : "disabled"}>${pick ? "Send " + esc(pick.name) : "Choose a therapist"}</button>`;
+    };
+    draw();
+    el.onclick = (e) => { const x = e.target.closest("[data-id]"); if (x && !x.disabled) { pick = list.find((t) => t.id === x.dataset.id); return draw(); }
+      if (e.target.id === "ch-go" && pick) MB.busy(e.target, async () => {
+        S.book = r ? await MB.rpc("mb_spa_assign", { p_request: r.id, p_therapist: pick.id }) : await MB.rpc("mb_spa_change", { p_booking: j.id, p_therapist: pick.id });
+        MB.closeModal(); MB.toast(r ? pick.name + " is chosen ✅ The customer pays now." : "Changed ✅ Everyone was told."); if (r) bTab = "wait"; pageBookings();
+      }).catch(() => { MB.closeModal(); route(); }); };
+  }
+
+  // ---------- cities, prices, photo ----------
+  function pagePrices() {
+    if (!S.menu) { view.innerHTML = soon("Prices"); return; }
+    const M = S.menu, pr = {}; let photo = M.photo_url; M.services.forEach((x) => { pr[x.type_id + "-" + x.duration_min] = Number(x.price); });
+    const areas = M.areas.length ? M.areas : [M.area], all = [...new Set(MB.AREAS.concat(areas))].filter(Boolean), DUR = [60, 90, 120];
+    view.innerHTML = `${pgHead("Prices & cities", "#home")}
+      <div class="card"><h2 style="margin-top:0">1. What customers see</h2><div class="row"><img class="avatar" id="m-img" src="${esc(photo || MB.PLACEHOLDER)}" alt="Photo of your spa" onerror="this.src=MB.PLACEHOLDER"><div class="grow"><button class="btn sm light" id="m-ph">Change photo</button><div class="hint">Your logo or your spa. No faces of customers.</div></div></div><input type="file" accept="image/*" class="hide" id="m-f">
+        <label>About your spa</label><textarea id="m-bio" rows="3" maxlength="400" placeholder="e.g. Trained therapists with 10 years of experience.">${esc(M.bio)}</textarea></div>
+      <div class="card"><h2 style="margin-top:0">2. Cities you serve</h2><div class="chips wrapchips" id="m-ar">${all.map((c) => `<button type="button" class="chip ${areas.includes(c) ? "on" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>
+      <div class="card"><h2 style="margin-top:0">3. Your prices in pesos</h2><p class="small muted" style="margin:4px 0 0">Leave it empty if you don't offer it. Include your transportation, because no travel fee is added. Mira Wellness keeps ${Number(M.commission_pct)}% of the massage price.</p>
+        ${M.types.map((t) => `<div style="margin-top:14px"><b>${esc(t.name)}</b><div class="row" style="gap:8px;margin-top:4px">${DUR.map((u) => `<label class="grow small muted" style="margin:0;font-weight:400">${u} min<input type="number" inputmode="numeric" min="100" max="50000" style="width:100%;min-width:0" data-ty="${t.id}" data-du="${u}" value="${pr[t.id + "-" + u] || ""}" placeholder="–"></label>`).join("")}</div></div>`).join("")}</div>
+      <button class="btn block gold" id="s-save">Save</button>`;
+    $("#m-ph").onclick = () => $("#m-f").click();
+    $("#m-f").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await MB.busy($("#m-ph"), async () => { photo = await MB.upload("mb-photos", f, "spa"); $("#m-img").src = photo; }); MB.toast("Photo ready. Tap Save."); } catch (x) { MB.toast(MB.errMsg(x), true); } };
+    $("#m-ar").onclick = (e) => { const c = e.target.closest("[data-c]"); if (c) c.classList.toggle("on"); };
+    $("#s-save").onclick = (e) => {
+      const ar = $$("#m-ar .on").map((c) => c.dataset.c), inp = $$("[data-ty]").filter((i) => i.value.trim() !== ""), wrong = inp.find((i) => !(Number(i.value) >= 100 && Number(i.value) <= 50000));
+      if (!ar.length) return MB.toast("Please choose at least one city.", true);
+      if (wrong) { wrong.focus(); return MB.toast("Each price must be between ₱100 and ₱50,000.", true); }
+      MB.busy(e.target, async () => { S.menu = await MB.rpc("mb_spa_save_menu", { p_photo: photo, p_bio: $("#m-bio").value, p_areas: ar, p_services: inp.map((i) => ({ type_id: Number(i.dataset.ty), duration_min: Number(i.dataset.du), price: Number(i.value) })) });
+        MB.toast(inp.length ? "Saved ✅" : "Saved. Add at least one price so customers can book you."); }).catch(() => {});
+    };
   }
 
   const tab = { waiting: ["Waiting for you", "pending"], active: ["Active", "ok"], paused: ["Paused", "warn"] };
