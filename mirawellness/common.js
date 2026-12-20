@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.14";
+  MB.version = C.appVersion || "2.15";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -907,6 +907,13 @@
     if (a.dataset.pin) t.getPin = () => MB.rpc("mb_th_booking_pin", { p_booking: Number(a.dataset.pin) }, { quiet: true });
     MB.showMap(t);
   }, true);
+  // Mira runs on two addresses with separate logins: a link to either one opens on the address this page is on
+  MB.ownLink = (l) => {
+    const u = new URL(l, location.href);
+    if (!/^(www\.)?(pasuyobuddy|mirawellnessph)\.com$/.test(u.hostname)) return u.href;
+    if (u.hostname === "pasuyobuddy.com" && !u.pathname.startsWith("/mirawellness")) return u.href;
+    return new URL("./" + u.pathname.replace(/^\/(mirawellness\/?)?/, "") + u.search + u.hash, location.href).href;
+  };
   const plug = (n) => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]; } catch (e) { return null; } };
   MB.pushSupported = () => MB.isNative() || !!(C.firebase && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window);
   // The Android WebView has no Notification object (the web pages read Notification.permission), so give it a stand-in.
@@ -935,7 +942,7 @@
           MB.rpc("mb_save_push_token", { p_token: t.value, p_platform: sv > 0 ? "android-native-s" + sv : "android-native" }, { quiet: true }).catch(() => {});
         });
         P.addListener("pushNotificationReceived", (n) => { MB.ding(MB.kindOf(n.title)); MB.toast((n.title || "") + (n.body ? ": " + n.body : "")); MB.onPushWhileOpen && MB.onPushWhileOpen(); });
-        P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = new URL(l, location.href).href; } catch (e) {} } });
+        P.addListener("pushNotificationActionPerformed", (a) => { const l = a.notification && a.notification.data && a.notification.data.link; if (l) { try { location.href = MB.ownLink(l); } catch (e) {} } });
       }
       await P.register();
       if (!localStorage.getItem("mb_setup_done")) setTimeout(() => MB.alertSetup(true), 1500);

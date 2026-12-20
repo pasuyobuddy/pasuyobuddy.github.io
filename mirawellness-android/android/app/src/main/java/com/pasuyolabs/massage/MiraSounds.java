@@ -22,14 +22,14 @@ import java.net.URL;
 
 /**
  * Changeable alert sounds.
- * The app reads https://pasuyobuddy.com/mirawellness/sounds.json, downloads the 3 sound files named there,
+ * The app reads https://mirawellnessph.com/sounds.json, downloads the 3 sound files named there,
  * saves them in the phone's Notifications sounds and makes 3 notification channels for that version:
  * mira_booking_v{N}, mira_message_v{N}, mira_general_v{N}.
  * To change a sound: upload a new MP3 to the website and raise "version" in sounds.json. No new app needed.
  * If anything fails, the built-in sounds (res/raw) keep working.
  */
 public class MiraSounds {
-  static final String BASE = "https://pasuyobuddy.com/mirawellness/";
+  static final String BASE = "https://mirawellnessph.com/";
   static final String[] KINDS = {"booking", "message", "general"};
   static final String[] NAMES = {"Booking alerts", "Messages", "Other notifications"};
   static final String[] DESCS = {
