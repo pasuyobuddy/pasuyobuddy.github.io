@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.23";
+  MB.version = C.appVersion || "2.24";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -341,6 +341,38 @@
     const body = MB.modal(title, `<p>${MB.esc(text)}</p><textarea id="mb-pr" placeholder="${MB.esc(placeholder || "")}"></textarea><div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-a="no">Back</button><button class="btn" data-a="yes">${MB.esc(okLabel || "OK")}</button></div>`, () => res(null));
     body.addEventListener("click", (e) => { const a = e.target.dataset.a; if (a) { const v = MB.$("#mb-pr").value.trim(); MB.closeModal(); res(a === "yes" ? v : null); } });
   });
+
+  // ---------- "Report a problem" (customers and therapists; admin answers in Admin > Reports) ----------
+  MB.REPORT_REASONS = {
+    customer: ["Therapist was late or did not come", "Rude or improper behavior", "Safety concern", "Lost or damaged item", "Massage was not as booked", "Payment or refund", "Something else"],
+    therapist: ["Rude or improper behavior", "Safety concern", "Wrong address or details", "Customer did not pay", "Payment, wallet or service fee", "Something else"]
+  };
+  MB.canReport = (b) => !["pending", "awaiting_payment", "declined"].includes(b.status);
+  MB.reportProblem = async (role, b) => {
+    const esc = MB.esc, body = MB.modal("Report a problem", `<div class="spinner"></div>`);
+    const mail = `<a href="mailto:pasuyolabs@gmail.com?subject=${encodeURIComponent("Report a problem" + (b ? " · booking #" + b.id : ""))}">pasuyolabs@gmail.com</a>`;
+    let old;
+    try { old = await MB.rpc("mb_my_reports", { p_booking: b ? b.id : null }, { quiet: true }); }
+    catch (e) { body.innerHTML = `<div class="banner">We can't open the form right now. Please email us at ${mail}${b ? ` and write your booking number <b>#${b.id}</b>` : ""}.</div>`; return; }
+    const waiting = b && old.some((r) => r.status === "open");
+    body.innerHTML = `<div class="banner bad small">In danger now? Call <a href="tel:911"><b>911</b></a> first.</div>
+      ${b ? `<p class="small muted" style="margin:8px 0">Booking #${b.id} · ${esc(b.type_name)} · ${MB.fmtWhen(b.start_at)}</p>` : ""}
+      ${waiting ? `<p class="small">We got your report and we are checking it. You will get a message here when we answer.</p>` : `
+      <label for="rp-r">What happened?</label><select id="rp-r"><option value="">Choose one</option>${MB.REPORT_REASONS[role].map((x) => `<option>${esc(x)}</option>`).join("")}</select>
+      <label for="rp-d">Tell us more</label><textarea id="rp-d" maxlength="1000" rows="4" placeholder="What happened, and when?"></textarea>
+      <p class="small muted">Only Mira Wellness sees your report. We aim to solve it within 7 days.</p>
+      <button class="btn block" id="rp-go">Send report</button>`}
+      ${old.length ? `<h3 style="margin:16px 0 6px">My reports</h3>${old.map((r) => `<div class="card small" style="padding:12px"><div class="row"><b class="grow">${esc(r.reason)}</b><span class="badge ${r.status === "solved" ? "ok" : "pending"}">${r.status === "solved" ? "Solved" : "Checking"}</span></div>
+        <div class="muted">${MB.fmtDate(r.created_at)}${r.booking_id ? " · booking #" + r.booking_id : ""}</div><div style="margin-top:4px;overflow-wrap:anywhere">${esc(r.details)}</div>${r.reply ? `<div class="banner info" style="margin:8px 0 0;overflow-wrap:anywhere"><b>Mira Wellness:</b> ${esc(r.reply)}</div>` : ""}</div>`).join("")}` : ""}`;
+    const go = MB.$("#rp-go", body); if (!go) return;
+    go.onclick = () => MB.busy(go, async () => {
+      const reason = MB.$("#rp-r", body).value, details = MB.$("#rp-d", body).value.trim();
+      if (!reason) return MB.toast("Please choose what happened.", true);
+      if (details.length < 10) return MB.toast("Please tell us a little more.", true);
+      try { await MB.rpc("mb_report_problem", { p_reason: reason, p_details: details, p_booking: b ? b.id : null, p_role: role }); } catch (e) { return; }
+      MB.closeModal(); MB.toast("Report sent. We will answer you here ✅");
+    });
+  };
 
   // ---------- auth ----------
   MB.session = null;

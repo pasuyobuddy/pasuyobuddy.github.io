@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.23">
+<link rel="stylesheet" href="style.css?v=2.24">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.23"></script>
-<script src="common.js?v=2.23"></script>
+<script src="config.js?v=2.24"></script>
+<script src="common.js?v=2.24"></script>
 <script>
 (function () {
   "use strict";
@@ -441,6 +441,7 @@
   }
   async function doAction(id, a, btn) {
     try {
+    if (a === "report") return MB.reportProblem("therapist", (await loadBookings()).find((x) => x.id === id));
     if (a === "arrived") {
       btn.disabled = true;
       const pos = await new Promise((ok) => { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 20000 }); });
@@ -576,6 +577,7 @@
       ${arrivalBlock(b)}
       ${stage ? `<div class="slide" id="slide"><span class="knob">»</span><span class="txt">Slide to ${stage === "start" ? "Start Service" : "Complete Service"}</span></div>` : ""}
       <div class="bk" data-id="${b.id}" style="text-align:center;margin-top:8px">${["confirmed", "on_the_way"].includes(b.status) ? cancelBtn(b, "ghost") : ""}
+        ${MB.canReport(b) ? `<div style="margin-top:8px"><button class="btn sm ghost" data-a="report">⚠️ Report a problem</button></div>` : ""}
 </div>`;
     view.onclick = (e) => { const cb = e.target.closest("[data-chat]"); if (cb) return MB.openChat(Number(cb.dataset.chat), () => { S.bookings = null; route(); }); return onBookingAction(e); };
     const sl = $("#slide"); if (sl) slideTo(sl, () => doAction(b.id, stage === "start" ? "in_progress" : "completed", sl));
@@ -1067,12 +1069,14 @@
           <button class="lr spa-only hide" type="button" data-to-spa><span class="lr-ic">${IC.spa}</span><div class="grow"><b>I own a spa</b><div class="small muted">Bring your own team of therapists.</div></div><span class="chev">${IC.chev}</span></button>
           <button class="lr" type="button" id="t-pw"><span class="lr-ic">${IC.key}</span><div class="grow"><b>Change Password</b><div class="small muted">Update your account password.</div></div><span class="chev">${IC.chev}</span></button>
           ${!isNew && t.status === "approved" ? `<button class="lr" type="button" id="t-refer"><span class="lr-ic">🤝</span><div class="grow"><b>Refer a therapist</b><div class="small muted">Share your code and earn free credit.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
+          <button class="lr" type="button" id="t-rep"><span class="lr-ic">${IC.help}</span><div class="grow"><b>Report a problem</b><div class="small muted">Tell us and see our answers.</div></div><span class="chev">${IC.chev}</span></button>
           <button class="lr" type="button" id="t-rel"><span class="lr-ic">${IC.shield}</span><div class="grow"><b>Reliability &amp; rules</b><div class="small muted">Strikes, cancellation and travel rules.</div></div><span class="chev">${IC.chev}</span></button>
           <a class="lr danger" href="delete-account.html"><span class="lr-ic">${IC.trash}</span><div class="grow"><b>Delete Account</b><div class="small muted">Permanently remove your account and data.</div></div></a>
         </div></div></details>
       <button class="btn block logout" id="t-out" style="margin-top:12px">${IC.out} Log Out</button>
       `;
     MB.spaOnly();
+    $("#t-rep").onclick = () => MB.reportProblem("therapist");
     const drawGal = () => { $("#gal").innerHTML = F.photos.map((p, i) => `<div style="position:relative;flex:none"><img src="${esc(p)}" alt=""><button class="x" style="position:absolute;top:4px;right:4px;width:28px;height:28px;font-size:16px" data-rm="${i}">×</button></div>`).join(""); $("#g-add").classList.toggle("hide", F.photos.length >= 6); };
     drawGal();
     $("#gal").onclick = (e) => { const i = e.target.dataset.rm; if (i != null) { F.photos.splice(Number(i), 1); drawGal(); } };
