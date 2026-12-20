@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.13">
+<link rel="stylesheet" href="style.css?v=2.14">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -29,8 +29,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.13"></script>
-<script src="common.js?v=2.13"></script>
+<script src="config.js?v=2.14"></script>
+<script src="common.js?v=2.14"></script>
 <script>
 (function () {
   "use strict";
@@ -183,7 +183,8 @@
         <button class="svc ${A.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash<div class="small muted" style="font-weight:400">Pay after a therapist accepts.</div></span></button>
         <button class="svc ${A.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400">${Number(S.settings.deposit_amount || 0) > 0 ? `Small GCash deposit after a therapist accepts, rest cash.` : "Pay the therapist after the massage."}</div></span></button></div>` : ""}
       <button class="btn block gold" id="a-go" style="margin-top:12px">⚡ Find a therapist</button>
-      <p class="small muted center"><b>No payment now.</b> Free therapists get your request for ${S.settings.open_request_min || 30} minutes. You see who accepted and their price, then pay within ${S.settings.pay_minutes || 15} minutes.</p>`;
+      <p class="small muted center"><b>No payment now.</b> Free therapists get your request for ${S.settings.open_request_min || 30} minutes. You see who accepted and their price, then pay within ${S.settings.pay_minutes || 15} minutes.</p>
+      <p class="small muted center">🔒 They can see your name and address to check the distance. Your phone number stays hidden until one accepts.</p>`;
     drawAddrPick();
     const area = () => $("#b-area").value;
     async function anyDurations() {
