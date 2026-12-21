@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.23">
+<link rel="stylesheet" href="style.css?v=2.24">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -26,14 +26,14 @@
 <main class="wrap">
   <div class="tabs hide" id="tabs">
     <button data-r="dash">Dashboard</button><button data-r="therapists">Therapists</button><button data-r="spas">Spas</button><button data-r="bookings">Bookings</button>
-    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="disputes">Disputes<span id="dsp-n"></span></button><button data-r="rules">Rules</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
+    <button data-r="customers">Customers</button><button data-r="money">Money</button><button data-r="promos">Promos</button><button data-r="reports">Reports<span id="rep-n"></span></button><button data-r="disputes">Disputes<span id="dsp-n"></span></button><button data-r="rules">Rules</button><button data-r="reviews">Reviews</button><button data-r="settings">Settings</button>
   </div>
   <div id="view"><div class="spinner"></div></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.23"></script>
-<script src="common.js?v=2.23"></script>
+<script src="config.js?v=2.24"></script>
+<script src="common.js?v=2.24"></script>
 <script>
 (function () {
   "use strict";
@@ -65,13 +65,14 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
       $("#tabs").classList.remove("hide"); bell.classList.remove("hide");
       MB.rpc("mb_me", {}, { quiet: true }).then((m) => setUnread(m.unread)).catch(() => {});
       MB.enablePush(false);
+      MB.rpc("mb_admin_reports", {}, { quiet: true }).then(repCount).catch(() => {});
     }
     const r = location.hash.replace(/^#/, "").split("/")[0] || "dash";
     $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.r === r));
     view.innerHTML = `<div class="spinner"></div>`;
     try {
       view.onclick = null;
-      await ({ therapists: pTherapists, spas: pSpas, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, disputes: pDisputes, rules: pRules, reviews: pReviews, settings: pSettings }[r] || pDash)();
+      await ({ therapists: pTherapists, spas: pSpas, bookings: pBookings, customers: pCustomers, money: pMoney, promos: pPromos, reports: pReports, disputes: pDisputes, rules: pRules, reviews: pReviews, settings: pSettings }[r] || pDash)();
     } catch (e) { view.innerHTML = `<div class="empty"><p>${esc(MB.errMsg(e))}</p></div>`; }
   }
   window.addEventListener("hashchange", route);
@@ -770,6 +771,35 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     $("#nt-add").onclick = (e) => MB.busy(e.target, async () => {
       await MB.rpc("mb_admin_save_type", { p_id: null, p_name: $("#nt-name").value, p_description: $("#nt-desc").value, p_active: true }); MB.toast("Added ✅"); route();
     });
+  }
+
+  // ---------- Problem reports from customers and therapists ----------
+  function repCount(list) { const n = list.filter((x) => x.status === "open").length; $("#rep-n").textContent = n ? " (" + n + ")" : ""; }
+  async function pReports() {
+    let list; try { list = await MB.rpc("mb_admin_reports", {}, { quiet: true }); } catch (e) { if (!/mb_admin_reports/.test(MB.errMsg(e))) throw e;
+      view.innerHTML = `<h1>Reports</h1><div class="banner">Run the v1.55 database update first, then open this page again.</div>`; return; }
+    repCount(list);
+    const open = list.filter((x) => x.status === "open"), done = list.filter((x) => x.status !== "open");
+    const tel = (p) => p ? ` (<a href="tel:${esc(p)}">${esc(p)}</a>)` : "";
+    const card = (x) => { const b = x.booking, late = x.status === "open" && new Date(x.due_at) < new Date();
+      return `<div class="card" data-rep="${x.id}"><div class="row"><b class="grow">${esc(x.reason)}</b><span class="badge ${x.status === "open" ? "pending" : "ok"}">${x.status === "open" ? "Open" : "Solved"}</span></div>
+        <div class="small" style="margin-top:4px">From ${x.role}: <b>${esc(x.name || "(deleted account)")}</b>${tel(x.phone)}</div>
+        <div class="small muted">Sent ${MB.fmtWhen(x.created_at)}${x.status === "open" ? ` · <b${late ? ' style="color:var(--danger)"' : ""}>${late ? "LATE, was due" : "solve by"} ${MB.fmtDate(x.due_at)}</b>` : x.done_at ? " · solved " + MB.fmtDate(x.done_at) : ""}</div>
+        <div class="banner info" style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.details)}</div>
+        ${b ? `<div class="small">Booking <b>#${b.id}</b> · ${esc(b.type_name)} · ${MB.fmtWhen(b.start_at)} · ${peso(b.price)} · ${esc(MB.STATUS[b.status] || b.status)}<br>Customer: ${esc(b.customer || "")}${tel(b.customer_phone)}<br>Therapist: ${esc(b.therapist || "")}${tel(b.therapist_phone)}${b.spa ? `<br>Spa: ${esc(b.spa)}${tel(b.spa_phone)}` : ""}</div>` : `<div class="small muted">Not about one booking.</div>`}
+        ${x.reply ? `<div class="small" style="margin-top:6px;overflow-wrap:anywhere"><b>Your last answer:</b> ${esc(x.reply)}</div>` : ""}
+        ${x.status === "open" ? `<textarea class="rep-t" maxlength="1000" placeholder="Write your answer. The ${x.role} will see it." style="margin-top:8px"></textarea><div class="btn-row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm light" data-rs="0">💬 Send answer</button><button class="btn sm" data-rs="1">✅ Send and mark solved</button></div>` : ""}</div>`; };
+    view.innerHTML = `<h1>Reports</h1><p class="small muted">Problems sent by customers and therapists. Try to solve each one within 7 days.</p>
+      <h3>Open (${open.length})</h3>${open.length ? open.map(card).join("") : `<div class="empty"><p>No open reports 🎉</p></div>`}
+      ${done.length ? `<h3>Solved (last 50)</h3>${done.map(card).join("")}` : ""}`;
+    view.onclick = async (e) => {
+      const rs = e.target.dataset.rs; if (rs == null) return;
+      const el = e.target.closest("[data-rep]"), reply = el.querySelector(".rep-t").value.trim();
+      if (reply.length < 3) return MB.toast("Please write an answer first.", true);
+      if (rs === "1" && !(await MB.confirm("Mark as solved?", "Your answer is sent and the report is closed. You can't answer it again.", "Yes, solved"))) return;
+      await MB.busy(e.target, async () => { try { await MB.rpc("mb_admin_report_reply", { p_id: Number(el.dataset.rep), p_reply: reply, p_solved: rs === "1" }); } catch (x) { return; }
+        MB.toast("Answer sent ✅"); await pReports(); });
+    };
   }
 
   // ---------- Rules sheet (live numbers) ----------
