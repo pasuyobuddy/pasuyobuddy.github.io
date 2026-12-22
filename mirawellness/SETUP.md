@@ -159,3 +159,12 @@ Sounds in the library: Jingle, Message ding-ding, Soft bell, Mira voice, Singing
 3. Customers see the times grouped Morning / Afternoon / Evening, "+₱" on the buttons, and each charge as its own line in the Booking Summary.
 4. The charge is decided by the booking START time (Philippine time), locked at booking, added to the total (GCash/deposit use the total).
    The therapist keeps 100% of it (commission is only on the massage price). The "Any available" request page does not show it before sending.
+
+## Booking emails (v1.56, 2026-12-22)
+On every new booking an email goes to the therapist (or the spa), the customer and the admins, besides the app notification.
+1. Run `sql/mirawellness_booking_emails_update_v1.56_20261222.sql` (shows ok = 1). Emails now wait in `mb_emails`.
+2. resend.com: make a free account, add the domain `mirawellnessph.com`, put the DNS records it shows into Cloudflare, wait for "Verified". Create an API key (sending access).
+3. Supabase → Edge Functions → Secrets: add `RESEND_API_KEY` (the owner types it). Optional: `MB_EMAIL_FROM` (default `Mira Wellness <bookings@mirawellnessph.com>`).
+4. Supabase → Edge Functions → Deploy a new function → name `mb-email` → paste `supabase/functions/mb-email/index.ts` → Deploy. Keep "Verify JWT" ON.
+5. Supabase → Database → Webhooks → Create: name `mb_email`, table `mb_emails`, event **Insert**, type Supabase Edge Functions → `mb-email`, turn on "Add auth header with service key".
+Turn the emails off: `update mb_settings set value = '0' where key = 'booking_emails';`. Check them: `select id, kind, to_email, status, error from mb_emails order by id desc limit 20;`
