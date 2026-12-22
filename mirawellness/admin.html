@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.27">
+<link rel="stylesheet" href="style.css?v=2.28">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.27"></script>
-<script src="common.js?v=2.27"></script>
+<script src="config.js?v=2.28"></script>
+<script src="common.js?v=2.28"></script>
 <script>
 (function () {
   "use strict";
@@ -83,7 +83,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     view.innerHTML = `<h1>Dashboard</h1>
       ${d.therapists_pending ? `<div class="banner"><b>${d.therapists_pending} therapist(s) waiting for approval.</b> <a href="#therapists">Review now →</a></div>` : ""}
       <div class="stats">
-        <div class="stat go" data-go="bookings:"><div class="n">${d.bookings_today}</div><div class="l">Bookings today</div></div>
+        <div class="stat go" data-go="bookings:today"><div class="n">${d.bookings_today}</div><div class="l">Bookings today</div></div>
         <div class="stat go" data-go="bookings:pending"><div class="n">${d.pending}</div><div class="l">Waiting for therapist</div></div>
         <div class="stat go" data-go="bookings:confirmed"><div class="n">${d.upcoming}</div><div class="l">Upcoming confirmed</div></div>
         <div class="stat go" data-go="bookings:completed"><div class="n">${d.completed_30d}</div><div class="l">Completed (30 days)</div></div>
@@ -230,9 +230,13 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
   // ---------- Bookings ----------
   let bFilter = "";
   async function pBookings() {
-    const list = await MB.rpc("mb_admin_bookings", { p_status: bFilter || null, p_limit: 300 });
+    // "Today" = massages that start today (Manila time) and are not cancelled or declined, same as the dashboard count
+    const day = (x) => new Date(x).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    const isToday = bFilter === "today";
+    let list = await MB.rpc("mb_admin_bookings", { p_status: isToday ? null : (bFilter || null), p_limit: isToday ? 1000 : 300 });
+    if (isToday) { const t = day(Date.now()); list = list.filter((b) => day(b.start_at) === t && !["cancelled", "declined"].includes(b.status)); }
     view.innerHTML = `<h1>Bookings</h1>
-      <div class="chips">${[["", "All"], ["awaiting_payment", "Unpaid GCash"], ["pending", "Waiting"], ["confirmed", "Confirmed"], ["on_the_way", "On the way"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["declined", "Declined"]].map(([v, l]) => `<button class="chip ${bFilter === v ? "on" : ""}" data-f="${v}">${l}</button>`).join("")}</div>
+      <div class="chips">${[["", "All"], ["today", "Today"], ["awaiting_payment", "Unpaid GCash"], ["pending", "Waiting"], ["confirmed", "Confirmed"], ["on_the_way", "On the way"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["declined", "Declined"]].map(([v, l]) => `<button class="chip ${bFilter === v ? "on" : ""}" data-f="${v}">${l}</button>`).join("")}</div>
       <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>#</th><th>When</th><th>Customer</th><th>Therapist</th><th>Massage</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.map((b) => `<tr data-id="${b.id}"><td>${b.id}</td><td>${MB.fmtWhen(b.start_at)}</td>
         <td>${esc(b.customer.name)}<div class="small muted">${esc(b.customer.phone || "")}</div><div class="small muted">${esc(b.area)}</div></td>
@@ -242,7 +246,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
           ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ ${peso(b.refund_amount)} ${esc(b.refund_status)}</div>` : ""}
           ${Number(b.cancel_fee) > 0 ? `<div class="small muted">fee ${peso(b.cancel_fee)} (${b.spa ? "spa" : "therapist"} ${peso(b.therapist_fee_share)})</div>` : ""}</td>
         <td>${MB.badge(b.status)}${b.cancel_reason ? `<div class="small muted">${esc(b.cancelled_by)}: ${esc(b.cancel_reason)}</div>` : ""}</td>
-        <td><button class="btn sm light" data-a="chat" title="Read chat">💬</button> ${["awaiting_payment", "pending", "confirmed", "on_the_way"].includes(b.status) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="center muted">No bookings.</td></tr>`}
+        <td><button class="btn sm light" data-a="chat" title="Read chat">💬</button> ${["awaiting_payment", "pending", "confirmed", "on_the_way"].includes(b.status) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="center muted">${isToday ? "No bookings today." : "No bookings."}</td></tr>`}
       </tbody></table></div>`;
     $(".chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { bFilter = b.dataset.f; route(); } };
     $("table").onclick = async (e) => {
