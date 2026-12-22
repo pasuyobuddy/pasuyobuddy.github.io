@@ -801,3 +801,9 @@ table.st tr.grand.loss td.num { color: #b42318; }
 .avatar-xl.av-pick { position: relative; padding: 0; cursor: pointer; font-family: inherit; }
 .avatar-xl.av-pick img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .av-pick .av-cam { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+
+/* Admin dashboard boxes open their list (v2.27) */
+.stat.go, .stat a.go { cursor: pointer; }
+.stat.go { transition: box-shadow .15s, transform .15s; }
+.stat.go:hover, .stat.go:active { box-shadow: 0 6px 16px rgba(18,105,63,.18); transform: translateY(-1px); }
+.stat a.go { color: inherit; text-decoration: underline; text-decoration-color: rgba(18,105,63,.35); text-underline-offset: 3px; }

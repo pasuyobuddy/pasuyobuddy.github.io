@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.26">
+<link rel="stylesheet" href="style.css?v=2.27">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.26"></script>
-<script src="common.js?v=2.26"></script>
+<script src="config.js?v=2.27"></script>
+<script src="common.js?v=2.27"></script>
 <script>
 (function () {
   "use strict";
@@ -83,18 +83,26 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     view.innerHTML = `<h1>Dashboard</h1>
       ${d.therapists_pending ? `<div class="banner"><b>${d.therapists_pending} therapist(s) waiting for approval.</b> <a href="#therapists">Review now →</a></div>` : ""}
       <div class="stats">
-        <div class="stat"><div class="n">${d.bookings_today}</div><div class="l">Bookings today</div></div>
-        <div class="stat"><div class="n">${d.pending}</div><div class="l">Waiting for therapist</div></div>
-        <div class="stat"><div class="n">${d.upcoming}</div><div class="l">Upcoming confirmed</div></div>
-        <div class="stat"><div class="n">${d.completed_30d}</div><div class="l">Completed (30 days)</div></div>
-        <div class="stat"><div class="n">${peso(d.revenue_30d)}</div><div class="l">Customer payments (30 days)</div></div>
-        <div class="stat"><div class="n">${peso(d.commission_30d)}</div><div class="l">Commission earned (30 days)</div></div>
-        <div class="stat"><div class="n" style="color:${d.commission_unpaid > 0 ? "var(--danger)" : "inherit"}">${peso(d.commission_unpaid)}</div><div class="l">Commission not yet paid</div></div>
-        <div class="stat"><div class="n">${d.therapists_approved} / ${d.customers}</div><div class="l">Therapists / customers</div></div>
+        <div class="stat go" data-go="bookings:"><div class="n">${d.bookings_today}</div><div class="l">Bookings today</div></div>
+        <div class="stat go" data-go="bookings:pending"><div class="n">${d.pending}</div><div class="l">Waiting for therapist</div></div>
+        <div class="stat go" data-go="bookings:confirmed"><div class="n">${d.upcoming}</div><div class="l">Upcoming confirmed</div></div>
+        <div class="stat go" data-go="bookings:completed"><div class="n">${d.completed_30d}</div><div class="l">Completed (30 days)</div></div>
+        <div class="stat go" data-go="money"><div class="n">${peso(d.revenue_30d)}</div><div class="l">Customer payments (30 days)</div></div>
+        <div class="stat go" data-go="money"><div class="n">${peso(d.commission_30d)}</div><div class="l">Commission earned (30 days)</div></div>
+        <div class="stat go" data-go="money"><div class="n" style="color:${d.commission_unpaid > 0 ? "var(--danger)" : "inherit"}">${peso(d.commission_unpaid)}</div><div class="l">Commission not yet paid</div></div>
+        <div class="stat"><div class="n"><a class="go" data-go="therapists:approved">${d.therapists_approved}</a> / <a class="go" data-go="customers">${d.customers}</a></div><div class="l"><a class="go" data-go="therapists:approved">Therapists</a> / <a class="go" data-go="customers">customers</a></div></div>
       </div>
       <p class="small muted">Links: <a href="./" target="_blank">Customer app</a> · <a href="therapist.html" target="_blank">Therapist app</a></p>
       <button class="btn ghost sm" id="lo">Log out</button> <span class="small muted">v${MB.version}</span>`;
     $("#lo").onclick = () => MB.logout();
+    // every box opens its list (with the right filter)
+    $(".stats").onclick = (e) => {
+      const g = e.target.closest("[data-go]"); if (!g) return;
+      const [tab, f] = g.dataset.go.split(":");
+      if (tab === "bookings") bFilter = f || "";
+      if (tab === "therapists") tFilter = f || "";
+      location.hash = tab;
+    };
   }
 
   // ---------- Therapists ----------
