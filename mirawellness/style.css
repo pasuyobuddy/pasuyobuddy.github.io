@@ -807,3 +807,9 @@ table.st tr.grand.loss td.num { color: #b42318; }
 .stat.go { transition: box-shadow .15s, transform .15s; }
 .stat.go:hover, .stat.go:active { box-shadow: 0 6px 16px rgba(18,105,63,.18); transform: translateY(-1px); }
 .stat a.go { color: inherit; text-decoration: underline; text-decoration-color: rgba(18,105,63,.35); text-underline-offset: 3px; }
+
+/* Ongoing tab (5 tabs for therapists) and the customer's photo on booking cards (v2.31) */
+.seg.five button { font-size: 12.5px; padding: 12px 3px; letter-spacing: -.1px; }
+@media (max-width: 340px) { .seg.five button { font-size: 11.5px; padding-left: 2px; padding-right: 2px; } }
+.c-ph { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; display: block; }
+.c-ph.lg { width: 42px; height: 42px; }
