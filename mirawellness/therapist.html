@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.24">
+<link rel="stylesheet" href="style.css?v=2.25">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.24"></script>
-<script src="common.js?v=2.24"></script>
+<script src="config.js?v=2.25"></script>
+<script src="common.js?v=2.25"></script>
 <script>
 (function () {
   "use strict";
@@ -43,7 +43,15 @@
   const S = { me: null, t: null, types: [], bookings: null, settings: {} };
   const view = $("#view");
   $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
-  $("#prof-btn").innerHTML = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
+  const UICON = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
+  // the top-right profile button shows the therapist's own photo (plain icon if none)
+  function profBtn() {
+    const b = $("#prof-btn"), u = S.t && S.t.photo_url;
+    b.classList.toggle("has-photo", !!u);
+    b.innerHTML = u ? `<img src="${esc(u)}" alt="">` : UICON;
+    const i = b.querySelector("img"); if (i) i.onerror = () => { b.classList.remove("has-photo"); b.innerHTML = UICON; };
+  }
+  profBtn();
   const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.list, "Bookings"], schedule: [MB.icons.cal, "Schedule"], services: [MB.icons.leaf.replace(/#0F5A45/g, "currentColor").replace(/width="20" height="20"/, ""), "Services"], earnings: [MB.icons.peso, "Earnings"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
   // a spa's invitation link (therapist.html?spa=CODE): remember the code, then clean the address
@@ -59,7 +67,7 @@
     S.t = await MB.rpc("mb_my_therapist");
     setUnread(S.me.unread);
     const on = !!S.t;
-    bell.classList.toggle("hide", false); $("#prof-btn").classList.toggle("hide", !on); $("#nav").classList.toggle("hide", !on);
+    bell.classList.toggle("hide", false); $("#prof-btn").classList.toggle("hide", !on); $("#nav").classList.toggle("hide", !on); profBtn();
   }
   async function refresh(redraw) {
     if (!MB.session) return;
@@ -1127,7 +1135,7 @@
       if (isNew && S.saveAreas) await S.saveAreas();
       const rc = $("#t-refcode");
       if (isNew && rc && rc.value.trim()) { try { const x = await MB.rpc("mb_use_referral", { p_code: rc.value.trim() }, { quiet: true }); MB.toast("Referral code accepted ✅ " + x.referrer + " invited you."); } catch (err) { MB.toast(MB.errMsg(err) + " You can add it later in Profile > Refer a therapist.", true); } }
-      MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
+      MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅"); profBtn();
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
     const sfBadge = (ok) => { const b = $("#sf-badge"); if (b) b.innerHTML = ok ? `<span class="badge ok">✓</span>` : `<span class="badge bad">⚠️ missing</span>`; };

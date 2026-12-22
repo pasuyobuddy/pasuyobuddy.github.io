@@ -792,3 +792,7 @@ table.st tr.grand.loss td.num { color: #b42318; }
 .hs-dots button { pointer-events: auto; border: 0; background: none; padding: 7px 5px; line-height: 0; cursor: pointer; }
 .hs-dots button::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 7px; background: #fff; box-shadow: 0 0 0 1px rgba(15,81,50,.45); transition: width .2s; }
 .hs-dots button.on::before { width: 18px; background: #12693F; }
+
+/* therapist's photo in the top-right profile button, same size as the logo (v2.25) */
+.icon-btn.has-photo { width: 48px; height: 48px; padding: 0; overflow: hidden; background: #fff; border: 0; box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 4px 10px rgba(0,0,0,.18); }
+.icon-btn.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
