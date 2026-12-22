@@ -6,7 +6,7 @@
 // Secrets it needs (Supabase > Edge Functions > Secrets):
 //   RESEND_API_KEY  = the API key from resend.com (Toni types it himself)
 //   MB_EMAIL_FROM   = optional, default "Mira Wellness <bookings@mirawellnessph.com>" (the domain must be verified in Resend)
-//   MB_SITE_URL     = optional, the same one mb-push uses
+//   MB_EMAIL_SITE_URL = optional, where the email buttons go (default https://mirawellnessph.com/)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 //
 // Safety: the request body is ignored. The function only sends emails that are waiting in the database,
@@ -14,7 +14,7 @@
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE = (Deno.env.get("MB_SITE_URL") || "https://pasuyobuddy.com/mirawellness/").replace(/\/?$/, "/");
+const SITE = (Deno.env.get("MB_EMAIL_SITE_URL") || "https://mirawellnessph.com/").replace(/\/?$/, "/");   // links in the emails
 const FROM = Deno.env.get("MB_EMAIL_FROM") || "Mira Wellness <bookings@mirawellnessph.com>";
 
 const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
