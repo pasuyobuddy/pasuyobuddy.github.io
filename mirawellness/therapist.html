@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.25">
+<link rel="stylesheet" href="style.css?v=2.26">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.25"></script>
-<script src="common.js?v=2.25"></script>
+<script src="config.js?v=2.26"></script>
+<script src="common.js?v=2.26"></script>
 <script>
 (function () {
   "use strict";
@@ -1010,7 +1010,7 @@
     view.innerHTML = `${isNew ? `<div class="hero"><h1>Become a Mira Wellness therapist</h1><p>Fill in your profile. We'll review it and approve you.</p></div>` : `${statusBanner()}${pgHead("My Profile", "#home")}
       <div class="prof-head"><div class="pf-av" style="${t.photo_url ? `background-image:url(${esc(t.photo_url)})` : ""}"></div><div><h2>${esc(t.display_name)}</h2>
         ${S.t && S.t.status === "approved" ? `<span class="badge ok">✓ Verified Therapist</span>` : `<span class="badge pending">⏳ Waiting for approval</span>`}
-        <div class="small muted" style="margin-top:4px">${IC.user.replace('width="24" height="24"', 'width="16" height="16"')} ${yrs} in service</div></div></div>`}
+        <div class="small muted" style="margin-top:4px">${IC.user.replace('width="24" height="24"', 'width="16" height="16"')} ${yrs} in service</div>${(S.me && (S.me.email || S.me.phone)) ? `<div class="small muted" style="margin-top:2px;word-break:break-all">✉️ ${esc(S.me.email || S.me.phone)}</div>` : ""}</div></div>`}
       <details class="card lr-fold" ${op}><summary><span class="lr-ic">${IC.user}</span><div class="grow"><b>Personal Information</b><div class="small muted">Photo, name, mobile, gender, city</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <label>Profile photo (clear face photo)</label>
         <div class="upload-box" id="u-photo">${F.photo_url ? `<img src="${esc(F.photo_url)}" alt="">` : "📷"}<div class="small">Tap to ${F.photo_url ? "change" : "add"} photo</div></div>
