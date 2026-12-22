@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.28">
+<link rel="stylesheet" href="style.css?v=2.29">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.28"></script>
-<script src="common.js?v=2.28"></script>
+<script src="config.js?v=2.29"></script>
+<script src="common.js?v=2.29"></script>
 <script>
 (function () {
   "use strict";
@@ -235,12 +235,18 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const isToday = bFilter === "today";
     let list = await MB.rpc("mb_admin_bookings", { p_status: isToday ? null : (bFilter || null), p_limit: isToday ? 1000 : 300 });
     if (isToday) { const t = day(Date.now()); list = list.filter((b) => day(b.start_at) === t && !["cancelled", "declined"].includes(b.status)); }
+    // emails of customers and therapists (from the Customers and Therapists lists)
+    const em = {};
+    await Promise.all([
+      MB.rpc("mb_admin_customers", { p_search: "" }, { quiet: true }).then((l) => (l || []).forEach((c) => { em[c.id] = c.email; })).catch(() => {}),
+      MB.rpc("mb_admin_therapists", { p_status: null }, { quiet: true }).then((l) => (l || []).forEach((t) => { em[t.id] = t.email; })).catch(() => {})]);
+    const mail = (id) => em[id] ? `<div class="small muted">✉️ ${esc(em[id])}</div>` : "";
     view.innerHTML = `<h1>Bookings</h1>
       <div class="chips">${[["", "All"], ["today", "Today"], ["awaiting_payment", "Unpaid GCash"], ["pending", "Waiting"], ["confirmed", "Confirmed"], ["on_the_way", "On the way"], ["in_progress", "In progress"], ["completed", "Completed"], ["cancelled", "Cancelled"], ["declined", "Declined"]].map(([v, l]) => `<button class="chip ${bFilter === v ? "on" : ""}" data-f="${v}">${l}</button>`).join("")}</div>
       <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>#</th><th>When</th><th>Customer</th><th>Therapist</th><th>Massage</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.map((b) => `<tr data-id="${b.id}"><td>${b.id}</td><td>${MB.fmtWhen(b.start_at)}</td>
-        <td>${esc(b.customer.name)}<div class="small muted">${esc(b.customer.phone || "")}</div><div class="small muted">${esc(b.area)}</div></td>
-        <td>${esc(b.therapist.name)}<div class="small muted">${esc(b.therapist.phone || "")}</div>${b.spa ? `<div class="small">🏢 ${esc(b.spa.name)}</div>${b.spa_alert ? `<div class="small" style="color:var(--danger)">⚠️ ${esc(b.spa_alert)}</div>` : ""}` : ""}</td>
+        <td>${esc(b.customer.name)}<div class="small muted">${esc(b.customer.phone || "")}</div>${mail(b.customer.id)}<div class="small muted">${esc(b.area)}</div></td>
+        <td>${esc(b.therapist.name)}<div class="small muted">${esc(b.therapist.phone || "")}</div>${mail(b.therapist.id)}${b.spa ? `<div class="small">🏢 ${esc(b.spa.name)}</div>${b.spa_alert ? `<div class="small" style="color:var(--danger)">⚠️ ${esc(b.spa_alert)}</div>` : ""}` : ""}</td>
         <td>${esc(b.type_name)} ${b.duration_min}m</td><td>${peso(b.price)}<div class="small muted">comm. ${peso(b.commission)}${b.spa ? ` · spa ${peso(b.therapist_earning)} (pays therapist ${peso(b.spa_fee)})` : ""}</div>
           <div class="small">${b.payment_method === "gcash" ? `💙 GCash ${b.payment_status === "paid" ? "paid" : b.payment_status}` : Number(b.deposit_amount) > 0 ? `💵 cash · deposit ${peso(b.deposit_amount)} ${b.paid_at ? "paid" : "unpaid"}` : "💵 cash"}</div>
           ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ ${peso(b.refund_amount)} ${esc(b.refund_status)}</div>` : ""}
