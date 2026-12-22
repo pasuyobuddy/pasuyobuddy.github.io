@@ -10,13 +10,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.24">
+<link rel="stylesheet" href="style.css?v=2.26">
 </head>
 <body>
 <header class="top"><div class="top-in">
   <a class="logo" href="#home"><span class="mark"></span><span>Mira Wellness<small>Spa Partner</small></span></a>
   <span class="sp"></span>
   <button class="icon-btn hide" id="bell" aria-label="Notifications"></button>
+  <a class="icon-btn hide" id="prof-btn" href="#account" aria-label="My account"></a>
 </div></header>
 
 <main class="wrap has-ver" id="view"><div class="spinner"></div></main>
@@ -31,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.24"></script>
-<script src="common.js?v=2.24"></script>
+<script src="config.js?v=2.26"></script>
+<script src="common.js?v=2.26"></script>
 <script>
 (function () {
   "use strict";
@@ -41,6 +42,14 @@
   const S = { me: null, team: [], book: null, menu: null, wallet: null };
   const view = $("#view"), bell = $("#bell");
   $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
+  // the top-right circle shows the spa's own logo/photo (plain icon if none)
+  const UICON = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
+  function profBtn() {
+    const b = $("#prof-btn"), on = !!(S.me && S.me.spa && S.me.spa.status === "approved"), u = on && S.menu && S.menu.photo_url;
+    b.classList.toggle("hide", !on); b.classList.toggle("has-photo", !!u);
+    b.innerHTML = u ? `<img src="${esc(u)}" alt="">` : UICON;
+    const i = b.querySelector("img"); if (i) i.onerror = () => { b.classList.remove("has-photo"); b.innerHTML = UICON; };
+  }
   const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.cal, "Bookings"], prices: [IC.tag, "Prices"], team: [MB.icons.list, "My Team"], account: [MB.icons.user, "Account"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
   const setUnread = (n) => { MB.noteUnread(n); bell.innerHTML = MB.icons.bell + (n ? `<span class="dot">${n > 9 ? "9+" : n}</span>` : ""); };
@@ -89,7 +98,7 @@
       // bookings and prices need the v1.53 database update; until then the rest of the page still works
       const opt = (fn) => MB.rpc(fn, {}, { quiet: true }).catch((e) => { if (/schema cache|does not exist/i.test(e.message || "")) return null; throw e; });
       const [tm, bk, mn, wl] = await Promise.all([MB.rpc("mb_spa_team", {}, { quiet: true }), opt("mb_spa_bookings"), opt("mb_spa_menu"), opt("mb_spa_wallet")]);   // the wallet needs v1.54 if (my !== seq) return;
-      S.team = tm; S.book = bk; S.menu = mn; S.wallet = wl;
+      S.team = tm; S.book = bk; S.menu = mn; S.wallet = wl; profBtn();
       return r === "team" ? pageTeam() : r === "bookings" ? pageBookings() : r === "prices" ? pagePrices() : r === "wallet" ? pageWallet() : pageHome();
     } catch (e) {
       if (my !== seq) return;
@@ -342,7 +351,7 @@
       if (!ar.length) return MB.toast("Please choose at least one city.", true);
       if (wrong) { wrong.focus(); return MB.toast("Each price must be between ₱100 and ₱50,000.", true); }
       MB.busy(e.target, async () => { S.menu = await MB.rpc("mb_spa_save_menu", { p_photo: photo, p_bio: $("#m-bio").value, p_areas: ar, p_services: inp.map((i) => ({ type_id: Number(i.dataset.ty), duration_min: Number(i.dataset.du), price: Number(i.value) })) });
-        MB.toast(inp.length ? "Saved ✅" : "Saved. Add at least one price so customers can book you."); }).catch(() => {});
+        profBtn(); MB.toast(inp.length ? "Saved ✅" : "Saved. Add at least one price so customers can book you."); }).catch(() => {});
     };
   }
 
@@ -380,7 +389,8 @@
   }
 
   function pageAccount() {
-    view.innerHTML = `${pgHead("Account", "#home")}<div class="card">${form(S.me.spa, true)}<button class="btn block" id="s-save" style="margin-top:14px">Save</button></div>
+    const em = (MB.session && MB.session.user && (MB.session.user.email || MB.session.user.phone)) || "";
+    view.innerHTML = `${pgHead("Account", "#home")}${em ? `<div class="card small">✉️ Logged in as <b>${esc(em)}</b></div>` : ""}<div class="card">${form(S.me.spa, true)}<button class="btn block" id="s-save" style="margin-top:14px">Save</button></div>
       <div class="card"><b>Team code</b><p class="small muted" style="margin:4px 0 10px">If a stranger has your link, make a new code. The old link stops working. Your team stays.</p><button class="btn light sm" id="s-new">Make a new code</button></div>
       <div class="card"><b>Spa Partner rules</b><ul class="small" style="padding-left:18px;margin:6px 0 0">${RULES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
       ${switchRow}<button class="btn ghost block" id="s-out">Log out</button>${links}`;

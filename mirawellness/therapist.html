@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.24">
+<link rel="stylesheet" href="style.css?v=2.26">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.24"></script>
-<script src="common.js?v=2.24"></script>
+<script src="config.js?v=2.26"></script>
+<script src="common.js?v=2.26"></script>
 <script>
 (function () {
   "use strict";
@@ -43,7 +43,15 @@
   const S = { me: null, t: null, types: [], bookings: null, settings: {} };
   const view = $("#view");
   $(".logo .mark").innerHTML = '<img src="icon-192.png" alt="">';
-  $("#prof-btn").innerHTML = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
+  const UICON = MB.icons.user.replace("<svg", '<svg width="22" height="22"');
+  // the top-right profile button shows the therapist's own photo (plain icon if none)
+  function profBtn() {
+    const b = $("#prof-btn"), u = S.t && S.t.photo_url;
+    b.classList.toggle("has-photo", !!u);
+    b.innerHTML = u ? `<img src="${esc(u)}" alt="">` : UICON;
+    const i = b.querySelector("img"); if (i) i.onerror = () => { b.classList.remove("has-photo"); b.innerHTML = UICON; };
+  }
+  profBtn();
   const navLabels = { home: [MB.icons.home, "Home"], bookings: [MB.icons.list, "Bookings"], schedule: [MB.icons.cal, "Schedule"], services: [MB.icons.leaf.replace(/#0F5A45/g, "currentColor").replace(/width="20" height="20"/, ""), "Services"], earnings: [MB.icons.peso, "Earnings"] };
   $$(".nav a").forEach((a) => { const l = navLabels[a.dataset.r]; a.innerHTML = l[0] + `<span>${l[1]}</span>`; });
   // a spa's invitation link (therapist.html?spa=CODE): remember the code, then clean the address
@@ -59,7 +67,7 @@
     S.t = await MB.rpc("mb_my_therapist");
     setUnread(S.me.unread);
     const on = !!S.t;
-    bell.classList.toggle("hide", false); $("#prof-btn").classList.toggle("hide", !on); $("#nav").classList.toggle("hide", !on);
+    bell.classList.toggle("hide", false); $("#prof-btn").classList.toggle("hide", !on); $("#nav").classList.toggle("hide", !on); profBtn();
   }
   async function refresh(redraw) {
     if (!MB.session) return;
@@ -1002,7 +1010,7 @@
     view.innerHTML = `${isNew ? `<div class="hero"><h1>Become a Mira Wellness therapist</h1><p>Fill in your profile. We'll review it and approve you.</p></div>` : `${statusBanner()}${pgHead("My Profile", "#home")}
       <div class="prof-head"><div class="pf-av" style="${t.photo_url ? `background-image:url(${esc(t.photo_url)})` : ""}"></div><div><h2>${esc(t.display_name)}</h2>
         ${S.t && S.t.status === "approved" ? `<span class="badge ok">✓ Verified Therapist</span>` : `<span class="badge pending">⏳ Waiting for approval</span>`}
-        <div class="small muted" style="margin-top:4px">${IC.user.replace('width="24" height="24"', 'width="16" height="16"')} ${yrs} in service</div></div></div>`}
+        <div class="small muted" style="margin-top:4px">${IC.user.replace('width="24" height="24"', 'width="16" height="16"')} ${yrs} in service</div>${(S.me && (S.me.email || S.me.phone)) ? `<div class="small muted" style="margin-top:2px;word-break:break-all">✉️ ${esc(S.me.email || S.me.phone)}</div>` : ""}</div></div>`}
       <details class="card lr-fold" ${op}><summary><span class="lr-ic">${IC.user}</span><div class="grow"><b>Personal Information</b><div class="small muted">Photo, name, mobile, gender, city</div></div><span class="chev">${IC.chev}</span></summary><div class="fold-body">
         <label>Profile photo (clear face photo)</label>
         <div class="upload-box" id="u-photo">${F.photo_url ? `<img src="${esc(F.photo_url)}" alt="">` : "📷"}<div class="small">Tap to ${F.photo_url ? "change" : "add"} photo</div></div>
@@ -1127,7 +1135,7 @@
       if (isNew && S.saveAreas) await S.saveAreas();
       const rc = $("#t-refcode");
       if (isNew && rc && rc.value.trim()) { try { const x = await MB.rpc("mb_use_referral", { p_code: rc.value.trim() }, { quiet: true }); MB.toast("Referral code accepted ✅ " + x.referrer + " invited you."); } catch (err) { MB.toast(MB.errMsg(err) + " You can add it later in Profile > Refer a therapist.", true); } }
-      MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅");
+      MB.toast(isNew ? "Application sent! 🎉" : "Profile saved ✅"); profBtn();
       if (isNew) { $("#nav").classList.remove("hide"); $("#prof-btn").classList.remove("hide"); location.hash = "services"; route(); }
     });
     const sfBadge = (ok) => { const b = $("#sf-badge"); if (b) b.innerHTML = ok ? `<span class="badge ok">✓</span>` : `<span class="badge bad">⚠️ missing</span>`; };
