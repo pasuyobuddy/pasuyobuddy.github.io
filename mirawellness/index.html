@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.29">
+<link rel="stylesheet" href="style.css?v=2.30">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.29"></script>
-<script src="common.js?v=2.29"></script>
+<script src="config.js?v=2.30"></script>
+<script src="common.js?v=2.30"></script>
 <script>
 (function () {
   "use strict";
@@ -1017,7 +1017,7 @@
     if (bookTab === "past" && rids.length) (await MB.rpc("mb_my_review_stars", { p_ids: rids }, { quiet: true }).catch(() => [])).forEach((x) => { rv[x.id] = x; });
     const now = Date.now();
     let hid = []; try { hid = JSON.parse(localStorage.getItem("mb_noresend") || "[]"); } catch (e) {}
-    const up = all.filter((b) => ["on_the_way", "in_progress"].includes(b.status) || ((MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id))) && new Date(b.end_at).getTime() > now - 3 * 3600e3)).reverse();   // a massage that is on the way or in progress is never "past"
+    const up = all.filter((b) => MB.ACTIVE.includes(b.status) || (b.can_resend && !hid.includes(b.id) && new Date(b.end_at).getTime() > now - 3 * 3600e3)).reverse();   // not completed or cancelled = still open: always in Upcoming   // a massage that is on the way or in progress is never "past"
     const past = all.filter((b) => !up.includes(b));
     const pDone = past.filter((b) => b.status === "completed"), pCan = past.filter((b) => ["cancelled", "declined"].includes(b.status)), pOth = past.filter((b) => !pDone.includes(b) && !pCan.includes(b));
     if (pastTab === "other" && !pOth.length) pastTab = "done";
