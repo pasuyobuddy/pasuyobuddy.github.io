@@ -833,7 +833,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 "use strict";
 // ---------------- Configuration ----------------
 // Publishable keys only. NEVER put the Supabase secret / service_role key here.
-var CONFIG = { url: "https://xqkxblhxnpeggonbdlrk.supabase.co", key: "sb_publishable_-cqLru1LVq1RvtTgJmxT1A_Q_QNdauo", mapKey: "sLIETzI8dX7xaQuOLbKt", version: "1.12" };
+var CONFIG = { url: "https://xqkxblhxnpeggonbdlrk.supabase.co", key: "sb_publishable_-cqLru1LVq1RvtTgJmxT1A_Q_QNdauo", mapKey: "sLIETzI8dX7xaQuOLbKt", version: "1.13" };
 var sb = window.__TEST_CLIENT__ || supabase.createClient(CONFIG.url, CONFIG.key);
 var MANILA = [14.5995, 121.0244];
 var OWNER_DOCS = [["owner_authorization", "Owner's authorization letter (or Deed of Sale)"], ["owner_id", "Owner's ID: NOT expired (e.g. driver's license)"], ["owner_selfie", "Owner's selfie holding his/her ID"]];
@@ -862,7 +862,11 @@ async function rpc(name, params) {
     throw new Error(m || "Something went wrong");
   }
 }
-async function run(fn) { if (S.busy) return; S.busy = true; try { await fn(); } catch (e) { toast(isNetErr(e && e.message) ? NET_MSG : (e.message || "Something went wrong"), true); } finally { S.busy = false; } }
+// 1.13: a step that never finishes (no answer from the server or the phone) can no longer leave the app "busy" forever,
+// which made every slide button ignore the rider. After 20 seconds the buttons work again.
+async function run(fn) { if (S.busy) return; var t = S.busy = Date.now();
+  var wd = setTimeout(function () { if (S.busy === t) { S.busy = false; toast("No answer yet. Check your internet and try again.", true); } }, 20000);
+  try { await fn(); } catch (e) { toast(isNetErr(e && e.message) ? NET_MSG : (e.message || "Something went wrong"), true); } finally { clearTimeout(wd); if (S.busy === t) S.busy = false; } }
 // Typed amounts stay in the box when the screen refreshes (they used to disappear)
 var KEEP = {}, KEEP_IDS = /^(w_amt|w_gcash|tu_amt|e2l_amt)$/;
 document.addEventListener("input", function (ev) { var t = ev.target; if (t && t.id && KEEP_IDS.test(t.id)) KEEP[t.id] = { v: t.value, view: S.view }; });
@@ -2515,7 +2519,7 @@ function slideBtn(act, label, attrs, off, bad) {
 (function () {
   var drag = null;
   document.addEventListener("pointerdown", function (e) { var k = e.target.closest && e.target.closest(".slide .knob"); if (!k) return; var s = k.parentNode;
-    if (s.classList.contains("off")) { toast(s.getAttribute("data-why") || "Finish the steps above first", true); return; } if (S.busy) return;
+    if (s.classList.contains("off")) { toast(s.getAttribute("data-why") || "Finish the steps above first", true); return; } if (S.busy) { toast("Please wait a moment…"); return; }
     e.preventDefault(); drag = { s: s, k: k, x0: e.clientX, dx: 0, max: s.clientWidth - k.offsetWidth - 8 }; try { k.setPointerCapture(e.pointerId); } catch (x) {} });
   document.addEventListener("pointermove", function (e) { if (!drag) return; e.preventDefault(); var dx = Math.max(0, Math.min(drag.max, e.clientX - drag.x0)); drag.dx = dx;
     drag.k.style.transform = "translateX(" + dx + "px)"; drag.s.querySelector(".sfill").style.width = (dx + drag.k.offsetWidth + 4) + "px"; });
