@@ -758,9 +758,9 @@ async function roadRoute(pts) {
   } catch (e) { return null; } finally { clearTimeout(t); }
 }
 // Draws a light dashed line at once, then swaps it for the street route when it arrives
-function routeLine(map, pts, color) {
+function routeLine(map, pts, color, onRoad) {
   var line = L.polyline(pts, { color: color, weight: 4, opacity: 0.5, dashArray: "6 8" }).addTo(map);
-  roadRoute(pts).then(function (c) { if (c && map === mapObj) { line.setLatLngs(c); line.setStyle({ dashArray: null, weight: 5, opacity: 0.85 }); } });
+  roadRoute(pts).then(function (c) { if (c && map === mapObj) { line.setLatLngs(c); line.setStyle({ dashArray: null, weight: 5, opacity: 0.85 }); if (onRoad) onRoad(c, line); } });
   return line;
 }
 // The rider's way to the next stop (blue), re-drawn when the rider has moved about 250 m
@@ -772,7 +772,9 @@ function updateLeg(map, from, to) {
   var same = LEG.line && LEG.map === map, sameTo = same && LEG.to && legDist(LEG.to, to) < 5;
   if (sameTo && (legDist(LEG.from, from) < 250 || Date.now() - LEG.at < 20000)) return;
   if (same) { try { map.removeLayer(LEG.line); } catch (e) {} }
-  LEG = { map: map, from: from, to: to, at: Date.now(), line: routeLine(map, [from, to], "#1D3F8F") };
+  LEG = { map: map, from: from, to: to, at: Date.now(), line: routeLine(map, [from, to], "#1D3F8F", function (c, line) {
+    if (LEG.line !== line) return; ROAD = { map: map, pts: c };
+    if (riderMk) { var p = riderMk.getLatLng(); riderMk.setLatLng(snapRoad(map, [p.lat, p.lng])); } }) };
 }
 function nextStopOf(status, stops) {
   if (status === "accepted" || status === "at_pickup") return stops[0];
@@ -789,6 +791,19 @@ function drawMap() {
   if (O.rider && O.rider.lat != null) pts.push([O.rider.lat, O.rider.lng]);
   mapObj.fitBounds(pts, { padding: [30, 30], maxZoom: 16 }); mapRestore(mapObj, O.id || "t", O.rider && O.rider.lat != null ? [O.rider.lat, O.rider.lng] : null); updateRider();
 }
+// 0.85: phone GPS is often some metres beside the road, which looks far off when the map is zoomed in.
+// Within ROAD_M of the drawn street route the vehicle is shown ON the line; farther away (another road) it shows the real spot.
+var ROAD = { map: null, pts: null }, ROAD_M = 80;
+function snapRoad(map, ll) {
+  if (!map || ROAD.map !== map || !ROAD.pts || ROAD.pts.length < 2) return ll;
+  var kx = 111320 * Math.cos(ll[0] * Math.PI / 180), ky = 110574, best = null, bd = ROAD_M * ROAD_M;
+  for (var i = 1; i < ROAD.pts.length; i++) {
+    var a = ROAD.pts[i - 1], b = ROAD.pts[i], ax = (a[1] - ll[1]) * kx, ay = (a[0] - ll[0]) * ky, dx = (b[1] - a[1]) * kx, dy = (b[0] - a[0]) * ky, q = dx * dx + dy * dy;
+    var t = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0, x = ax + dx * t, y = ay + dy * t, d = x * x + y * y;
+    if (d < bd) { bd = d; best = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+  }
+  return best || ll;
+}
 // Smooth vehicle: glide to each new spot over about the time between updates, so it keeps moving instead of jumping.
 function glide(mk, to, onStep) {
   var from = mk.getLatLng(); if (Math.abs(from.lat - to[0]) < 1e-7 && Math.abs(from.lng - to[1]) < 1e-7) return;
@@ -797,7 +812,7 @@ function glide(mk, to, onStep) {
   if (mk._glide) cancelAnimationFrame(mk._glide);
   if (from.distanceTo(L.latLng(to[0], to[1])) > 3000) { mk.setLatLng(to); if (onStep) onStep(mk.getLatLng()); return; }
   var t0 = now, ms = Math.max(1200, Math.min(6000, gap * 1.1));
-  (function step() { var k = Math.min(1, (Date.now() - t0) / ms); mk.setLatLng([from.lat + (to[0] - from.lat) * k, from.lng + (to[1] - from.lng) * k]); if (onStep) onStep(mk.getLatLng()); if (k < 1) mk._glide = requestAnimationFrame(step); })();
+  (function step() { var k = Math.min(1, (Date.now() - t0) / ms); if (mk._map && mk._map._animatingZoom) k = Math.min(k, 0.999); /* wait until the zoom ends */ else { mk.setLatLng(snapRoad(mk._map, [from.lat + (to[0] - from.lat) * k, from.lng + (to[1] - from.lng) * k])); if (onStep) onStep(mk.getLatLng()); } if (k < 1) mk._glide = requestAnimationFrame(step); })();
 }
 // Follow the vehicle after "Rider"/"Me" is tapped (until the map is dragged); otherwise move the map only when it nears the edge.
 // Follow the vehicle after "Rider"/"Me" is tapped. If the person moves or zooms the map, it stays where they put it
@@ -831,10 +846,10 @@ function vehTurn(mk, from, to) { var a = L.latLng(from), b = L.latLng(to); if (a
 function vehAim(mk, stop) { if (VEHB.b == null && stop) vehTurn(mk, mk.getLatLng(), [stop.lat, stop.lng]); }
 function updateRider() {
   var el = document.getElementById("info"); if (el) el.innerHTML = infoText();
-  if (!mapObj || !O.rider || O.rider.lat == null) return; var ll = [O.rider.lat, O.rider.lng];
+  if (!mapObj || !O.rider || O.rider.lat == null) return; var raw = [O.rider.lat, O.rider.lng], ll = snapRoad(mapObj, raw);
   if (riderMk) { glide(riderMk, ll, followStep(mapObj)); keepInView(mapObj, ll); }
   else { riderMk = L.marker(ll, { zIndexOffset: 1000, icon: vehMarker(O.vehicle) }).addTo(mapObj); vehAim(riderMk, nextStopOf(O.status, O.stops)); }
-  var nx = nextStopOf(O.status, O.stops); updateLeg(mapObj, nx ? ll : null, nx ? [nx.lat, nx.lng] : null);
+  var nx = nextStopOf(O.status, O.stops); updateLeg(mapObj, nx ? raw : null, nx ? [nx.lat, nx.lng] : null);
 }
 document.addEventListener("click", function (ev) { var b = ev.target.closest("[data-a]"); if (!b || !mapObj || !O) return;
   if (b.dataset.a === "rider" && O.rider && O.rider.lat != null) { FOLLOW.on = true; FOLLOW.free = false; mapObj.setView(riderMk ? riderMk.getLatLng() : [O.rider.lat, O.rider.lng], 16); }
