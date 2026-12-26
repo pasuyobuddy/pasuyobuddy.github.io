@@ -7,7 +7,7 @@
 <meta name="description" content="Join Mira Wellness as a partner therapist and get the Android app.">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.31">
+<link rel="stylesheet" href="style.css?v=2.33">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -16,9 +16,15 @@
 <main class="wrap doc">
 <h1>Be a Partner 💆</h1>
 <p class="muted small">Mira Wellness – home service massage app by PasuyoLabs</p>
-<p>We are inviting partner therapists to join the <b>Mira Wellness Android app</b>. Tap the button to download it. Then sign up with your Gmail below.</p>
+<p>Are you a massage therapist? Join <b>Mira Wellness</b> for free. You set your own prices and your own schedule.</p>
 
-<a class="btn block gold" href="https://play.google.com/store/apps/details?id=com.pasuyolabs.massage" target="_blank" rel="noopener" style="margin-top:12px">⬇ Download on Google Play</a>
+<a class="btn block gold" id="web" href="https://mirawellnessph.com/therapist.html" style="margin-top:12px">📝 Sign up in your browser</a>
+<p class="small muted" style="margin-top:8px">New here? On the next page, tap <b>Create an account</b>. Works on Android and iPhone, no download needed.</p>
+
+<div class="sep"></div>
+<h2>Want the Android app too?</h2>
+
+<a class="btn block light" href="https://play.google.com/store/apps/details?id=com.pasuyolabs.massage" target="_blank" rel="noopener" style="margin-top:12px">⬇ Download on Google Play</a>
 <div class="banner info" style="margin-top:12px"><b>Can't download it directly?</b><br>Register your Gmail below. After we add you, sign in to Google Play on your <b>Android phone</b> with the <b>same Gmail</b> and tap the download button again.</div>
 
 <div class="card" id="box">
@@ -27,16 +33,16 @@
     <label>Gmail address <span class="muted" style="font-weight:500">(the one on your Android phone's Google Play)</span></label>
     <input id="e" type="email" required maxlength="120" autocomplete="email" inputmode="email" placeholder="you@gmail.com">
     <label class="terms-check" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600"><input type="checkbox" id="ok" required><span>I have an <b>Android phone</b> and I will keep the app installed.</span></label>
-    <button class="btn block gold" id="go" type="submit" style="margin-top:14px">Sign me up</button>
+    <button class="btn block gold" id="go" type="submit" style="margin-top:14px">Add me to the app list</button>
     <div class="small muted" style="margin-top:8px">We only use your name and email to add you to the partner list and to contact you. See our <a href="privacy.html">Privacy Policy</a>.</div>
   </form>
 </div>
 
-<p class="small muted">iPhone users: you can use the app in your browser at <a href="./">pasuyobuddy.com/mirawellness</a>. The Google Play app is for Android.</p>
+<p class="small muted">iPhone users: tap <b>Sign up in your browser</b> above. The Google Play app is for Android.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.31"></script>
-<script src="common.js?v=2.31"></script>
+<script src="config.js?v=2.33"></script>
+<script src="common.js?v=2.33"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
