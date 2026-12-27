@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.31">
+<link rel="stylesheet" href="style.css?v=2.34">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.31"></script>
-<script src="common.js?v=2.31"></script>
+<script src="config.js?v=2.34"></script>
+<script src="common.js?v=2.34"></script>
 <script>
 (function () {
   "use strict";
@@ -302,7 +302,12 @@
     next(5000);   // when the phone has animations off, the slide changes without the sliding movement
   }
 
-  const BIZ = `<p class="small muted biz-info" style="text-align:center;margin-top:10px">Mira Wellness is operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br><a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a></p>`;
+  const BIZ = `<div class="card biz-info" id="biz" style="text-align:left;margin-top:16px"><h2 style="margin:0 0 6px">About Mira Wellness</h2>
+      <p class="small" style="margin:0 0 8px"><b>Nature of business:</b> online booking platform for home-service massage in Metro Manila. We offer services only, not physical products.</p>
+      <p class="small" style="margin:0 0 8px"><b>How it works:</b> choose a massage, therapist, date and time on our website or app. You see the total price in Philippine Pesos (₱) before you book. An independent therapist then comes to your home.</p>
+      <p class="small" style="margin:0 0 8px"><b>Payments:</b> you pay per booking. There are no subscriptions and no recurring payments.</p>
+      <p class="small" style="margin:0 0 8px"><b>Refunds:</b> see our <a href="refund.html">Refund &amp; Cancellation Policy</a>.</p>
+      <p class="small" style="margin:0"><b>Contact:</b> Mira Wellness, operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br>Email: <a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a><br>Facebook: <a href="https://www.facebook.com/profile.php?id=61579131244778" target="_blank" rel="noopener">Mira Wellness spa</a></p></div>`;
   async function pageHome() {
     const f = S.filters;
     S.wantType = null;
@@ -1350,16 +1355,24 @@
     view.innerHTML = `<div class="hero2 tall" style="--hero-img:url(img/relax.jpg)"><div class="txt"><img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:50%;box-shadow:0 4px 12px rgba(1,50,36,.25)"><h1 style="margin-top:8px">Relax at home</h1><div class="line"></div><p>Massage &amp; wellness that comes to you.</p></div></div>
       <div class="center">
       <h1>Welcome to Mira Wellness</h1>
-      <p class="muted">Home-service massage in Metro Manila.<br>How will you use the app?</p>
+      <p class="muted">Book a home-service massage online in Metro Manila.<br><a href="#" id="m-see"><b>See our services and prices ↓</b></a></p>
       <button class="btn block gold" id="m-cust" style="min-height:64px;font-size:17px;margin-top:16px">I want a massage</button>
       <div style="height:12px"></div>
       <button class="btn block" id="m-ther" style="min-height:64px;font-size:17px">I'm a massage therapist</button>
       <div id="m-spa-box" class="hide"><div style="height:12px"></div><button class="btn block outline" id="m-spa" style="min-height:64px;font-size:17px">I own a spa</button></div>
+      <div id="m-svc" style="text-align:left;margin-top:26px"><h2>Our Services and Prices</h2><p class="small muted" style="margin:0 0 10px">Prices are in Philippine Pesos (₱). Each therapist sets their own price, so you see the lowest price here and the full total before you book.</p><div class="svc-list" id="m-list">${["Hilot", "Swedish", "Shiatsu", "Thai", "Deep Tissue", "Foot Reflexology", "Therapeutic", "Lymphatic", "Pre-natal"].map((n) => svcTile({ id: "", name: n })).join("")}</div></div>
       <p class="small" id="m-price" style="margin-top:6px"></p>
       <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}
     </div>`;
     $("#m-cust").onclick = () => { MB.setMode("customer"); $(".nav").classList.remove("hide"); init2(); };
     $("#m-ther").onclick = () => MB.switchTo("therapist");
+    $("#m-see").onclick = (e) => { e.preventDefault(); $("#m-svc").scrollIntoView({ behavior: "smooth" }); };
+    // services with public starting prices, visible without an account
+    const list = $("#m-list");
+    list.onclick = (e) => { const x = e.target.closest("[data-st]"); if (x) { MB.setMode("customer"); if (x.dataset.st) location.hash = "svc/" + x.dataset.st; location.reload(); } };
+    const load = (n) => MB.rpc("mb_type_summary", { p_area: null }, { quiet: true }).then((ts) => { if ((ts || []).length) list.innerHTML = ts.map(svcTile).join(""); })
+      .catch(() => { if (n) setTimeout(() => load(n - 1), 2000); });   // the names are already there; try again for the prices
+    if (MB.configured) load(5);
     $("#m-spa").onclick = () => MB.switchTo("spa");
     // shown only while admin has the Spa Partner feature ON
     if (MB.configured) MB.rpc("mb_spa_on", {}, { quiet: true }).then((on) => { const b = $("#m-spa-box"); if (on === true && b) b.classList.remove("hide"); }).catch(() => {});
