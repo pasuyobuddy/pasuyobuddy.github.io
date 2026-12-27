@@ -1,0 +1,17 @@
+; TrendRider EA - gold (XAUUSD) M15 starting point, NOT yet backtested
+; Inputs not listed here keep the EA defaults
+InpTF=15
+InpRiskPercent=0.5
+InpSLATR=2.0
+InpRR=2.0
+InpMaxSpreadPctSL=5.0
+InpMaxSpreadPts=0
+InpUseBreakeven=true
+InpBETriggerR=1.0
+InpBEOffsetPct=8.0
+InpUseSession=true
+InpStartHour=7
+InpEndHour=20
+InpSlippagePts=50
+InpMinADX=0.0
+InpHigherEMA=0
