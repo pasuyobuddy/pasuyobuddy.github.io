@@ -5,7 +5,16 @@ description: Use when building, changing, reviewing or testing a MetaTrader 5 Ex
 
 # MT5 TrendRider EA
 
-`experts/TrendRiderEA.mq5` is the owner's EA. It has **never been compiled or backtested** (no MetaEditor in the cloud container). Always say so when handing over changes.
+`experts/TrendRiderEA.mq5` is the owner's EA. v1.10 compiled with 0 errors and 0 warnings on 2026-12-27 and **loses money in backtests**, so never present it as ready for a real or funded account.
+
+| v1.10, M15, $10,000 | Net | Profit factor | Max DD | Trades | Win rate |
+|---|---|---|---|---|---|
+| EURUSD 2021-2023 | -1,335 | 0.91 | 25.3% | 623 | 46.7% |
+| EURUSD 2024-2025 | -1,020 | 0.91 | 17.0% | 426 | 44.8% |
+| Gold 2021-2023 | +187 | 1.01 | 11.8% | 600 | 47.7% |
+| Gold 2024-2025 | -649 | 0.91 | 10.3% | 309 | 46.0% |
+
+MetaQuotes demo prices, no commission; gold ticks before 27 May 2025 are simulated. About half the wins are tiny breakeven exits.
 
 ## Owner's settings (defaults in the file)
 

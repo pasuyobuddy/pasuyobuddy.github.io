@@ -12,7 +12,7 @@
 //|  Gold  : load presets/TrendRider_XAUUSD_M15.set                  |
 //+------------------------------------------------------------------+
 #property copyright "TrendRider EA"
-#property version   "1.10"
+#property version   "1.11"
 #property description "EMA crossover + 200 EMA trend filter + RSI, ATR stops, % risk sizing."
 
 #include <Trade\Trade.mqh>
@@ -74,6 +74,7 @@ int      hFast = INVALID_HANDLE, hSlow = INVALID_HANDLE, hTrend = INVALID_HANDLE
 int      hRSI  = INVALID_HANDLE, hATR  = INVALID_HANDLE;
 int      hADX  = INVALID_HANDLE, hHigher = INVALID_HANDLE;
 datetime lastBarTime = 0;
+datetime nextModifyTime = 0; // after a failed stop change, wait before trying again
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -450,6 +451,7 @@ void ClosePositions(ENUM_POSITION_TYPE type)
 void ManagePositions(double atr)
 {
    if(!InpUseBreakeven && !InpUseTrailing) return;
+   if(TimeCurrent() < nextModifyTime) return;
 
    double point   = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
    double minStop = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * point;
@@ -481,7 +483,10 @@ void ManagePositions(double atr)
          newSL = NormalizePrice(newSL);
          if(newSL > sl + point && newSL < bid - minStop)
             if(!trade.PositionModify(ticket, newSL, tp))
+            {
                PrintFormat("Modify %I64u failed: %d", ticket, trade.ResultRetcode());
+               nextModifyTime = TimeCurrent() + 30; // e.g. market closed: do not retry on every tick
+            }
       }
       else if(type == POSITION_TYPE_SELL)
       {
@@ -497,7 +502,10 @@ void ManagePositions(double atr)
          newSL = NormalizePrice(newSL);
          if(newSL > 0 && (sl == 0 || newSL < sl - point) && newSL > ask + minStop)
             if(!trade.PositionModify(ticket, newSL, tp))
+            {
                PrintFormat("Modify %I64u failed: %d", ticket, trade.ResultRetcode());
+               nextModifyTime = TimeCurrent() + 30; // e.g. market closed: do not retry on every tick
+            }
       }
    }
 }
