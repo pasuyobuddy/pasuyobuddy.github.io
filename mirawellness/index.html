@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.34">
+<link rel="stylesheet" href="style.css?v=2.35">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.34"></script>
-<script src="common.js?v=2.34"></script>
+<script src="config.js?v=2.35"></script>
+<script src="common.js?v=2.35"></script>
 <script>
 (function () {
   "use strict";
@@ -203,9 +203,9 @@
       </div>
       ${online() ? `<h2>5. How will you pay?</h2><div class="card" id="a-pay">
         <button class="svc ${A.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash<div class="small muted" style="font-weight:400">Pay after a therapist accepts.</div></span></button>
-        <button class="svc ${A.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400">${Number(S.settings.deposit_amount || 0) > 0 ? `Small GCash deposit after a therapist accepts, rest cash.` : "Pay the therapist after the massage."}</div></span></button></div>` : ""}
+        <button class="svc ${A.pay === "cash" ? "on" : ""}" data-pay="cash"><span class="grow">💵 Cash<div class="small muted" style="font-weight:400">${Number(S.settings.deposit_amount || 0) > 0 ? `Small GCash deposit after a therapist accepts, rest cash.` : "Cash, or the therapist's own GCash, after the massage."}</div></span></button></div>` : ""}
       <button class="btn block gold" id="a-go" style="margin-top:12px">⚡ Find a therapist</button>
-      <p class="small muted center"><b>No payment now.</b> Free therapists get your request for ${S.settings.open_request_min || 30} minutes. You see who accepted and their price, then pay within ${S.settings.pay_minutes || 15} minutes.</p>
+      <p class="small muted center"><b>No payment now.</b> Free therapists get your request for ${S.settings.open_request_min || 30} minutes. You see who accepted and their price${online() ? `, then pay within ${S.settings.pay_minutes || 15} minutes.` : `. Pay your therapist after the massage: <b>cash or their GCash</b>.`}</p>
       <p class="small muted center">🔒 They can see your name and address to check the distance. Your phone number stays hidden until one accepts.</p>`;
     drawAddrPick();
     const area = () => $("#b-area").value;
@@ -817,7 +817,7 @@
     const q = S.quote, picked = (q && q.addons) ? q.addons : (S.addonList || []).filter((a) => (S.addonSel || []).includes(a.id));
     const fin = q ? Number(q.price) : Number(s.price) + picked.reduce((n, a) => n + Number(a.price), 0);
     const dep = S.pay === "cash" ? depositFor(fin) : 0;
-    const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash after acceptance, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Pay your therapist after the massage.";
+    const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash after acceptance, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Cash, or your therapist's own GCash, after the massage.";
     const off = (n, lbl) => Number(n) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1;color:var(--danger)">${lbl}</span><span class="v" style="color:var(--danger);flex:none">−${peso(n)}</span></div>` : "";
     el.innerHTML = `<h3 style="margin:0 0 10px">Booking Summary</h3>
       <div class="order" style="margin-bottom:6px"><span class="ph" style="background-image:url(${MB.typeImg(s.type_name)})"></span><div class="grow"><b>${esc(s.type_name)} Massage</b><div class="small muted">${s.duration_min} minutes · with ${esc(t.display_name)}</div></div></div>
@@ -845,7 +845,7 @@
     const n = $("#pay-note"); if (n) n.innerHTML = `<b>No payment now.</b> ${esc(t.display_name)} has ${S.settings.accept_min || 15} minutes to accept. ` + (S.pay === "gcash"
       ? `Then you pay ${peso(fin)} by GCash within ${S.settings.pay_minutes || 15} minutes to confirm.`
       : dep > 0 ? `Then you pay the ${peso(dep)} deposit by GCash within ${S.settings.pay_minutes || 15} minutes to confirm.`
-      : "Pay cash to your therapist after the massage.");
+      : `Pay your therapist <b>after the massage</b>: cash, or their own GCash if you both agree.<br>🛡️ Pay only after the massage. Never send money before your therapist arrives.`);
   }
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
@@ -1069,7 +1069,8 @@
           ? `💙 ${peso(b.price)} GCash · ${b.payment_status === "paid" ? "paid ✅" : b.payment_status === "refunded" ? "refunded" : b.status === "awaiting_payment" ? `<b>not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : "not paid"}`
           : Number(b.deposit_amount) > 0
             ? `💵 ${peso(b.price)}: ${b.paid_at ? `deposit ${peso(b.deposit_amount)} paid ✅ · ${peso(b.price - b.deposit_amount)} cash` : b.status === "awaiting_payment" ? `<b>deposit ${peso(b.deposit_amount)} not paid yet</b> (pay by ${MB.fmtTime(b.pay_deadline)})` : `deposit ${peso(b.deposit_amount)} not paid`}`
-            : `💵 ${peso(b.price)} cash${b.payment_status === "paid" ? " · paid" : ""}`}</div>
+            : `💵 ${peso(b.price)} ${b.payment_status === "paid" || b.status === "completed" ? "· paid to your therapist" : ["cancelled", "declined"].includes(b.status) ? "" : `· pay your therapist after the massage (cash or their GCash)`}`}</div>
+        ${b.payment_method !== "gcash" && !(Number(b.deposit_amount) > 0) && ["confirmed", "on_the_way"].includes(b.status) ? `<div class="small muted">🛡️ Pay only after the massage. Never send money before your therapist arrives.</div>` : ""}
         ${b.status === "completed" && b.reviewed ? `<div class="small" style="margin-top:6px">⭐ You rated: <b style="color:#E0A100;letter-spacing:1px">${rv[b.id] ? "★".repeat(rv[b.id].stars) + "☆".repeat(5 - rv[b.id].stars) : "✅"}</b>${rv[b.id] && rv[b.id].comment ? `<div class="muted">“${esc(rv[b.id].comment)}”</div>` : ""}</div>` : ""}
         ${Number(b.refund_amount) > 0 ? `<div class="small">↩️ Refund ${peso(b.refund_amount)}: ${b.refund_status === "sent" ? "sent to your GCash ✅" : b.refund_status === "failed" ? "delayed, we're fixing it" : "processing"}${Number(b.cancel_fee) > 0 ? ` · cancellation fee ${peso(b.cancel_fee)}` : ""}</div>` : ""}
         ${b.spa_changed && b.status === "confirmed" ? `<div class="banner info state">The spa sent a different therapist: <b>${esc(b.therapist ? b.therapist.name : "")}</b>. If you don't want this, you can cancel for free before they leave.</div>` : ""}

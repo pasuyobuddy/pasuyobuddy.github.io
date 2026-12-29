@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.34">
+<link rel="stylesheet" href="style.css?v=2.35">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.34"></script>
-<script src="common.js?v=2.34"></script>
+<script src="config.js?v=2.35"></script>
+<script src="common.js?v=2.35"></script>
 <script>
 (function () {
   "use strict";
@@ -527,6 +527,37 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     };
   }
   const money2 = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: Number(n || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  // top-ups the therapists sent to our own GCash: checked by hand
+  async function topupClaims() {
+    const box = $("#tc"), d = await MB.rpc("mb_admin_topup_claims", {}, { quiet: true }).catch(() => null);
+    if (!d || !box) return;
+    const wait = d.claims.filter((c) => c.status === "waiting"), old = d.claims.filter((c) => c.status !== "waiting").slice(0, 8);
+    box.innerHTML = `<h2>GCash top-ups to check ${wait.length ? `<span class="badge pending">${wait.length}</span>` : ""}</h2>
+      <div class="card">
+        <div class="banner bad" style="margin-top:0">🛡️ <b>Open your own GCash first.</b> Add the money only when you see the same amount and reference number there. A screenshot can be fake.</div>
+        ${wait.map((c) => `<div class="list-item" data-c="${c.id}" data-t="${esc(c.therapist)}" data-m="${c.amount}" data-f="${esc(c.reference)}"><div class="row"><span class="grow"><b>${esc(c.therapist)}</b><div class="small muted">ref ${esc(c.reference)} · ${MB.fmtDate(c.created_at)}</div></span><b>${peso(c.amount)}</b></div>
+          <div class="btn-row" style="margin-top:8px"><button class="btn sm gold" data-tc="add">Money is there, add it</button><button class="btn sm danger" data-tc="no">Not received</button></div></div>`).join("") || `<p class="muted small">No top-ups waiting.</p>`}
+        ${old.length ? `<details><summary class="small muted">Checked before</summary>${old.map((c) => `<div class="list-item row"><span class="grow">${esc(c.therapist)}<div class="small muted">ref ${esc(c.reference)}${c.note ? " · " + esc(c.note) : ""}</div></span><b>${peso(c.amount)}</b> <span class="badge ${c.status === "added" ? "ok" : "bad"}">${c.status}</span></div>`).join("")}</details>` : ""}
+        <h3 style="margin:14px 0 4px">Our GCash for top-ups</h3><p class="small muted" style="margin:0">Only approved therapists see this, inside the app. Leave the number empty to turn it off.</p>
+        <label for="tg-num">GCash number</label><input id="tg-num" inputmode="tel" value="${esc(d.number)}" placeholder="0917 123 4567">
+        <label for="tg-name">Name on the GCash account</label><input id="tg-name" value="${esc(d.name)}">
+        <button class="btn sm" id="tg-save" style="margin-top:10px">Save</button></div>`;
+    $("#tg-save", box).onclick = (e) => MB.busy(e.target, async () => { await MB.rpc("mb_admin_topup_gcash", { p_number: $("#tg-num", box).value, p_name: $("#tg-name", box).value }); MB.toast("Saved ✅"); topupClaims(); }).catch(() => {});
+    box.onclick = async (e) => {
+      const a = e.target.dataset.tc; if (!a) return;
+      const x = e.target.closest("[data-c]"), id = Number(x.dataset.c);
+      try {
+        if (a === "add") {
+          if (!(await MB.confirm("Is the money in your GCash?", `${peso(x.dataset.m)} from ${x.dataset.t}, reference ${x.dataset.f}. Check the amount and the reference in your own GCash app.`, "Yes, add it"))) return;
+          await MB.rpc("mb_admin_topup_decide", { p_id: id, p_add: true, p_note: "" }); MB.toast("Added ✅ The therapist was told.");
+        } else {
+          const why = await MB.prompt("Top-up not received", "Tell the therapist why.", "e.g. We did not receive this amount", "Reject"); if (why == null) return;
+          await MB.rpc("mb_admin_topup_decide", { p_id: id, p_add: false, p_note: why }); MB.toast("Rejected. The therapist was told.");
+        }
+        route();
+      } catch (err) { /* message already shown */ }
+    };
+  }
   async function pMoney() {
     let d;
     try { d = await MB.rpc("mb_admin_wallets", {}, { quiet: true }); } catch (e) { return pMoneyOld(); }
@@ -534,12 +565,12 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     const st = await MB.rpc("mb_admin_settings", {}, { quiet: true }).catch(() => ({ settings: {} }));
     const min = Number(st.settings.wallet_min_balance || 0);
     const req = d.withdrawals.filter((w) => w.status === "requested");
-    setTimeout(() => { drawFin(); spaMoney(); }, 0);
+    setTimeout(() => { drawFin(); spaMoney(); topupClaims(); }, 0);
     view.innerHTML = `<h1>Money</h1>
       <p class="small muted">👛 Every therapist has a wallet. Commission on cash bookings is taken from it automatically when the massage is completed (free credit first).
       GCash earnings and cancellation fee shares are added to it. Therapists top up by GCash and ask for withdrawals here.
       <b style="color:var(--danger)">Red</b> = below ${peso(min)}, can't accept cash bookings.</p>
-      <div id="fin"></div><div id="spa-money"></div>
+      <div id="fin"></div><div id="spa-money"></div><div id="tc"></div>
       <h2>Withdrawal requests ${req.length ? `<span class="badge pending">${req.length}</span>` : ""}</h2>
       <div class="card" style="overflow-x:auto"><table class="t" id="wd"><thead><tr><th>Therapist</th><th>Amount</th><th>Send to GCash</th><th>Status</th><th></th></tr></thead><tbody>
       ${d.withdrawals.slice(0, 40).map((w) => `<tr data-w="${w.id}" data-amt="${w.amount}" data-n="${esc(w.name)}"><td>${esc(w.name)}<div class="small muted">${MB.fmtDate(w.created_at)}</div></td><td><b>${peso(w.amount)}</b></td>
