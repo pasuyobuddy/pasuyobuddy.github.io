@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.35">
+<link rel="stylesheet" href="style.css?v=2.36">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.35"></script>
-<script src="common.js?v=2.35"></script>
+<script src="config.js?v=2.36"></script>
+<script src="common.js?v=2.36"></script>
 <script>
 (function () {
   "use strict";
@@ -67,6 +67,26 @@
     b.innerHTML = u ? `<img src="${esc(u)}" alt="">` : UICON;
     const i = b.querySelector("img"); if (i) i.onerror = () => { b.classList.remove("has-photo"); b.innerHTML = UICON; };
   }
+  // ---------- Rewards: a voucher after some completed massages ----------
+  const loadRew = async () => { S.rew = MB.session ? await MB.rpc("mb_my_rewards", {}, { quiet: true }).catch(() => null) : null; return S.rew; };
+  const vOff = (v) => v.kind === "amount" ? peso(v.value) : Number(v.value) + "%";
+  const rewCard = () => {
+    const r = S.rew; if (!r) return "";
+    const left = Number(r.need) - Number(r.have), vs = r.vouchers || [];
+    if (!vs.length && !r.on) return "";
+    return `<div class="card" style="border:2px solid #F2B12D;background:#FFFBF0">${vs.map((v) => `<div class="row" style="margin-bottom:8px"><span style="font-size:26px">🎟️</span><div class="grow"><b style="color:var(--brand-dark)">${vOff(v)} voucher: ${esc(v.code)}</b>
+        <div class="small muted">${Number(v.min_price) > 0 ? `For massages of ${peso(v.min_price)} or more. ` : ""}${v.ends_at ? "Use it until " + MB.fmtDate(v.ends_at) + "." : ""}</div></div></div>`).join("")}
+      ${r.on ? `<div class="row"><span style="font-size:26px">🎁</span><div class="grow"><b style="color:var(--brand-dark)">${left > 0 ? `${left} more massage${left === 1 ? "" : "s"} to get a ${peso(r.amount)} voucher` : `Your next completed massage gives you a ${peso(r.amount)} voucher`}</b>
+        <div style="display:flex;gap:6px;margin:8px 0 6px" aria-label="${r.have} of ${r.need}">${Array.from({ length: Math.min(10, r.need) }, (_, i) => `<span style="flex:1;height:8px;border-radius:9px;background:${i < Math.round(r.have * Math.min(10, r.need) / r.need) ? "#12693F" : "#DDE7E0"}"></span>`).join("")}</div>
+        <div class="small muted">${r.have} of ${r.need} done. Only massages booked and completed in Mira Wellness${Number(r.min_price) > 0 ? `, ${peso(r.min_price)} or more,` : ""} count.</div></div></div>` : ""}</div>`;
+  };
+  const showRew = async (sel) => { await loadRew(); const el = $(sel); if (el) el.innerHTML = rewCard(); };
+  // tap your voucher instead of typing the code
+  const rewChips = async (sel, pick) => {
+    await loadRew(); const el = $(sel); if (!el || !S.rew || !(S.rew.vouchers || []).length) return;
+    el.innerHTML = `<div class="chips" style="margin-top:8px">${S.rew.vouchers.map((v) => `<button type="button" class="chip" data-vc="${esc(v.code)}">🎁 Use my ${vOff(v)} voucher</button>`).join("")}</div>`;
+    el.onclick = (e) => { const b = e.target.closest("[data-vc]"); if (b) { $("#b-code").value = b.dataset.vc; pick(); } };
+  };
   async function refreshMe() {
     if (!MB.session) { S.me = null; showName(); bell.classList.add("hide"); return null; }
     try {
@@ -199,7 +219,7 @@
         <label for="b-phone">Mobile number${me.verified ? " 🔒" : ""}</label>
         <input id="b-phone" type="tel" value="${esc(me.phone || "")}" placeholder="0917 123 4567" ${me.verified && me.phone ? "readonly" : ""}>
         <label for="b-notes">Notes (optional)</label><textarea id="b-notes" placeholder="e.g. gate code, pressure preference"></textarea>
-        <label for="b-code">🎟️ Voucher code (optional)</label><input id="b-code" placeholder="e.g. WELCOME100" autocapitalize="characters">
+        <label for="b-code">🎟️ Voucher code (optional)</label><input id="b-code" placeholder="e.g. WELCOME100" autocapitalize="characters"><div id="b-vch"></div>
       </div>
       ${online() ? `<h2>5. How will you pay?</h2><div class="card" id="a-pay">
         <button class="svc ${A.pay === "gcash" ? "on" : ""}" data-pay="gcash"><span class="grow">💙 GCash<div class="small muted" style="font-weight:400">Pay after a therapist accepts.</div></span></button>
@@ -233,6 +253,7 @@
     $("#a-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; A.dur = Number(b.dataset.dur); A.slot = null; $$("#a-dur .chip").forEach((c) => c.classList.toggle("on", c === b)); anyDurations().then(anySlots); };
     $("#a-dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; A.date = b.dataset.d; A.slot = null; $$("#a-dates .chip").forEach((c) => c.classList.toggle("on", c === b)); anySlots(); };
     $("#a-slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; A.slot = b.dataset.t; $$("#a-slots .chip").forEach((c) => c.classList.toggle("on", c === b)); };
+    rewChips("#b-vch", () => MB.toast("Voucher added ✅"));
     $("#a-gender").onchange = (e) => { A.gender = e.target.value; anySlots(); };
     $("#a-budget").onchange = (e) => { A.budget = e.target.value ? Number(e.target.value) : null; anySlots(); };
     const pb = $("#a-pay"); if (pb) pb.onclick = (e) => { const b = e.target.closest("[data-pay]"); if (!b) return; A.pay = b.dataset.pay; $$("#a-pay .svc").forEach((x) => x.classList.toggle("on", x === b)); };
@@ -651,7 +672,7 @@
         <textarea id="b-notes" placeholder="e.g., female therapist, gate code, pressure preference, pain areas">${esc(F.notes || "")}</textarea></div>
       <div class="card code-box"><label for="b-code" style="margin-top:0">🎟️ Voucher or promo code</label>
         <div class="row"><input id="b-code" class="grow" placeholder="e.g. WELCOME100" value="${esc(S.code || "")}" autocapitalize="characters"><button class="btn sm" id="b-code-go" type="button">Apply</button></div>
-        <div class="small" id="b-code-msg"></div></div>
+        <div class="small" id="b-code-msg"></div><div id="b-vch"></div></div>
       <button class="btn block pill-lg" id="b-next">Continue</button>`;
     $("#dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b || b.disabled) return; S.date = b.dataset.d; S.slot = null;
       $$("#dates .chip").forEach((x) => x.classList.toggle("on", x === b)); loadSlots(); };
@@ -694,6 +715,7 @@
     drawLoc();
     const adBox = $("#addons"); if (adBox) adBox.onchange = () => { S.addonSel = $$("#addons input:checked").map((x) => Number(x.dataset.ad)); getQuote(false); };
     $("#b-code-go").onclick = (e) => MB.busy(e.target, async () => { S.code = $("#b-code").value.trim().toUpperCase(); await getQuote(true); });
+    rewChips("#b-vch", () => $("#b-code-go").click());
     $("#b-code").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#b-code-go").click(); } };
     // Service Location folds away once it is filled in, so the page is not so long
     const locSum = () => { const ad = $("#b-addr").value.trim(), ar = $("#b-area").value, ph = $("#b-phone").value.trim(); $("#loc-sum").textContent = ad ? `${ad}, ${ar}${ph ? " · " + ph : ""}` : "Tap to add your address"; };
@@ -1016,9 +1038,11 @@
     view.innerHTML = `<h1 class="ttl">${MB.icons.cal.replace("<svg", '<svg width="28" height="28"')} My Bookings</h1>
       <div class="seg"><button data-tab="up" class="${bookTab === "up" ? "on" : ""}">Upcoming</button><button data-tab="now" class="${bookTab === "now" ? "on" : ""}">Ongoing<span id="now-n"></span></button><button data-tab="past" class="${bookTab === "past" ? "on" : ""}">Past</button></div>
       <div class="chips" id="ptabs" style="margin:10px 0 4px"></div>
+      <div id="rew"></div>
       <div id="blist"><div class="spinner"></div></div>`;
     $(".seg").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { bookTab = b.dataset.tab; pageBookings(); } };
     const [all, unread, reqs] = await Promise.all([MB.rpc("mb_my_bookings", { p_as: "customer" }), MB.loadUnread(), MB.rpc("mb_my_requests", {}, { quiet: true }).catch(() => [])]);
+    showRew("#rew");
     if (!$("#ptabs")) return;   // the person already left this page while it was loading
     const rv = {}, rids = all.filter((b) => b.status === "completed" && b.reviewed).map((b) => b.id);
     if (bookTab === "past" && rids.length) (await MB.rpc("mb_my_review_stars", { p_ids: rids }, { quiet: true }).catch(() => [])).forEach((x) => { rv[x.id] = x; });
@@ -1129,13 +1153,22 @@
       if (a === "rate") rate(id);
     };
   }
-  function rate(id) {
-    let stars = 5;
+  async function rate(id) {
+    let stars = 5, asked = null;
+    if (!S.rew) await loadRew();   // null = the server does not have the private question yet
     const body = MB.modal("Rate your massage", `<div class="star-pick center">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="on">★</button>`).join("")}</div>
       <label>Comment (optional)</label><textarea id="r-c" placeholder="How was your massage?"></textarea>
+      ${S.rew ? `<div class="card" style="background:#F3F7F4;margin:14px 0 0;box-shadow:none"><b class="small">🔒 Private question (optional)</b>
+        <div class="small" style="margin:4px 0 8px">Did your therapist ask you to book or pay outside the app next time?</div>
+        <div class="btn-row" id="r-out"><button type="button" class="btn sm light" data-o="0">No</button><button type="button" class="btn sm light" data-o="1">Yes</button></div>
+        <textarea id="r-on" class="hide" maxlength="500" placeholder="What happened? (optional)" style="margin-top:8px"></textarea>
+        <div class="small muted" style="margin-top:8px">Only Mira Wellness sees this. Your therapist does not.</div></div>` : ""}
       <button class="btn block" id="r-go" style="margin-top:12px">Submit</button>`);
     $(".star-pick", body).onclick = (e) => { const n = Number(e.target.dataset.n); if (!n) return; stars = n; $$(".star-pick button", body).forEach((b) => b.classList.toggle("on", Number(b.dataset.n) <= n)); };
+    const ro = $("#r-out", body);
+    if (ro) ro.onclick = (e) => { const b = e.target.closest("[data-o]"); if (!b) return; asked = b.dataset.o === "1"; $$("button", ro).forEach((x) => x.classList.toggle("light", x !== b)); $("#r-on", body).classList.toggle("hide", !asked); };
     $("#r-go", body).onclick = (e) => MB.busy(e.target, async () => {
+      if (asked !== null) await MB.rpc("mb_outside_answer", { p_booking: id, p_asked: asked, p_note: $("#r-on", body).value.trim() }, { quiet: true }).catch(() => {});
       await MB.rpc("mb_submit_review", { p_booking: id, p_stars: stars, p_comment: $("#r-c").value.trim() });
       MB.closeModal(); MB.toast("Thank you for your review! ⭐"); pageBookings();
     });
@@ -1240,11 +1273,13 @@
     if (sub === "profile") return accProfile(me);
     if (sub === "places") return accPlaces(me);
     if (sub === "settings") return accSettings(me);
+    setTimeout(() => showRew("#rew"), 0);
     const lock = !!me.verified;
     const row = (ic, title, sub2, tail, attr, tag) => `<${tag || "div"} class="lr" ${attr || ""}><span class="lr-ic">${ic}</span><div class="grow"><b>${title}</b>${sub2 ? `<div class="small muted">${sub2}</div>` : ""}</div>${tail === undefined ? `<span class="chev">${AI.chev}</span>` : tail}</${tag || "div"}>`;
     const granted = MB.pushSupported() && Notification.permission === "granted";
     view.innerHTML = `<div class="acct-head"><div class="wm">${MB.LOTUS_GREEN || MB.LOTUS}</div><h1>My Account</h1><p>Manage your account information</p></div>
       ${me.blocked ? `<div class="banner bad">Your account cannot make bookings right now. Please contact support.</div>` : ""}
+      <div id="rew"></div>
       <div class="lrs">
         ${row(AI.user, esc(me.full_name || "My profile"), [me.email, me.phone, me.area].filter(Boolean).map(esc).join(" · ") + (lock ? " · 🔒 verified" : "") || "Tap to add your details", undefined, 'href="#account/profile"', "a")}
         ${row(AI.star, "Favorite Places", "Save frequently used addresses (office, condo, family).", undefined, 'href="#account/places"', "a")}

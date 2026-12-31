@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.35">
+<link rel="stylesheet" href="style.css?v=2.36">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.35"></script>
-<script src="common.js?v=2.35"></script>
+<script src="config.js?v=2.36"></script>
+<script src="common.js?v=2.36"></script>
 <script>
 (function () {
   "use strict";
@@ -776,6 +776,9 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["referral_reward", "Referral reward as wallet credit (₱), only when the line above is 0", "150"],
            ["referral_bookings", "Reward after the new therapist served … different customers", "3"], ["referral_days", "Referral credit expires after … days", "30"],
            ["referral_monthly_max", "Most wallet credit rewards one therapist can earn per month", "10"],
+           ["loyalty_on", "Customer reward voucher: 1 = on, 0 = off", "1"], ["loyalty_need", "Voucher after every … completed massages", "5"], ["loyalty_amount", "Voucher amount (₱)", "100"],
+           ["loyalty_days", "Voucher expires after … days", "90"], ["loyalty_min_price", "Only massages of ₱… or more count, and the voucher needs this price", "500"],
+           ["repeat_on", "Lower commission when the same customer books the same therapist again: 1 = on, 0 = off", "1"], ["repeat_pct", "Commission for a repeat customer (%)", "5"],
            ["single_device", "Therapists: one phone at a time (new login logs out the old phone): 1 = on, 0 = off", "1"]]
           .map(([k, l, dflt]) => `<label>${esc(l)}</label><div class="row"><input data-k2="${k}" value="${esc(s[k] ?? dflt)}" class="grow"><button class="btn sm light" data-save3="${k}">Save</button></div>`).join("")}
         <div class="hint">These fees are about the CUSTOMER cancelling. For the THERAPIST cancelling an accepted booking: more than 24 h before = warning, within 24 h = 1 strike, within 3 h or "on the way" = 2 strikes. No money is taken from the therapist.</div></div>
@@ -793,7 +796,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
-      MB.busy(e.target, async () => { await MB.rpc(/^founder_|^referral_free/.test(k) ? "mb_admin_save_offer" : "mb_admin_save_setting2", { p_key: k, p_value: $(`[data-k2="${k}"]`).value.trim() }); MB.toast("Saved ✅"); }).catch(() => {}); };
+      MB.busy(e.target, async () => { await MB.rpc(/^loyalty_|^repeat_/.test(k) ? "mb_admin_save_reward" : /^founder_|^referral_free/.test(k) ? "mb_admin_save_offer" : "mb_admin_save_setting2", { p_key: k, p_value: $(`[data-k2="${k}"]`).value.trim() }); MB.toast("Saved ✅"); }).catch(() => {}); };
     $("#set").onclick = async (e) => {
       const k = e.target.dataset.save; if (!k) return;
       await MB.busy(e.target, () => MB.rpc("mb_admin_save_setting", { p_key: k, p_value: $(`[data-k="${k}"]`).value.trim() })); MB.toast("Saved ✅");
@@ -841,6 +844,15 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     let list; try { list = await MB.rpc("mb_admin_reports", {}, { quiet: true }); } catch (e) { if (!/mb_admin_reports/.test(MB.errMsg(e))) throw e;
       view.innerHTML = `<h1>Reports</h1><div class="banner">Run the v1.55 database update first, then open this page again.</div>`; return; }
     repCount(list);
+    const out = await MB.rpc("mb_admin_outside", {}, { quiet: true }).catch(() => null);
+    const outCard = (x) => `<div class="card" data-out="${x.booking_id}"><div class="row"><b class="grow">${esc(x.therapist || "(deleted therapist)")}</b><span class="badge ${x.checked ? "ok" : "pending"}">${x.checked ? "Checked" : "New"}</span></div>
+        <div class="small" style="margin-top:4px">Customer <b>${esc(x.customer || "(deleted account)")}</b> · booking #${x.booking_id} · ${esc(x.type_name)} · ${MB.fmtWhen(x.start_at)}</div>
+        ${x.note ? `<div class="banner info" style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</div>` : `<div class="small muted">No details written.</div>`}
+        <div class="small">${x.customers_yes} different customer${Number(x.customers_yes) === 1 ? "" : "s"} said Yes about this therapist (${x.answers} answer${Number(x.answers) === 1 ? "" : "s"} in total).</div>
+        ${x.checked ? (x.admin_note ? `<div class="small muted">Your note: ${esc(x.admin_note)}</div>` : "") : `<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-oc>✅ Mark checked</button></div>`}</div>`;
+    const outHtml = !out ? "" : `<h3>🔎 Asked to book outside the app (${out.list.filter((x) => !x.checked).length} new)</h3>
+      <p class="small muted">Private answers of customers: ${out.yes} Yes of ${out.answers}. One answer is not proof. Hear both sides before you give a strike, and don't tell the therapist which customer said it.</p>
+      ${out.list.map(outCard).join("") || `<div class="empty"><p>Nobody said Yes 🎉</p></div>`}`;
     const open = list.filter((x) => x.status === "open"), done = list.filter((x) => x.status !== "open");
     const tel = (p) => p ? ` (<a href="tel:${esc(p)}">${esc(p)}</a>)` : "";
     const card = (x) => { const b = x.booking, late = x.status === "open" && new Date(x.due_at) < new Date();
@@ -853,8 +865,15 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         ${x.status === "open" ? `<textarea class="rep-t" maxlength="1000" placeholder="Write your answer. The ${x.role} will see it." style="margin-top:8px"></textarea><div class="btn-row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm light" data-rs="0">💬 Send answer</button><button class="btn sm" data-rs="1">✅ Send and mark solved</button></div>` : ""}</div>`; };
     view.innerHTML = `<h1>Reports</h1><p class="small muted">Problems sent by customers and therapists. Try to solve each one within 7 days.</p>
       <h3>Open (${open.length})</h3>${open.length ? open.map(card).join("") : `<div class="empty"><p>No open reports 🎉</p></div>`}
+      ${outHtml}
       ${done.length ? `<h3>Solved (last 50)</h3>${done.map(card).join("")}` : ""}`;
     view.onclick = async (e) => {
+      if (e.target.dataset.oc != null) {
+        const bid = Number(e.target.closest("[data-out]").dataset.out);
+        const why = await MB.prompt("Mark as checked", "Write what you did. Only Admin sees it.", "e.g. Talked to the therapist, first warning", "Save"); if (why == null) return;
+        try { await MB.rpc("mb_admin_outside_check", { p_booking: bid, p_note: why }); } catch (x) { return; }
+        MB.toast("Saved ✅"); return pReports();
+      }
       const rs = e.target.dataset.rs; if (rs == null) return;
       const el = e.target.closest("[data-rep]"), reply = el.querySelector(".rep-t").value.trim();
       if (reply.length < 3) return MB.toast("Please write an answer first.", true);
