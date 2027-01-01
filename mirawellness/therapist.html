@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.36">
+<link rel="stylesheet" href="style.css?v=2.38">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.36"></script>
-<script src="common.js?v=2.36"></script>
+<script src="config.js?v=2.38"></script>
+<script src="common.js?v=2.38"></script>
 <script>
 (function () {
   "use strict";
@@ -126,7 +126,7 @@
         <li>Customer pays you cash or by GCash. You pay Mira Wellness the small commission.</li></ol></div>
       ${MB.setRow("spa", "Customer mode", "Looking for a massage? Book one here", `<button class="btn sm light" data-to-cust>Switch</button>`)}
       <div class="spa-only hide">${MB.setRow("therapist", "I own a spa", "Bring your own team of therapists.", `<button class="btn sm light" data-to-spa>Open</button>`)}</div>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
+      <div class="foot-links"><a href="faq.html#therapists">FAQ</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
     MB.spaOnly();
     MB.renderAuth($("#auth"), { title: "Therapist login", onDone: async () => { try { localStorage.removeItem("mb_kicked"); } catch (e) {} S.me = null; await MB.getSession(); await deviceGuard(true); await route(); MB.enablePush(false); } });
     spaHello();
@@ -1144,6 +1144,7 @@
           ${isNew ? "" : `<button class="lr hide" type="button" id="t-spa"><span class="lr-ic">${IC.user}</span><div class="grow"><b>Join a spa team</b><div class="small muted">Use the code from your spa.</div></div><span class="chev">${IC.chev}</span></button>`}
           <button class="lr" type="button" data-to-cust><span class="lr-ic">${IC.spa}</span><div class="grow"><b>Customer mode</b><div class="small muted">Book a massage for yourself. Same login.</div></div><span class="chev">${IC.chev}</span></button>
           <button class="lr spa-only hide" type="button" data-to-spa><span class="lr-ic">${IC.spa}</span><div class="grow"><b>I own a spa</b><div class="small muted">Bring your own team of therapists.</div></div><span class="chev">${IC.chev}</span></button>
+          <a class="lr" href="faq.html#therapists"><span class="lr-ic">${IC.note}</span><div class="grow"><b>FAQ</b><div class="small muted">Quick answers for therapist partners</div></div><span class="chev">${IC.chev}</span></a>
           <button class="lr" type="button" id="t-pw"><span class="lr-ic">${IC.key}</span><div class="grow"><b>Change Password</b><div class="small muted">Update your account password.</div></div><span class="chev">${IC.chev}</span></button>
           ${!isNew && t.status === "approved" ? `<button class="lr" type="button" id="t-refer"><span class="lr-ic">🤝</span><div class="grow"><b>Refer a therapist</b><div class="small muted">Share your code and earn a reward.</div></div><span class="chev">${IC.chev}</span></button>` : ""}
           <button class="lr" type="button" id="t-rep"><span class="lr-ic">${IC.help}</span><div class="grow"><b>Report a problem</b><div class="small muted">Tell us and see our answers.</div></div><span class="chev">${IC.chev}</span></button>

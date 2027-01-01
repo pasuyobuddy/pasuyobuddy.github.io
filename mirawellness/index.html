@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.36">
+<link rel="stylesheet" href="style.css?v=2.38">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.36"></script>
-<script src="common.js?v=2.36"></script>
+<script src="config.js?v=2.38"></script>
+<script src="common.js?v=2.38"></script>
 <script>
 (function () {
   "use strict";
@@ -328,6 +328,7 @@
       <p class="small" style="margin:0 0 8px"><b>How it works:</b> choose a massage, therapist, date and time on our website or app. You see the total price in Philippine Pesos (₱) before you book. An independent therapist then comes to your home.</p>
       <p class="small" style="margin:0 0 8px"><b>Payments:</b> you pay per booking. There are no subscriptions and no recurring payments.</p>
       <p class="small" style="margin:0 0 8px"><b>Refunds:</b> see our <a href="refund.html">Refund &amp; Cancellation Policy</a>.</p>
+      <p class="small" style="margin:0 0 8px"><b>Questions?</b> Read our <a href="faq.html">FAQ</a>.</p>
       <p class="small" style="margin:0"><b>Contact:</b> Mira Wellness, operated by Printspire Digital Printing Service<br>Pasig City, Metro Manila, Philippines<br>Email: <a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a><br>Facebook: <a href="https://www.facebook.com/profile.php?id=61579131244778" target="_blank" rel="noopener">Mira Wellness spa</a></p></div>`;
   async function pageHome() {
     const f = S.filters;
@@ -353,7 +354,7 @@
       <div class="sec-head" id="svc-head"><h2>Our Wellness Services</h2>${f.type != null ? `<a href="#" id="svc-all">View All →</a>` : ""}</div>
       <div class="svc-list" id="svc-grid"><div class="spinner"></div></div>
       <div class="feel"><span class="lf">${MB.typeIcon("*all")}</span><div><b>Relax. Rejuvenate. Feel Better.</b><br><span>Your wellness is our priority.</span></div></div>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}`;
+      <div class="foot-links"><a href="faq.html">FAQ</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}`;
     const pickType = (id) => { f.type = id === "" || id == null ? null : Number(id); pageHome(); };
     $("#type-chips").onclick = (e) => {
       if (e.target.closest("#t-more")) {
@@ -1264,7 +1265,7 @@
       view.innerHTML = `${MB.setupBanner()}<div class="hero2"><div class="txt"><h1>Your wellness, our priority</h1><div class="line"></div><p>Log in to book trusted therapists at home.</p></div></div><div class="card" id="auth"></div>
         ${MB.setRow("therapist", "Therapist mode", "Give massages and earn with Mira Wellness", `<button class="btn sm light" id="to-ther">Switch</button>`)}
         <div class="spa-only hide">${MB.setRow("spa", "I own a spa", "Bring your own team of therapists.", `<button class="btn sm light" data-to-spa>Open</button>`)}</div>
-        <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
+        <div class="foot-links"><a href="faq.html">FAQ</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>`;
       $("#to-ther").onclick = () => MB.switchTo("therapist"); MB.spaOnly();
       if (MB.configured) MB.renderAuth($("#auth"), { title: "Welcome to Mira Wellness", subtitle: "Log in or create an account to book.", onDone: async () => { await refreshMe(); route(); } });
       return;
@@ -1305,6 +1306,7 @@
     $("#a-rep").onclick = () => MB.reportProblem("customer");
     $("#a-help").onclick = () => { const ph = S.settings.support_phone, em = S.settings.support_email || "pasuyolabs@gmail.com";
       MB.modal("Help & Support", `<p class="small muted">We're happy to help with bookings, payments and your account.</p><div class="lrs">
+        <a class="lr" href="faq.html"><span class="lr-ic">${AI.note}</span><div class="grow"><b>FAQ</b><div class="small muted">Quick answers to common questions</div></div><span class="chev">${AI.chev}</span></a>
         ${ph ? `<a class="lr" href="tel:${esc(ph)}"><span class="lr-ic">${AI.help}</span><div class="grow"><b>Call us</b><div class="small muted">${esc(ph)}</div></div></a>` : ""}
         <a class="lr" href="mailto:${esc(em)}"><span class="lr-ic">${MB.li.mail}</span><div class="grow"><b>Email us</b><div class="small muted">${esc(em)}</div></div></a></div>`); };
     $("#p-out").onclick = () => MB.logout();
@@ -1398,7 +1400,7 @@
       <div id="m-spa-box" class="hide"><div style="height:12px"></div><button class="btn block outline" id="m-spa" style="min-height:64px;font-size:17px">I own a spa</button></div>
       <div id="m-svc" style="text-align:left;margin-top:26px"><h2>Our Services and Prices</h2><p class="small muted" style="margin:0 0 10px">Prices are in Philippine Pesos (₱). Each therapist sets their own price, so you see the lowest price here and the full total before you book.</p><div class="svc-list" id="m-list">${["Hilot", "Swedish", "Shiatsu", "Thai", "Deep Tissue", "Foot Reflexology", "Therapeutic", "Lymphatic", "Pre-natal"].map((n) => svcTile({ id: "", name: n })).join("")}</div></div>
       <p class="small" id="m-price" style="margin-top:6px"></p>
-      <div class="foot-links"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}
+      <div class="foot-links"><a href="faq.html">FAQ</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="delete-account.html">Delete account</a></div>${BIZ}
     </div>`;
     $("#m-cust").onclick = () => { MB.setMode("customer"); $(".nav").classList.remove("hide"); init2(); };
     $("#m-ther").onclick = () => MB.switchTo("therapist");

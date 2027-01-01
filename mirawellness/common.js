@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.36";
+  MB.version = C.appVersion || "2.38";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -520,8 +520,8 @@
   // ---------- Read Terms / Privacy / Refund / Letter INSIDE the app ----------
   // Opening them as a separate page made the app jump out and lose what the person typed.
   // Now they open on top of the current screen; Close or the phone's Back button returns.
-  const DOC_PAGES = { "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
-  MB.showDoc = async (page) => {
+  const DOC_PAGES = { "faq.html": "Frequently Asked Questions", "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
+  MB.showDoc = async (page, part) => {
     MB.closeDoc(true);
     const wrap = document.createElement("div");
     wrap.className = "doc-sheet"; wrap.id = "mb-doc";
@@ -541,8 +541,13 @@
       const html = new DOMParser().parseFromString(await res.text(), "text/html");
       const main = html.querySelector("main.doc") || html.querySelector(".loi") || html.querySelector("main");
       main.querySelectorAll(".doc-links, .no-print, .howto, script").forEach((n) => n.remove());
+      // Cloudflare hides email addresses in the page ("[email protected]") and its own script does not run in here: write them back
+      const unhide = (h) => { let r = ""; for (let i = 2; i < h.length; i += 2) r += String.fromCharCode(parseInt(h.substr(i, 2), 16) ^ parseInt(h.substr(0, 2), 16)); return r; };
+      main.querySelectorAll("[data-cfemail]").forEach((n) => { n.replaceWith(unhide(n.getAttribute("data-cfemail"))); });
+      main.querySelectorAll('a[href*="/cdn-cgi/l/email-protection#"]').forEach((n) => { n.setAttribute("href", "mailto:" + unhide(n.getAttribute("href").split("#")[1])); });
       body.innerHTML = main.innerHTML;
       body.scrollTop = 0;
+      const to = part && body.querySelector("#" + part); if (to) to.scrollIntoView();   // e.g. faq.html#therapists
     } catch (e) {
       body.innerHTML = `<div class="empty">Could not open the document. Please check your internet and try again.</div>`;
     }
@@ -560,7 +565,7 @@
     if (!DOC_PAGES[page]) return;
     // inside an open document, links to another document just switch to it
     e.preventDefault(); e.stopPropagation();
-    MB.showDoc(page);
+    MB.showDoc(page, ((a.getAttribute("href") || "").split("#")[1] || "").replace(/[^\w-]/g, ""));
   }, true);
 
   // ---------- Terms agreement (required for every account) ----------
