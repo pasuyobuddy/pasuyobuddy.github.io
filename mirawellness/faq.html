@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ – Mira Wellness</title>
+<meta name="description" content="Answers about booking a home service massage in Metro Manila with Mira Wellness, and about joining as a therapist partner.">
+<meta name="theme-color" content="#0F5A45">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=2.37">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="./"><span class="mark"><img src="icon-192.png" alt=""></span><span>Mira Wellness<small>Massage &amp; Wellness</small></span></a>
+</div></header>
+<main class="wrap doc">
+<h1>Frequently Asked Questions</h1>
+<p class="muted small">Tap a question to see the answer.</p>
+
+<h2 id="customers">For customers</h2>
+<details class="faq"><summary>What is Mira Wellness?</summary><p>Mira Wellness is an online platform for booking home service massage in Metro Manila. You choose an independent therapist, and they come to your home.</p></details>
+<details class="faq"><summary>How do I book?</summary><p>Choose a massage, therapist, date and time, then send your request. Your booking is confirmed when the therapist accepts.</p></details>
+<details class="faq"><summary>How much is a massage?</summary><p>Therapists set their own prices. You see the total price, including any transportation fee, before you book.</p></details>
+<details class="faq"><summary>How do I pay?</summary><p>Pay your therapist after the massage, in cash or to their own GCash if you both agree. No deposit is needed. <b>Never send money before the therapist arrives.</b></p></details>
+<details class="faq"><summary>How early should I book?</summary><p>At least 2 hours before the massage, and up to 14 days ahead.</p></details>
+<details class="faq"><summary>Are the therapists checked?</summary><p>Yes. We review their ID and documents before we approve them. Their profile also shows if we have checked their NBI Clearance and NC II massage certificate.</p></details>
+<details class="faq"><summary>Can I cancel my booking?</summary><p>Yes. It is free before the therapist accepts, or more than <span data-s="cancel_early_hours">24</span> hours before the start. Later cancellations may have a fee. See our <a href="refund.html">Refund &amp; Cancellation Policy</a>.</p></details>
+<details class="faq"><summary>What if the therapist is late or does not arrive?</summary><p>Open your booking, tap <b>Report a problem</b> and choose "Therapist was late or did not come". If the therapist is more than 30 minutes late, you can cancel for free. Please report it before you cancel, so we can check that no fee is charged.</p></details>
+<details class="faq"><summary>Is this medical treatment?</summary><p>No. Massage is for relaxation and general wellness. If you are pregnant or have a health condition, ask your doctor first and tell your therapist before the massage.</p></details>
+<details class="faq"><summary>Do you allow sexual services?</summary><p>No, never. Anyone who asks for or offers them is permanently removed from Mira Wellness.</p></details>
+
+<h2 id="therapists">For therapist partners</h2>
+<details class="faq"><summary>How do I join as a therapist partner?</summary><p>Create an account on our <a href="therapist.html">therapist page</a>, fill in your profile and upload your valid ID. Joining is free.</p></details>
+<details class="faq"><summary>How long does approval take?</summary><p>Usually 1 to 2 days after you send your complete documents.</p></details>
+<details class="faq"><summary>Do I need a massage certificate?</summary><p>No, the NC II certificate is optional. If you have one, customers see a check mark on your profile after we review it.</p></details>
+<details class="faq"><summary>Who sets my prices and schedule?</summary><p>You do. You choose your services, your prices and the days you are available.</p></details>
+<details class="faq"><summary>How do I get paid?</summary><p>The customer pays you directly after the massage. Mira Wellness takes a small commission from your wallet in the app.</p></details>
+<details class="faq"><summary>Am I an employee of Mira Wellness?</summary><p>No. You are an independent partner. You decide which bookings to accept.</p></details>
+
+<h2>Still have a question?</h2>
+<p>Email us at <a href="mailto:pasuyolabs@gmail.com">pasuyolabs@gmail.com</a>. If it is about a booking, please include your booking number.</p>
+<p class="doc-links small"><a href="terms.html">Terms &amp; Conditions</a> · <a href="privacy.html">Privacy Policy</a> · <a href="refund.html">Refund &amp; Cancellation</a> · <a href="./">Book a massage</a></p>
+</main>
+<script src="config.js?v=2.37"></script>
+<script>
+// show the live numbers from the admin settings (the written numbers are the fallback)
+(async () => { try { const C = self.MB_CONFIG || {}; if (!C.supabaseUrl) return;
+  const res = await fetch(C.supabaseUrl + "/rest/v1/rpc/mb_public_settings", { method: "POST", headers: { apikey: C.supabaseAnonKey, Authorization: "Bearer " + C.supabaseAnonKey, "Content-Type": "application/json" }, body: "{}" });
+  const st = await res.json();
+  document.querySelectorAll("[data-s]").forEach((el) => { const v = Number(st[el.dataset.s]); if (!isNaN(v) && st[el.dataset.s] != null) el.textContent = String(el.dataset.inv ? 100 - v : v); });
+} catch (e) {} })();
+</script>
+</body>
+</html>

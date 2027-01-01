@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.36";
+  MB.version = C.appVersion || "2.37";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -520,8 +520,8 @@
   // ---------- Read Terms / Privacy / Refund / Letter INSIDE the app ----------
   // Opening them as a separate page made the app jump out and lose what the person typed.
   // Now they open on top of the current screen; Close or the phone's Back button returns.
-  const DOC_PAGES = { "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
-  MB.showDoc = async (page) => {
+  const DOC_PAGES = { "faq.html": "Frequently Asked Questions", "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
+  MB.showDoc = async (page, part) => {
     MB.closeDoc(true);
     const wrap = document.createElement("div");
     wrap.className = "doc-sheet"; wrap.id = "mb-doc";
@@ -543,6 +543,7 @@
       main.querySelectorAll(".doc-links, .no-print, .howto, script").forEach((n) => n.remove());
       body.innerHTML = main.innerHTML;
       body.scrollTop = 0;
+      const to = part && body.querySelector("#" + part); if (to) to.scrollIntoView();   // e.g. faq.html#therapists
     } catch (e) {
       body.innerHTML = `<div class="empty">Could not open the document. Please check your internet and try again.</div>`;
     }
@@ -560,7 +561,7 @@
     if (!DOC_PAGES[page]) return;
     // inside an open document, links to another document just switch to it
     e.preventDefault(); e.stopPropagation();
-    MB.showDoc(page);
+    MB.showDoc(page, ((a.getAttribute("href") || "").split("#")[1] || "").replace(/[^\w-]/g, ""));
   }, true);
 
   // ---------- Terms agreement (required for every account) ----------
