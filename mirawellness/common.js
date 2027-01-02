@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.39";
+  MB.version = C.appVersion || "2.40";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -248,7 +248,7 @@
   MB.$ = (s, el) => (el || document).querySelector(s);
   MB.$$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   MB.esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  MB.peso = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 0 });
+  MB.peso = (n) => "₱" + (Math.round(Number(n || 0) * 100) / 100).toLocaleString("en-PH", Math.round(Number(n || 0) * 100) % 100 ? { minimumFractionDigits: 2 } : {});
   const TZ = "Asia/Manila";
   MB.fmtWhen = (iso) => new Date(iso).toLocaleString("en-PH", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   MB.fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-PH", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
