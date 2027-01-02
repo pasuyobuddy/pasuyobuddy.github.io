@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F5A45">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.38">
+<link rel="stylesheet" href="style.css?v=2.39">
 <style>
   .wrap, .top-in { max-width: 980px; }
   .wrap { padding-bottom: 40px; }
@@ -32,8 +32,8 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.38"></script>
-<script src="common.js?v=2.38"></script>
+<script src="config.js?v=2.39"></script>
+<script src="common.js?v=2.39"></script>
 <script>
 (function () {
   "use strict";
@@ -765,6 +765,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
            ["noshow_fee_pct", "Confirmed customer no-show fee (%)", "100"],
            ["unpaid_pause_1_min", "Unpaid accepted bookings (limit above): 1st pause lasts … minutes", "30"], ["unpaid_pause_2_min", "2nd pause lasts … minutes", "60"], ["unpaid_pause_3_min", "3rd pause and after lasts … minutes (1440 = 1 day)", "1440"],
            ["unpaid_pause_reset_days", "Pause count starts again after … days without a new pause", "30"], ["noshow_pause_days", "Repeated no-shows: pause lasts … days", "7"],
+           ["late_free_min", "Therapist is late (traffic): the customer can cancel for free after … minutes (15 to 300)", "60"],
            ["noshow_wait_min", "Therapist must wait … minutes after arriving before reporting a no-show", "15"], ["dispute_hours", "Customer can dispute a no-show claim for … hours (then auto decision)", "24"],
            ["arrival_radius_m", "GPS check: arrival counts if within … metres of the customer's saved point", "150"],
            ["customer_noshow_limit", "Pause a customer's new requests after … approved no-shows (60 days)", "2"], ["false_claim_strike_after", "Therapist strike after … rejected no-show claims (30 days, first ones get a warning)", "2"], ["fee_therapist_share_pct", "Therapist's share of those fees (%, Mira Wellness keeps the rest)", "80"],
@@ -796,7 +797,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
     drawGeo();
     $("#cn-sw").onchange = (e) => MB.rpc("mb_admin_save_setting2", { p_key: "show_commission_note", p_value: e.target.checked ? "1" : "0" }).then(() => MB.toast(e.target.checked ? "Commission note ON ✅" : "Commission note OFF")).catch(() => { e.target.checked = !e.target.checked; });
     $("#relset").onclick = (e) => { const k = e.target.dataset.save3; if (!k) return;
-      MB.busy(e.target, async () => { await MB.rpc(/^loyalty_|^repeat_/.test(k) ? "mb_admin_save_reward" : /^founder_|^referral_free/.test(k) ? "mb_admin_save_offer" : "mb_admin_save_setting2", { p_key: k, p_value: $(`[data-k2="${k}"]`).value.trim() }); MB.toast("Saved ✅"); }).catch(() => {}); };
+      MB.busy(e.target, async () => { await MB.rpc(/^loyalty_|^repeat_/.test(k) ? "mb_admin_save_reward" : /^founder_|^referral_free/.test(k) ? "mb_admin_save_offer" : k === "late_free_min" ? "mb_admin_save_late" : "mb_admin_save_setting2", { p_key: k, p_value: $(`[data-k2="${k}"]`).value.trim() }); MB.toast("Saved ✅"); }).catch(() => {}); };
     $("#set").onclick = async (e) => {
       const k = e.target.dataset.save; if (!k) return;
       await MB.busy(e.target, () => MB.rpc("mb_admin_save_setting", { p_key: k, p_value: $(`[data-k="${k}"]`).value.trim() })); MB.toast("Saved ✅");
@@ -943,6 +944,7 @@ on conflict do nothing;</pre><p class="small">Then refresh this page.</p><button
         <tr><td>Customer cancels when the therapist is on the way</td><td>${p(100 - fo)} = ${pe(ex * (100 - fo) / 100)}</td><td>${p(fo)} = ${pe(ex * fo / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
         <tr><td>Customer no-show (approved: therapist arrived, waited ${n("noshow_wait_min", 15)} min, tried to contact)</td><td>${p(100 - fn)} = ${pe(ex * (100 - fn) / 100)}</td><td>${p(fn)} = ${pe(ex * fn / 100)}</td><td>Therapist ${p(sh)}, Mira ${p(100 - sh)}</td></tr>
         <tr><td>Therapist cancels after the customer paid</td><td>100%, kept <b>${n("refund_hold_min", 120)} min</b> so the customer can rebook instantly, then auto refund</td><td>No fee. The therapist gets a warning or strikes</td><td>Nothing is taken from the therapist's wallet</td></tr>
+        <tr><td>Therapist more than ${MB.minsText(n("late_free_min", 60))} late and has not tapped "I've arrived": customer taps "Therapist didn't arrive"</td><td>100%</td><td>No fee</td><td>A report opens in <a href="#reports">Reports</a>. Admin decides about strikes</td></tr>
         </tbody></table><p class="small muted">Customers cancelling cash bookings must do it ${n("cancel_hours", 3)}+ hours before the start (otherwise call the therapist).</p></div>
       <div class="card"><h3>2b. Arrival and no-show review</h3><ul class="small" style="line-height:1.7;padding-left:18px">
         <li>The therapist taps <b>I've arrived</b>. Their GPS point is saved <b>once</b> (no tracking) and the customer is told. If the customer saved a location, the distance is checked (<b>${n("arrival_radius_m", 150)} m</b>).</li>

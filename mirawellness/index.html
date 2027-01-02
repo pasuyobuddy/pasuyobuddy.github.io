@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.38">
+<link rel="stylesheet" href="style.css?v=2.39">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.38"></script>
-<script src="common.js?v=2.38"></script>
+<script src="config.js?v=2.39"></script>
+<script src="common.js?v=2.39"></script>
 <script>
 (function () {
   "use strict";
@@ -991,6 +991,14 @@
     const g = (k, d) => Number(S.settings[k] ?? d);
     return { eh: g("cancel_early_hours", 24), lh: g("cancel_late_hours", 3), early: g("cancel_fee_early_pct", 0), mid: g("cancel_fee_accepted_pct", 25), late: g("cancel_fee_late_pct", 50), way: g("cancel_fee_onway_pct", 75), ns: g("noshow_fee_pct", 100) };
   }
+  // the therapist is late: when may the customer cancel for free? (0 = not for this booking, or SQL v1.63 is not run yet)
+  const lateFrom = (b) => ["confirmed", "on_the_way"].includes(b.status) && !b.arrived_at && Number(S.settings.late_free_min) > 0 ? new Date(b.start_at).getTime() + Number(S.settings.late_free_min) * 60e3 : 0;
+  const isLate = (b) => { const t = lateFrom(b); return t > 0 && Date.now() >= t; };
+  const lateBox = (b) => { const t = lateFrom(b), who = esc(b.therapist ? b.therapist.name : "Your therapist");
+    if (!t || Date.now() < new Date(b.start_at).getTime()) return "";
+    return Date.now() < t ? `<div class="banner info state">🚗 ${who} may be in traffic. Please check the chat. If they are not there by <b>${MB.fmtTime(new Date(t).toISOString())}</b>, you can cancel for free.</div>`
+      : `<div class="banner state">⏰ ${who} is more than ${MB.minsText(Number(S.settings.late_free_min))} late. You can cancel for free, or keep waiting.
+          <div style="margin-top:8px"><button class="btn sm" data-a="noarrive">Therapist didn't arrive</button></div></div>`; };
   function refundPct(b) {
     const t = feeTiers();
     if (b.status === "on_the_way") return 100 - t.way;
@@ -1001,7 +1009,7 @@
   function tiersHtml() {
     const t = feeTiers(), row = (a, b) => `<div class="r"><span class="k" style="width:auto;flex:1">${a}</span><span class="v" style="flex:none"><b>${b}</b></span></div>`;
     return `<details class="lr-fold" style="margin-top:12px;border-top:1px solid var(--line,#eee);padding-top:10px"><summary><b>Cancellation policy</b> <span class="small muted">· free to cancel early</span></summary><div class="sum-rows" style="margin-top:8px">
-      ${row("More than " + t.eh + " hours before", t.early ? t.early + "% fee" : "Free")}${row(t.lh + " to " + t.eh + " hours before", t.mid + "% fee")}${row("Less than " + t.lh + " hours before", t.late + "% fee")}${row("Therapist already on the way", t.way + "% fee")}${row("No-show (therapist waited at your address)", t.ns + "% fee")}
+      ${row("More than " + t.eh + " hours before", t.early ? t.early + "% fee" : "Free")}${row(t.lh + " to " + t.eh + " hours before", t.mid + "% fee")}${row("Less than " + t.lh + " hours before", t.late + "% fee")}${row("Therapist already on the way", t.way + "% fee")}${row("No-show (therapist waited at your address)", t.ns + "% fee")}${Number(S.settings.late_free_min) > 0 ? row("Therapist more than " + MB.minsText(Number(S.settings.late_free_min)) + " late and not there", "Free") : ""}
       <div class="small muted" style="margin-top:6px">Cancel before your therapist accepts: always free.</div></div></details>`;
   }
 
@@ -1101,6 +1109,7 @@
         ${b.spa_changed && b.status === "confirmed" ? `<div class="banner info state">The spa sent a different therapist: <b>${esc(b.therapist ? b.therapist.name : "")}</b>. If you don't want this, you can cancel for free before they leave.</div>` : ""}
         ${["confirmed", "on_the_way"].includes(b.status) && !b.arrived_at ? `<div class="small muted" style="margin:6px 0">💬 Use the chat to talk to your therapist. 📞 If they can't find your location, they may call you, so please keep your phone on.</div>` : ""}
         ${b.arrived_at && ["confirmed", "on_the_way"].includes(b.status) ? `<div class="banner ok state">📍 ${esc(b.therapist ? b.therapist.name : "Your therapist")} arrived at ${MB.fmtTime(b.arrived_at)}. Please be ready.</div>` : ""}
+        ${lateBox(b)}
         ${b.noshow_status === "claimed" ? `<div class="banner state">⚠️ ${esc(b.therapist ? b.therapist.name : "Your therapist")} says you were not at the address. ${b.dispute && b.dispute.disputed ? "We got your reply and admin is reviewing it." : `If this is wrong, tell us before <b>${b.dispute ? MB.fmtWhen(b.dispute.deadline) : "24 hours"}</b>. Your payment is on hold.`}
             ${b.dispute && !b.dispute.disputed ? `<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-a="dispute">I was there / Dispute</button></div>` : ""}</div>` : ""}
         ${b.noshow_status === "approved" ? `<div class="banner bad state">No-show confirmed. A ${feeTiers().ns}% fee applied.</div>` : ""}
@@ -1109,7 +1118,7 @@
         <div class="btn-row" style="margin-top:10px">
           ${MB.chatButton(b, unread)}
           ${b.status === "awaiting_payment" ? `<button class="btn sm gold" data-a="pay">💙 Pay now</button>` : ""}
-          ${["awaiting_payment", "pending", "confirmed"].includes(b.status) || (b.status === "on_the_way" && b.paid_at) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}
+          ${!isLate(b) && (["awaiting_payment", "pending", "confirmed"].includes(b.status) || (b.status === "on_the_way" && b.paid_at)) ? `<button class="btn sm danger" data-a="cancel">Cancel</button>` : ""}
           ${b.status === "in_progress" || (["confirmed", "on_the_way"].includes(b.status) && new Date(b.end_at).getTime() < now) ? `<button class="btn sm" data-a="done">✅ Massage done</button>` : ""}
           ${b.status === "completed" && !b.reviewed ? `<button class="btn sm gold" data-a="rate">⭐ Rate</button>` : ""}
           ${!MB.ACTIVE.includes(b.status) && b.therapist ? `<a class="btn sm ghost again" href="${b.spa ? "#spa/" + b.spa.id : "#t/" + b.therapist.id}">${MB.icons.cal.replace("<svg", '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px"')}Book Again</a>` : ""}
@@ -1125,6 +1134,10 @@
       const id = Number(e.target.closest("[data-id]").dataset.id);
       const bk = all.find((x) => x.id === id);
       if (a === "report") return MB.reportProblem("customer", bk);
+      if (a === "noarrive") {
+        if (!(await MB.confirm("Therapist didn't arrive?", "Tap yes only if your therapist is not there. The booking is cancelled for free" + (bk.paid_at ? " and your online payment is refunded in full" : "") + ". We will check what happened with your therapist.", "Yes, cancel for free", true))) return;
+        try { await MB.rpc("mb_therapist_no_arrival", { p_booking: id }); MB.toast("Cancelled for free. We're sorry, we will check what happened."); } catch (x) {} return pageBookings();
+      }
       if (a === "pay") return MB.busy(e.target, () => startPay(id));
       if (a === "noresend") { hid.push(id); try { localStorage.setItem("mb_noresend", JSON.stringify(hid.slice(-50))); } catch (x) {} return pageBookings(); }
       if (a === "refundnow") { if (!(await MB.confirm("Refund to GCash?", "The full amount goes back to the GCash you paid with (usually within 24 hours).", "Yes, refund"))) return;

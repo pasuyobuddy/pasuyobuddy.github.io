@@ -3,7 +3,7 @@
   "use strict";
   const C = self.MB_CONFIG || {};
   const MB = (window.MB = {});
-  MB.version = C.appVersion || "2.38";
+  MB.version = C.appVersion || "2.39";
   MB.configured = !!(C.supabaseUrl && !/YOUR-PROJECT/.test(C.supabaseUrl) && C.supabaseAnonKey && !/YOUR-ANON/.test(C.supabaseAnonKey));
   MB.sb = MB.configured ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -521,6 +521,7 @@
   // Opening them as a separate page made the app jump out and lose what the person typed.
   // Now they open on top of the current screen; Close or the phone's Back button returns.
   const DOC_PAGES = { "faq.html": "Frequently Asked Questions", "terms.html": "Terms & Conditions", "privacy.html": "Privacy Policy", "refund.html": "Refund & Cancellation", "letter-of-intent.html": "Letter of Intent", "delete-account.html": "Delete account" };
+  MB.minsText = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h ? h + (h === 1 ? " hour" : " hours") : "", r || !h ? r + " minutes" : ""].filter(Boolean).join(" "); };   // 60 -> "1 hour"
   MB.showDoc = async (page, part) => {
     MB.closeDoc(true);
     const wrap = document.createElement("div");
@@ -547,6 +548,9 @@
       main.querySelectorAll('a[href*="/cdn-cgi/l/email-protection#"]').forEach((n) => { n.setAttribute("href", "mailto:" + unhide(n.getAttribute("href").split("#")[1])); });
       body.innerHTML = main.innerHTML;
       body.scrollTop = 0;
+      // the live numbers from Admin > Settings (the written numbers are the fallback)
+      if (body.querySelector("[data-s]")) MB.rpc("mb_public_settings", {}, { quiet: true }).then((st) => body.querySelectorAll("[data-s]").forEach((el) => {
+        const v = Number(st[el.dataset.s]); if (st[el.dataset.s] != null && !isNaN(v)) el.textContent = el.dataset.mins ? MB.minsText(v) : String(el.dataset.inv ? 100 - v : v); })).catch(() => {});
       const to = part && body.querySelector("#" + part); if (to) to.scrollIntoView();   // e.g. faq.html#therapists
     } catch (e) {
       body.innerHTML = `<div class="empty">Could not open the document. Please check your internet and try again.</div>`;
