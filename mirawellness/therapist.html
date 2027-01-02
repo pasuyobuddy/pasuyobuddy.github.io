@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.38">
+<link rel="stylesheet" href="style.css?v=2.39">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.38"></script>
-<script src="common.js?v=2.38"></script>
+<script src="config.js?v=2.39"></script>
+<script src="common.js?v=2.39"></script>
 <script>
 (function () {
   "use strict";
@@ -372,10 +372,11 @@
     if (b.noshow_status === "claimed") return "You reported a customer no-show." + would;
     if (/no-show/i.test(why) || b.noshow_status) return "The customer did not show up." + would;
     if (b.status === "declined") return (b.cancelled_by === "therapist" ? "You did not accept this booking." : "You did not accept this booking in time.") + would;
+    if (why === "Therapist did not arrive") return "The customer said you did not arrive. If this is wrong, tap Report a problem." + would;
     if (why === "Payment not completed" || !b.cancelled_by) return "The customer did not pay in time." + would;
     return (b.cancelled_by === "customer" ? "Cancelled by the customer." : b.cancelled_by === "therapist" ? "You cancelled this booking." : b.cancelled_by === "spa" ? "Cancelled by your spa." : "Cancelled by Mira Wellness.") + would;
   };
-  const offReason = (b) => b.cancel_reason && !["Payment not completed", "Not accepted in time"].includes(b.cancel_reason) && !/no-show/i.test(b.cancel_reason) ? b.cancel_reason : "";
+  const offReason = (b) => b.cancel_reason && !["Payment not completed", "Not accepted in time", "Therapist did not arrive"].includes(b.cancel_reason) && !/no-show/i.test(b.cancel_reason) ? b.cancel_reason : "";
   const payLine = (b) => b.spa ? `${b.payment_status === "paid" ? "The customer paid online ✅ · your" : "Your"} spa pays you <b>${peso(b.therapist_earning)}</b>. No cash to collect.`
     : b.payment_method === "gcash"
     ? (b.payment_status === "paid" ? `Paid by GCash ✅ · you get <b>${peso(b.therapist_earning)}</b> (to your wallet)` : `GCash · ${b.payment_status === "refunded" ? "refunded to customer" : "not paid"}`)
@@ -412,7 +413,7 @@
     if (b.noshow_status === "approved") return `<div class="banner ok" style="margin:6px 0">✅ No-show approved. ${b.spa ? "Your spa will talk to you about your fee." : b.payment_method === "cash" && !b.paid_at ? "This customer can't book again until the fee is settled." : "The fee is added to your earnings."}</div>`;
     if (b.noshow_status === "rejected") return `<div class="banner" style="margin:6px 0">ℹ️ No-show not approved. The customer was refunded.</div>`;
     if (!["confirmed", "on_the_way"].includes(b.status)) return "";
-    if (!b.arrived_at) return `<div class="bk" data-id="${b.id}" style="margin:8px 0"><button class="btn block" data-a="arrived" style="min-height:50px;border-radius:999px">📍 I've arrived</button><div class="small muted" style="margin-top:4px;text-align:center">We save your location once to show you are at the address. No tracking.</div></div>`;
+    if (!b.arrived_at) return `<div class="bk" data-id="${b.id}" style="margin:8px 0"><button class="btn block" data-a="arrived" style="min-height:50px;border-radius:999px">📍 I've arrived</button><div class="small muted" style="margin-top:4px;text-align:center">We save your location once to show you are at the address. No tracking.</div>${Number(S.settings.late_free_min) > 0 ? `<div class="small" style="margin-top:4px;text-align:center">🚗 Stuck in traffic? Tell the customer in the chat. If you are more than <b>${MB.minsText(Number(S.settings.late_free_min))}</b> late and have not tapped this, they can cancel for free.</div>` : ""}</div>`;
     const wait = new Date(b.noshow_wait_until).getTime(), left = Math.ceil((wait - Date.now()) / 60e3), contacted = Number(b.contact_attempts) > 0;
     const where = b.arrived_ok === false ? `<div class="small" style="color:var(--danger);margin-top:4px">📍 Your location looks far from the address (${b.arrived_dist_m >= 1000 ? (b.arrived_dist_m / 1000).toFixed(1) + " km" : Math.round(b.arrived_dist_m) + " m"}). Go to the customer's address first.</div>` : b.arrived_ok ? `<div class="small" style="margin-top:4px">📍 Location checked ✅</div>` : "";
     const ready = left <= 0 && contacted && b.arrived_ok !== false;
