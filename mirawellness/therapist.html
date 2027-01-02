@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.40">
+<link rel="stylesheet" href="style.css?v=2.42">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -32,8 +32,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.40"></script>
-<script src="common.js?v=2.40"></script>
+<script src="config.js?v=2.42"></script>
+<script src="common.js?v=2.42"></script>
 <script>
 (function () {
   "use strict";
@@ -393,13 +393,14 @@
   };
   // full payment breakdown, shown before the therapist accepts (open requests and direct requests)
   const fullAddr = (a, area) => a + (area && !String(a).toLowerCase().includes(String(area).toLowerCase()) ? ", " + area : "");
+  const chargeName = (b) => /^On demand/.test(b.time_surcharge_label || "") ? "⚡ " + esc(b.time_surcharge_label) : esc(b.time_surcharge_label || "Time") + " charge";
   const breakdown = (b) => {
     const n = (v) => Number(v || 0), free = isFree(b), earn = earnOf(b), dep = b.payment_method === "cash" ? n(b.deposit_amount) : 0;
     const add = n(b.addons_total), r = (l, v, cls) => `<div class="r ${cls || ""}"><span>${l}</span><b>${v}</b></div>`;
     return `<div class="pay-lines small" style="margin:10px 0">${r("Massage price", peso(n(b.list_price || b.price) - add))}
       ${add > 0 ? r("Add-ons", "+" + peso(add)) : ""}
       ${n(b.discount) > 0 ? r("Discount" + (b.discount_label ? " (" + esc(b.discount_label) + ")" : ""), "−" + peso(b.discount)) : ""}
-      ${n(b.time_surcharge) > 0 ? r(esc(b.time_surcharge_label || "Time") + " charge (yours)", "+" + peso(b.time_surcharge)) : ""}
+      ${n(b.time_surcharge) > 0 ? r(chargeName(b), "+" + peso(b.time_surcharge)) : ""}
       ${n(b.travel_fee) > 0 ? r(`Transportation fee, ${n(b.travel_km)} km (yours)`, "+" + peso(b.travel_fee)) : ""}
       ${r("Customer pays (" + (b.payment_method === "gcash" ? "GCash" : dep > 0 ? "cash" : "cash or your GCash") + ")", peso(b.price))}
       ${dep > 0 ? r("GCash deposit", peso(dep)) + r("Cash to collect", peso(n(b.price) - dep)) : ""}
@@ -441,7 +442,7 @@
       <div class="ir"><span class="i">${IC.cal}</span><span><b>${MB.fmtWhen(b.start_at)}</b> – ${MB.fmtTime(b.end_at)}</span></div>
       ${off ? "" : `<div class="ir"><span class="i">${IC.pin}</span><span>${esc(b.address)}${b.area ? ", " + esc(b.area) : ""}${hasMap(b) ? ` · <a ${b.has_cust_location ? `data-pin="${b.id}"` : ""} href="${mapLink(b.address + (b.area ? ", " + b.area : ""))}" target="_blank" rel="noopener">Map</a>` : ""}</span></div>`}
       ${!off && b.addons && b.addons.length ? `<div class="ir"><span class="i">✨</span><span><b>Add-ons:</b> ${b.addons.map((a) => esc(a.name)).join(", ")}</span></div>` : ""}
-      ${!off && !ask && Number(b.time_surcharge) > 0 ? `<div class="ir"><span class="i">⏰</span><span><b>${esc(b.time_surcharge_label || "Time")} charge:</b> ${peso(b.time_surcharge)} · you keep all of it</span></div>` : ""}
+      ${!off && !ask && Number(b.time_surcharge) > 0 ? `<div class="ir"><span class="i">${/^On demand/.test(b.time_surcharge_label) ? "" : "⏰"}</span><span><b>${chargeName(b)}:</b> ${peso(b.time_surcharge)}</span></div>` : ""}
       ${!off && !ask && Number(b.travel_fee) > 0 ? `<div class="ir"><span class="i">🚗</span><span><b>Transportation fee:</b> ${peso(b.travel_fee)} (${Number(b.travel_km)} km) · you keep all of it</span></div>` : ""}
       ${ask && b.paid_at ? `<div class="ir"><span class="i">${IC.wallet}</span><span>${payLine(b)}</span></div>` : ""}
       ${ask ? breakdown(b) : `<div class="ir"><span class="i">${IC.wallet}</span><span>${off ? offLine(b) : payLine(b)}</span></div>`}

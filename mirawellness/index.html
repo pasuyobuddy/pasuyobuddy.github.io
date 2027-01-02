@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2.40">
+<link rel="stylesheet" href="style.css?v=2.42">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -30,8 +30,8 @@
 </div></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=2.40"></script>
-<script src="common.js?v=2.40"></script>
+<script src="config.js?v=2.42"></script>
+<script src="common.js?v=2.42"></script>
 <script>
 (function () {
   "use strict";
@@ -248,11 +248,20 @@
       if ($("#a-slots") !== el) return;
       if (!x || !x.slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free therapists on this day. Please pick another date.</div>`; A.slot = null; return; }
       if (!x.slots.includes(A.slot)) A.slot = null;
-      el.innerHTML = `<div class="slots">${x.slots.map((iso) => `<button class="chip ${A.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}<br><span class="small">${x.counts[iso]} free</span></button>`).join("")}</div>`;
+      A.slots = x.slots; A.demand = await loadDemand(area(), A.date, A.dur); if ($("#a-slots") !== el) return;
+      el.innerHTML = `<div class="slots">${x.slots.map((iso) => `<button class="chip ${A.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}<br><span class="small">${x.counts[iso]} free</span>${A.demand[iso] > 0 ? `<br><span class="sg">⚡ +${Number(A.demand[iso])}%</span>` : ""}</button>`).join("")}</div><div id="a-dm"></div>`;
+      anyNote();
     }
+    const anyNote = () => { const n = $("#a-dm"); if (n) n.innerHTML = A.slot ? demandNote(A.slot, Number((A.demand || {})[A.slot] || 0), A.slots || [], A.demand || {}) : ""; };
+    // the real % for the chosen time (kept for 15 minutes). false = it went up after the customer saw it
+    const anyCheck = async () => {
+      const iso = A.slot, was = Number((A.demand || {})[iso] || 0), v = await MB.rpc("mb_demand_check", { p_area: area(), p_start: iso, p_duration: A.dur }, { quiet: true }).catch(() => null);
+      if (v === null || A.slot !== iso) return true;
+      A.demand = { ...(A.demand || {}), [iso]: Number(v) }; anyNote(); return Number(v) <= was;
+    };
     $("#a-dur").onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; A.dur = Number(b.dataset.dur); A.slot = null; $$("#a-dur .chip").forEach((c) => c.classList.toggle("on", c === b)); anyDurations().then(anySlots); };
     $("#a-dates").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; A.date = b.dataset.d; A.slot = null; $$("#a-dates .chip").forEach((c) => c.classList.toggle("on", c === b)); anySlots(); };
-    $("#a-slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; A.slot = b.dataset.t; $$("#a-slots .chip").forEach((c) => c.classList.toggle("on", c === b)); };
+    $("#a-slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; A.slot = b.dataset.t; $$("#a-slots .chip").forEach((c) => c.classList.toggle("on", c === b)); anyNote(); anyCheck(); };
     rewChips("#b-vch", () => MB.toast("Voucher added ✅"));
     $("#a-gender").onchange = (e) => { A.gender = e.target.value; anySlots(); };
     $("#a-budget").onchange = (e) => { A.budget = e.target.value ? Number(e.target.value) : null; anySlots(); };
@@ -266,6 +275,7 @@
       if (phone.replace(/\D/g, "").length < 10) return MB.toast("Please enter your mobile number.", true);
       if (!MB.session) { const ok = await MB.loginModal("Log in to book", "Your details stay saved."); if (!ok) return; await refreshMe(); }
       if (S.me && S.me.terms_accepted === false) { if (!(await MB.acceptTerms())) return MB.toast("Please accept the Terms to book a massage.", true); S.me.terms_accepted = true; }
+      if (!(await anyCheck())) return MB.toast("The price was updated. Please check it, then tap again.", true);
       try {
         const r = await MB.rpc("mb_request_any", { p_type: ty.id, p_duration: A.dur, p_start: A.slot, p_area: ar, p_address: addr, p_phone: phone, p_notes: $("#b-notes").value.trim(),
           p_payment: online() ? A.pay : "cash", p_budget: A.budget, p_gender: A.gender, p_code: $("#b-code").value.trim() });
@@ -809,25 +819,41 @@
     (sg.rules || []).forEach((r) => { const f = r.from.slice(0, 5), o = r.to.slice(0, 5); if (f <= o ? (t >= f && t < o) : (t >= f || t < o)) n += Number(r.amount); });
     return n + (!noDemand && sg.demand ? Number(sg.demand.amount) : 0);
   }
+  // on demand: more bookings than free therapists at that time. The database decides the %, this only shows it
+  const loadDemand = (ar, date, dur) => ar && dur ? MB.rpc("mb_demand_day", { p_area: ar, p_date: date, p_duration: dur }, { quiet: true }).then((x) => x || {}).catch(() => ({})) : Promise.resolve({});
+  const demandNote = (iso, pct, slots, map) => {
+    if (!(pct > 0)) return "";
+    const alt = slots.filter((x) => !(map[x] > 0)).sort((a, b) => Math.abs(new Date(a) - new Date(iso)) - Math.abs(new Date(b) - new Date(iso)))[0];
+    return `<div class="banner" style="margin:10px 0 0;background:#FFF3CD;color:#6B4A00">⚡ <b>Many bookings, few free therapists at ${MB.fmtTime(iso)}.</b> On demand: +${Number(pct)}% on the massage.${alt ? ` Choose ${MB.fmtTime(alt)} and there is no on-demand charge.` : ""}</div>`;
+  };
+  function drawDemandNote() {
+    const n = $("#dm-note"); if (!n) return;
+    const pct = S.slot && S.demand ? Number(S.demand[S.slot] || 0) : 0;
+    n.innerHTML = pct > 0 && demandPeso(pct) >= surgeFor(S.slot) ? demandNote(S.slot, pct, S.slotList || [], S.demand) : "";
+  }
+  const demandPeso = (pct) => { const q = S.quote && S.sel && S.quoteFor === S.sel.id ? S.quote : null;
+    return Math.round((q ? Number(q.price) - Number(q.travel_fee || 0) - Number(q.surcharge || 0) : Number(S.sel.price)) * Number(pct || 0) / 100); };
   async function loadSlots() {
     const el = $("#slots"); el.innerHTML = `<div class="spinner"></div>`;
     const ar = ($("#b-area") && $("#b-area").value) || S.filters.area || null;
     await paintDays(ar);
     const slots = await MB.rpc("mb_get_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar });
     if (!slots.length) { el.innerHTML = `<div class="card empty" style="padding:20px">No free times on this day. Please pick another date.</div>`; drawSummary(); return; }
+    S.slotList = slots; S.demand = await loadDemand(ar, S.date, S.sel.duration_min);
     if (S.surge === undefined) S.surge = await MB.rpc("mb_surge_public", {}, { quiet: true }).catch(() => null);
     const hh = (iso) => Number(new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hour12: false }).slice(0, 2)) % 24;
-    const slotBtn = (iso) => { const x = surgeFor(iso, true); return `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}${x > 0 ? `<span class="sg">+${peso(x)}</span>` : ""}</button>`; };
+    const slotBtn = (iso) => { const r = surgeFor(iso, true), d = demandPeso(S.demand[iso]), x = Math.max(r, d); return `<button class="chip ${S.slot === iso ? "on" : ""}" data-t="${iso}">${MB.fmtTime(iso)}${x > 0 ? `<span class="sg">${d > 0 && d >= r ? "⚡ " : ""}+${peso(x)}</span>` : ""}</button>`; };
     const grp = (title, ico, list) => list.length ? `<div class="slot-h">${ico} ${title}</div><div class="slots">${list.map(slotBtn).join("")}</div>` : "";
     const dm = S.surge && S.surge.demand;
     el.innerHTML = (dm ? `<div class="banner" style="margin:0 0 10px">🔥 <b>${esc(dm.label)}:</b> +${peso(dm.amount)} on every booking right now.</div>` : "")
-      + grp("Morning", "🌅", slots.filter((i) => hh(i) < 12)) + grp("Afternoon", "☀️", slots.filter((i) => hh(i) >= 12 && hh(i) < 18)) + grp("Evening", "🌙", slots.filter((i) => hh(i) >= 18));
+      + grp("Morning", "🌅", slots.filter((i) => hh(i) < 12)) + grp("Afternoon", "☀️", slots.filter((i) => hh(i) >= 12 && hh(i) < 18)) + grp("Evening", "🌙", slots.filter((i) => hh(i) >= 18)) + `<div id="dm-note"></div>`;
+    drawDemandNote();
     el.onclick = async (e) => {
       const w = e.target.closest("[data-w]");
       if (w) { if (!MB.session) return MB.toast("Please log in first.", true);
         if (await MB.confirm("Join the waitlist?", "Someone requested this time but it's not accepted yet. If it becomes free, we'll notify you first.", "Join waitlist")) {
           await MB.rpc("mb_join_waitlist", { p_therapist: S.therapist.id, p_start: w.dataset.w, p_duration: S.sel.duration_min }).catch(() => {}); MB.toast("You're on the waitlist ⏳"); } return; }
-      const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawSummary(); if (S.sel && S.surge && ((S.surge.rules || []).length || S.surge.demand)) getQuote(); };
+      const b = e.target.closest("[data-t]"); if (!b) return; S.slot = b.dataset.t; $$("#slots .chip").forEach((x) => x.classList.toggle("on", x === b)); drawDemandNote(); drawSummary(); if (S.sel && S.surge && ((S.surge.rules || []).length || S.surge.demand)) getQuote(); };
     MB.rpc("mb_held_slots", { p_therapist: S.therapist.id, p_date: S.date, p_duration: S.sel.duration_min, p_area: ar }, { quiet: true }).then((h) => {
       if (!h || !h.length || $("#slots") !== el) return;
       el.insertAdjacentHTML("beforeend", `<div class="small muted" style="margin:10px 0 6px">Requested by someone (not accepted yet):</div><div class="slots">${h.map((iso) => `<button class="chip held" data-w="${iso}">⏳ ${MB.fmtTime(iso)}</button>`).join("")}</div>`);
@@ -839,6 +865,7 @@
     const F = S.form || {}, s = S.sel, t = S.therapist;
     const q = S.quote, picked = (q && q.addons) ? q.addons : (S.addonList || []).filter((a) => (S.addonSel || []).includes(a.id));
     const fin = q ? Number(q.price) : Number(s.price) + picked.reduce((n, a) => n + Number(a.price), 0);
+    S.shown = fin;
     const dep = S.pay === "cash" ? depositFor(fin) : 0;
     const cd = $("#cash-desc"); if (cd) cd.innerHTML = depositFor(fin) > 0 ? `Pay a ${peso(depositFor(fin))} deposit by GCash after acceptance, then ${peso(fin - depositFor(fin))} cash after the massage.` : "Cash, or your therapist's own GCash, after the massage.";
     const off = (n, lbl) => Number(n) > 0 ? `<div class="r"><span class="k" style="width:auto;flex:1;color:var(--danger)">${lbl}</span><span class="v" style="color:var(--danger);flex:none">−${peso(n)}</span></div>` : "";
@@ -860,8 +887,10 @@
       </div>
       ${q && q.travel_too_far ? `<div class="banner bad" style="margin-top:8px">📍 ${esc(t.display_name)} is too far from your location (${Number(q.travel_km)} km). Please choose a therapist closer to you.</div>` : ""}
       ${q && q.travel_needs_gps ? `<div class="banner info" style="margin-top:8px">🚗 ${esc(t.display_name)} charges a transportation fee by distance. Go back and tap <b>Use my current location</b> to see the exact fee.</div>` : ""}
-      ${q && q.surcharge_items && q.surcharge_items.length ? `<div class="sum-rows">${q.surcharge_items.map((i) => `<div class="r"><span class="ic" style="font-size:15px">⏰</span><span class="k" style="width:auto;flex:1">${esc(i.label)} charge</span><span class="v" style="flex:none">+${peso(i.amount)}</span></div>`).join("")}</div>` : ""}
+      ${q && q.surcharge_items && q.surcharge_items.length ? `<div class="sum-rows">${q.surcharge_items.map((i) => `<div class="r"><span class="ic" style="font-size:15px">${i.pct ? "⚡" : "⏰"}</span><span class="k" style="width:auto;flex:1">${esc(i.label)}${i.pct ? "" : " charge"}</span><span class="v" style="flex:none">+${peso(i.amount)}</span></div>`).join("")}</div>` : ""}
+      ${q && Number(q.demand_pct) > 0 ? demandNote(S.slot, q.demand_pct, S.slotList || [], S.demand || {}) : ""}
       <div class="total-row"><b>Total</b><b class="price">${peso(fin)}</b></div>
+      ${q && Number(q.demand_pct) > 0 ? `<div class="small muted center" style="margin-top:4px">This price will not change after you book.</div>` : ""}
       ${q && Number(q.discount) > 0 ? `<div class="small center" style="color:var(--ok);font-weight:700;margin-top:6px">🎉 You save ${peso(q.discount)}</div>` : ""}
       ${S.pay === "cash" && dep > 0 ? `<div class="small muted" style="margin-top:6px">Deposit ${peso(dep)} by GCash after acceptance, ${peso(fin - dep)} cash after the massage.</div>` : ""}${tiersHtml()}`;
     const c = $("#confirm"); if (c && !c.disabled) c.innerHTML = "Confirm Booking";
@@ -873,7 +902,8 @@
   async function getQuote(showMsg) {
     const sel = S.sel; if (!sel) return;
     const FL = S.form || {};
-    let q = await MB.rpc("mb_quote_v4", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null, p_start: S.slot || null }, { quiet: true }).catch(() => null);
+    let q = await MB.rpc("mb_quote_v5", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null, p_start: S.slot || null, p_area: FL.area || ($("#b-area") && $("#b-area").value) || "" }, { quiet: true }).catch(() => null);
+    if (!q) q = await MB.rpc("mb_quote_v4", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null, p_start: S.slot || null }, { quiet: true }).catch(() => null);
     if (!q) q = await MB.rpc("mb_quote_v3", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [], p_lat: FL.lat || null, p_lng: FL.lng || null }, { quiet: true }).catch(() => null);
     if (!q) q = await MB.rpc("mb_quote_v2", { p_service: sel.id, p_code: S.code || "", p_addons: S.addonSel || [] }, { quiet: true }).catch(() => null);
     if (S.sel !== sel) return;
@@ -900,6 +930,8 @@
       if (!(await MB.acceptTerms())) return MB.toast("Please accept the Terms to book a massage.", true);
       S.me.terms_accepted = true;
     }
+    const seen = S.shown; await getQuote(false);   // never book at a higher price than the one on the screen
+    if (S.quote && Number(S.quote.price) > Number(seen)) return MB.toast("The price was updated. Please check the total, then confirm again.", true);
     try {
       const args = { p_service: S.sel.id, p_start: S.slot, p_address: addr, p_area: area, p_phone: phone, p_notes: notes };
       const b = await MB.rpc("mb_create_booking_v5", { ...args, p_payment: online() ? S.pay : "cash", p_code: S.code || "", p_addons: S.addonSel || [], p_lat: F.lat || null, p_lng: F.lng || null });
